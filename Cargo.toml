@@ -6,7 +6,7 @@
 # Each crate declares its own dependencies: there is no
 # [workspace.dependencies] table on purpose.
 [workspace]
-members = ["crates/lectern-gtk"]
+members = ["crates/lectern-core", "crates/lectern-gtk"]
 resolver = "2"
 
 [workspace.package]
