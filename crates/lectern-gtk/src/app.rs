@@ -328,9 +328,15 @@ impl Component for App {
                                     },
                                 },
 
+                                // AdwWindowTitle ellipsizes its title, so a
+                                // long one never widens the window.
                                 #[wrap(Some)]
                                 set_title_widget = &adw::WindowTitle {
-                                    set_title: "Lectern",
+                                    #[watch]
+                                    set_title: &header_title(
+                                        model.article_title.as_deref(),
+                                        model.article_uri.as_deref(),
+                                    ),
                                 }
                             },
 
@@ -1013,6 +1019,23 @@ fn window_title(article_title: Option<&str>) -> String {
     }
 }
 
+/// The content header's title: the open article's title, or the app's name
+/// when no article is open or its title is blank or only its address. An
+/// untitled Instapaper bookmark takes its URL as its title, and the header
+/// never shows a URL.
+fn header_title(article_title: Option<&str>, article_uri: Option<&str>) -> String {
+    let is_address = |title: &str| {
+        article_uri.is_some_and(|uri| uri.trim() == title) || check_web_address(title).is_ok()
+    };
+    match article_title
+        .map(str::trim)
+        .filter(|title| !title.is_empty() && !is_address(title))
+    {
+        Some(title) => title.to_owned(),
+        None => gettext("Lectern"),
+    }
+}
+
 /// Checks that `uri` is a web address (`http` or `https`) before the browser
 /// gets it: Instapaper keeps whatever address was saved. The error is the
 /// scheme, or "none" when `uri` does not parse, the only part of it a log
@@ -1276,6 +1299,57 @@ needs real-looking content to pass.</p>
             "Rust {} tricks — Lectern"
         );
         assert_eq!(window_title(Some("  ")), "Lectern");
+    }
+
+    #[test]
+    fn test_header_title_names_the_open_article() {
+        let uri = Some("https://example.com/private/article?token=secret");
+
+        assert_eq!(header_title(None, None), "Lectern");
+        assert_eq!(header_title(Some("A title"), uri), "A title");
+        assert_eq!(header_title(Some("  A title \n"), uri), "A title");
+        assert_eq!(header_title(Some("Rust {} tricks"), uri), "Rust {} tricks");
+        assert_eq!(header_title(Some("Rust: a guide"), uri), "Rust: a guide");
+        assert_eq!(header_title(Some(" "), uri), "Lectern");
+    }
+
+    #[test]
+    fn test_header_title_never_shows_an_address() {
+        // An untitled bookmark: its title is its URL.
+        let uri = "https://example.com/private/article?token=secret";
+        assert_eq!(header_title(Some(uri), Some(uri)), "Lectern");
+        assert_eq!(
+            header_title(Some(&format!(" {uri} ")), Some(uri)),
+            "Lectern"
+        );
+
+        // Not a web address, but the article's own: still not shown.
+        let saved = "example.com/private/article";
+        assert_eq!(header_title(Some(saved), Some(saved)), "Lectern");
+
+        // A web address that is not the article's.
+        assert_eq!(
+            header_title(Some("http://example.org/other"), Some(uri)),
+            "Lectern"
+        );
+    }
+
+    #[gtk::test]
+    fn test_a_long_title_does_not_widen_the_header() {
+        let header = adw::WindowTitle::new(&header_title(None, None), "");
+        let (short_minimum, _, _, _) = header.measure(gtk::Orientation::Horizontal, -1);
+
+        let long_title = "A title much longer than any window is wide ".repeat(20);
+        header.set_title(&header_title(Some(&long_title), None));
+        let (long_minimum, long_natural, _, _) = header.measure(gtk::Orientation::Horizontal, -1);
+
+        // The title ellipsizes: its minimum width does not grow with it, so
+        // neither does the window's.
+        assert!(
+            long_minimum <= short_minimum,
+            "minimum width grew from {short_minimum} to {long_minimum}"
+        );
+        assert!(long_natural > long_minimum);
     }
 
     #[test]
