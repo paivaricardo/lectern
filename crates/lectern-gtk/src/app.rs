@@ -71,7 +71,7 @@ pub(super) enum AppMsg {
     ArchiveArticle,
     CopyArticleUrl,
     OpenArticle,
-    /// The browser did not open; `domain` is the GLib error domain, the
+    /// The browser did not open; `domain` is the `GLib` error domain, the
     /// only part of the error kept (its message may hold the URL).
     OpenArticleFailed {
         domain: String,
