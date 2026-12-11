@@ -33,7 +33,7 @@ impl fmt::Debug for TokenPair {
 pub fn save_tokens(tokens: &TokenPair) -> Result<()> {
     let mut path = glib::user_data_dir();
     path.push(APP_ID);
-    std::fs::create_dir_all(&path).expect("Could not create directory.");
+    std::fs::create_dir_all(&path)?;
     path.push("tokens.json");
 
     let json = serde_json::to_string(tokens)?;

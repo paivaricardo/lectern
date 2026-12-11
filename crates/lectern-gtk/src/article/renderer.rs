@@ -6,8 +6,26 @@ use gtk::prelude::*;
 use html_escape::encode_text;
 use relm4::{adw, gtk, ComponentParts, ComponentSender, SimpleComponent};
 use scraper::{ElementRef, Html, Node, Selector};
+use std::sync::LazyLock;
 
 use crate::date::format_timestamp;
+
+// The selectors the renderer walks an article with. The test
+// `test_every_selector_parses` builds each one.
+static BODY_CHILDREN: LazyLock<Selector> = LazyLock::new(|| selector("body > *"));
+static ROOT_CHILDREN: LazyLock<Selector> = LazyLock::new(|| selector("html > *"));
+static BLOCKS: LazyLock<Selector> =
+    LazyLock::new(|| selector("p, h1, h2, h3, h4, h5, h6, pre, blockquote, ul, ol, img"));
+static LIST_ITEMS: LazyLock<Selector> = LazyLock::new(|| selector("li"));
+
+/// Parses one of the constant selectors above.
+#[expect(
+    clippy::expect_used,
+    reason = "the selectors are constants, and a test parses each one"
+)]
+fn selector(css: &str) -> Selector {
+    Selector::parse(css).expect("a constant selector parses")
+}
 
 pub struct ArticleRenderer {
     content_box: gtk::Box,
@@ -16,7 +34,6 @@ pub struct ArticleRenderer {
     vadjustment: gtk::Adjustment,
 }
 
-#[derive(Debug)]
 pub enum ArticleRendererInput {
     SetTitle(String),
     SetContent(String),
@@ -26,6 +43,29 @@ pub enum ArticleRendererInput {
         time: f64,
         tags: Vec<String>,
     },
+}
+
+/// The HTML of `SetContent` shows as its length only: it is the article's
+/// text.
+impl std::fmt::Debug for ArticleRendererInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SetTitle(title) => f.debug_tuple("SetTitle").field(title).finish(),
+            Self::SetContent(html) => write!(f, "SetContent({} bytes)", html.len()),
+            Self::SetMetadata {
+                url,
+                description,
+                time,
+                tags,
+            } => f
+                .debug_struct("SetMetadata")
+                .field("url", url)
+                .field("description", description)
+                .field("time", time)
+                .field("tags", tags)
+                .finish(),
+        }
+    }
 }
 
 impl SimpleComponent for ArticleRenderer {
@@ -254,7 +294,7 @@ impl ArticleRenderer {
 
     /// What a log line says about a URL: its host and nothing else, since the
     /// path or the query of an image URL may carry a token.
-    fn log_host(url: &str) -> String {
+    pub(crate) fn log_host(url: &str) -> String {
         Self::extract_domain(url).unwrap_or_else(|| "unknown".to_owned())
     }
 
@@ -284,10 +324,9 @@ impl ArticleRenderer {
     }
 
     fn process_elements(&self, document: &Html) {
-        let body_selector = Selector::parse("body > *").unwrap();
         let mut found_elements = false;
 
-        for element in document.select(&body_selector) {
+        for element in document.select(&BODY_CHILDREN) {
             if let Some(widget) = self.element_to_widget(element) {
                 self.content_box.append(&widget);
                 found_elements = true;
@@ -295,8 +334,7 @@ impl ArticleRenderer {
         }
 
         if !found_elements {
-            let root_selector = Selector::parse("html > *").unwrap();
-            for element in document.select(&root_selector) {
+            for element in document.select(&ROOT_CHILDREN) {
                 if let Some(widget) = self.element_to_widget(element) {
                     self.content_box.append(&widget);
                     found_elements = true;
@@ -305,9 +343,7 @@ impl ArticleRenderer {
         }
 
         if !found_elements {
-            let all_selector =
-                Selector::parse("p, h1, h2, h3, h4, h5, h6, pre, blockquote, ul, ol, img").unwrap();
-            for element in document.select(&all_selector) {
+            for element in document.select(&BLOCKS) {
                 if let Some(widget) = self.element_to_widget(element) {
                     self.content_box.append(&widget);
                 }
@@ -406,8 +442,7 @@ impl ArticleRenderer {
             .spacing(4)
             .build();
 
-        let li_selector = Selector::parse("li").unwrap();
-        for (index, li) in element.select(&li_selector).enumerate() {
+        for (index, li) in element.select(&LIST_ITEMS).enumerate() {
             let item_box = gtk::Box::builder()
                 .orientation(gtk::Orientation::Horizontal)
                 .spacing(8)
@@ -729,6 +764,22 @@ mod tests {
         // Test URL with subdomain
         let domain = ArticleRenderer::extract_domain("https://blog.example.com/post");
         assert_eq!(domain, Some("blog.example.com".to_string()));
+    }
+
+    #[test]
+    fn test_set_content_debug_shows_only_the_length() {
+        let input = ArticleRendererInput::SetContent("<p>Private text</p>".to_string());
+
+        let debug = format!("{input:?}");
+
+        assert_eq!(debug, "SetContent(19 bytes)");
+    }
+
+    #[test]
+    fn test_every_selector_parses() {
+        for selector in [&BODY_CHILDREN, &ROOT_CHILDREN, &BLOCKS, &LIST_ITEMS] {
+            LazyLock::force(selector);
+        }
     }
 
     #[test]

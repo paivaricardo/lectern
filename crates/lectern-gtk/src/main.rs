@@ -15,6 +15,7 @@ mod persistence;
 #[cfg(test)]
 pub mod testing;
 
+use anyhow::Context;
 use config::{APP_ID, GETTEXT_PACKAGE, LOCALEDIR, RESOURCES_FILE};
 use gettextrs::gettext;
 use gtk::prelude::{ApplicationExt, GtkApplicationExt, GtkWindowExt};
@@ -27,6 +28,7 @@ use std::env::VarError;
 use std::ffi::OsStr;
 use std::fmt;
 use std::io::IsTerminal;
+use std::process::ExitCode;
 use tracing_subscriber::filter::{filter_fn, EnvFilter, ParseError};
 use tracing_subscriber::fmt::{format::FmtSpan, MakeWriter};
 use tracing_subscriber::prelude::*;
@@ -35,6 +37,9 @@ use app::App;
 
 relm4::new_action_group!(AppActionGroup, "app");
 relm4::new_stateless_action!(QuitAction, AppActionGroup, "quit");
+
+/// The app's own CSS, inside the gresource file.
+const STYLE_RESOURCE: &str = "/io/github/paivaricardo/Lectern/style.css";
 
 /// The log filter when `RUST_LOG` is unset: Lectern's own events from INFO up
 /// (the interface logs under the binary's name, `lectern`), only warnings
@@ -144,7 +149,7 @@ fn init_logging() {
     }
 }
 
-fn main() {
+fn main() -> ExitCode {
     init_logging();
     tracing::info!(
         version = config::VERSION,
@@ -152,17 +157,28 @@ fn main() {
         "starting Lectern"
     );
 
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            tracing::error!(error = %format!("{error:#}"), "Lectern could not start");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Sets up GTK, the translations and the resources, then runs the app. It
+/// fails only when the app cannot start at all.
+fn run() -> anyhow::Result<()> {
     // No explicit setlocale() here: GTK4's gtk::init() calls
     // setlocale(LC_ALL, "") internally, and since gettext-rs 0.8 that call
     // is `unsafe` (global state, not thread-safe).
-    gtk::init().unwrap();
+    gtk::init().context("could not initialize GTK")?;
 
-    gettextrs::bindtextdomain(GETTEXT_PACKAGE, LOCALEDIR).expect("Unable to bind the text domain");
-    gettextrs::textdomain(GETTEXT_PACKAGE).expect("Unable to switch to the text domain");
+    set_up_translations();
 
     glib::set_application_name(&gettext("Lectern"));
 
-    let res = gio::Resource::load(RESOURCES_FILE).expect("Could not load gresource file");
+    let res = gio::Resource::load(RESOURCES_FILE).context("could not load the resources")?;
     gio::resources_register(&res);
 
     gtk::Window::set_default_icon_name(APP_ID);
@@ -187,13 +203,12 @@ fn main() {
 
     let app = RelmApp::from_app(app);
 
-    let data = res
-        .lookup_data(
-            "/io/github/paivaricardo/Lectern/style.css",
-            gio::ResourceLookupFlags::NONE,
-        )
-        .unwrap();
-    relm4::set_global_css(&glib::GString::from_utf8_checked(data.to_vec()).unwrap());
+    match global_css(&res) {
+        Ok(css) => relm4::set_global_css(&css),
+        Err(error) => {
+            tracing::warn!(error = %format!("{error:#}"), "running without the app's CSS");
+        }
+    }
 
     match main_application().windows().first() {
         None => {
@@ -203,6 +218,27 @@ fn main() {
             window.present();
         }
     }
+
+    Ok(())
+}
+
+/// Points gettext at Lectern's translations. Without them the app still
+/// runs, in English.
+fn set_up_translations() {
+    if let Err(error) = gettextrs::bindtextdomain(GETTEXT_PACKAGE, LOCALEDIR) {
+        tracing::warn!(%error, "could not bind the text domain; running untranslated");
+    }
+    if let Err(error) = gettextrs::textdomain(GETTEXT_PACKAGE) {
+        tracing::warn!(%error, "could not switch to the text domain; running untranslated");
+    }
+}
+
+/// The app's CSS, read from the gresource file.
+fn global_css(res: &gio::Resource) -> anyhow::Result<glib::GString> {
+    let data = res
+        .lookup_data(STYLE_RESOURCE, gio::ResourceLookupFlags::NONE)
+        .context("style.css is not in the resources")?;
+    glib::GString::from_utf8_checked(data.to_vec()).context("style.css is not valid UTF-8")
 }
 
 #[cfg(test)]

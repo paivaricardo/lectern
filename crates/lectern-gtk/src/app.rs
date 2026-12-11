@@ -27,9 +27,11 @@ use crate::modals::login::{LoginDialog, LoginOutput};
 use crate::network::instapaper;
 use crate::persistence::articles::{self, PersistedArticle};
 use crate::persistence::token::{self, TokenPair};
+use anyhow::Context;
 use article_scraper::{FtrConfigEntry, FullTextParser, Readability};
 use reqwest::Client;
 use std::collections::HashSet;
+use std::fmt;
 use url::Url;
 
 pub(super) struct App {
@@ -81,11 +83,26 @@ pub(super) enum AppMsg {
 #[derive(Debug)]
 pub(super) enum CommandMsg {
     RefreshedArticles(Vec<Article>),
-    ScrapedArticle(String),
+    ScrapedArticle(ArticleHtml),
+    ArticleFailed {
+        /// The article's host, the only part of its URL a log line holds.
+        host: String,
+        error: anyhow::Error,
+    },
     ArticleArchived(String),
     OpenUrl(String),
     BookmarkAdded,
     Error(String),
+}
+
+/// An article's readable HTML. Its `Debug` output is the length only: the
+/// text is the user's reading, and messages are `Debug`.
+pub(super) struct ArticleHtml(String);
+
+impl fmt::Debug for ArticleHtml {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "ArticleHtml({} bytes)", self.0.len())
+    }
 }
 
 relm4::new_action_group!(pub(super) WindowActionGroup, "win");
@@ -432,9 +449,13 @@ impl Component for App {
                     });
 
                 sender.oneshot_command(async move {
-                    let article = get_html(Some(uri)).await;
-                    let html = Readability::extract(&article, None);
-                    CommandMsg::ScrapedArticle(html.unwrap())
+                    match fetch_article(&Client::new(), &uri).await {
+                        Ok(html) => CommandMsg::ScrapedArticle(ArticleHtml(html)),
+                        Err(error) => CommandMsg::ArticleFailed {
+                            host: ArticleRenderer::log_host(&uri),
+                            error,
+                        },
+                    }
                 });
             }
             AppMsg::StartLogin => {
@@ -451,7 +472,10 @@ impl Component for App {
                 self.login_dialog = Some(login_dialog);
             }
             AppMsg::LoginCompleted(tokens, username) => {
-                let _ = token::save_tokens(&tokens);
+                if let Err(error) = token::save_tokens(&tokens) {
+                    tracing::warn!(error = %format!("{error:#}"), "could not save the login");
+                    self.show_toast(&gettext("Failed to save login"), ERROR_TOAST_SECONDS);
+                }
                 self.tokens = Some(tokens);
                 self.username = username;
                 self.login_dialog = None;
@@ -461,8 +485,22 @@ impl Component for App {
                 self.login_dialog = None;
             }
             AppMsg::Logout => {
-                let _ = token::clear_tokens();
-                let _ = articles::clear_articles();
+                if let Err(error) = token::clear_tokens() {
+                    tracing::warn!(
+                        error = %format!("{error:#}"),
+                        "could not remove the saved login"
+                    );
+                    self.show_toast(
+                        &gettext("Failed to remove saved login"),
+                        ERROR_TOAST_SECONDS,
+                    );
+                }
+                if let Err(error) = articles::clear_articles() {
+                    tracing::warn!(
+                        error = %format!("{error:#}"),
+                        "could not clear the articles cache"
+                    );
+                }
                 self.tokens = None;
                 self.username = String::new();
                 self.sidebar_section.remove_all();
@@ -494,11 +532,14 @@ impl Component for App {
                                     crate::article::parse_instapaper_response(bookmarks);
                                 CommandMsg::RefreshedArticles(parsed_entries)
                             }
-                            Err(e) => CommandMsg::Error(format!(
-                                "{}: {}",
-                                gettext("Failed to refresh articles"),
-                                e
-                            )),
+                            Err(e) => {
+                                tracing::warn!(error = %e, "could not refresh the articles");
+                                CommandMsg::Error(format!(
+                                    "{}: {}",
+                                    gettext("Failed to refresh articles"),
+                                    e
+                                ))
+                            }
                         }
                     });
                 }
@@ -512,26 +553,34 @@ impl Component for App {
                         let bookmark_id: i64 = item_id.parse().unwrap_or(0);
                         match instapaper::archive_bookmark(&client, &tokens, bookmark_id).await {
                             Ok(_) => CommandMsg::ArticleArchived(item_id),
-                            Err(e) => CommandMsg::Error(format!(
-                                "{}: {}",
-                                gettext("Failed to archive article"),
-                                e
-                            )),
+                            Err(e) => {
+                                tracing::warn!(error = %e, "could not archive the article");
+                                CommandMsg::Error(format!(
+                                    "{}: {}",
+                                    gettext("Failed to archive article"),
+                                    e
+                                ))
+                            }
                         }
                     });
                 }
             }
-            AppMsg::CopyArticleUrl => match self.article_uri.clone() {
-                Some(uri) => {
-                    let _ = crate::persistence::clipboard::copy(&uri);
-                    let toast = adw::Toast::builder()
-                        .title(&gettext("URL copied to clipboard"))
-                        .timeout(3000)
-                        .build();
-                    self.toaster.add_toast(toast);
+            AppMsg::CopyArticleUrl => {
+                if let Some(uri) = &self.article_uri {
+                    match crate::persistence::clipboard::copy(uri) {
+                        Ok(()) => {
+                            self.show_toast(&gettext("URL copied to clipboard"), TOAST_SECONDS)
+                        }
+                        Err(error) => {
+                            tracing::warn!(
+                                error = %format!("{error:#}"),
+                                "could not copy the article URL"
+                            );
+                            self.show_toast(&gettext("Failed to copy URL"), ERROR_TOAST_SECONDS);
+                        }
+                    }
                 }
-                None => {}
-            },
+            }
             AppMsg::OpenArticle => {
                 if let Some(uri) = self.article_uri.clone() {
                     sender.oneshot_command(async move { CommandMsg::OpenUrl(uri.to_owned()) });
@@ -557,11 +606,14 @@ impl Component for App {
                         let client = instapaper::client();
                         match instapaper::add_bookmark(&client, &tokens, &url, &tags).await {
                             Ok(_) => CommandMsg::BookmarkAdded,
-                            Err(e) => CommandMsg::Error(format!(
-                                "{}: {}",
-                                gettext("Failed to add bookmark"),
-                                e
-                            )),
+                            Err(e) => {
+                                tracing::warn!(error = %e, "could not add the bookmark");
+                                CommandMsg::Error(format!(
+                                    "{}: {}",
+                                    gettext("Failed to add bookmark"),
+                                    e
+                                ))
+                            }
                         }
                     });
                 }
@@ -645,10 +697,20 @@ impl Component for App {
                     tracing::warn!(error = %e, "could not save the articles cache");
                 }
             }
-            CommandMsg::ScrapedArticle(html) => {
+            CommandMsg::ScrapedArticle(ArticleHtml(html)) => {
                 self.article_html = Some(html.clone());
                 self.article_renderer
                     .emit(ArticleRendererInput::SetContent(html));
+            }
+            CommandMsg::ArticleFailed { host, error } => {
+                tracing::warn!(
+                    %host,
+                    error = %format!("{error:#}"),
+                    "could not load the article"
+                );
+                // Not the previous article's text under this one's title.
+                self.article_html = None;
+                self.show_toast(&gettext("Failed to load article"), ERROR_TOAST_SECONDS);
             }
             CommandMsg::ArticleArchived(item_id) => {
                 self.all_articles.retain(|a| a.item_id != item_id);
@@ -660,20 +722,26 @@ impl Component for App {
                 sender.input(AppMsg::RefreshArticles);
             }
             CommandMsg::OpenUrl(url) => {
-                open::that(url).expect("Could not open the browser");
+                if let Err(error) = open::that(url) {
+                    // The kind only: the message names the launcher command,
+                    // URL included.
+                    tracing::warn!(
+                        kind = %error.kind(),
+                        "could not open the article in the browser"
+                    );
+                    self.show_toast(
+                        &gettext("Failed to open article in browser"),
+                        ERROR_TOAST_SECONDS,
+                    );
+                }
             }
             CommandMsg::BookmarkAdded => {
-                let toast = adw::Toast::builder()
-                    .title(&gettext("Bookmark added successfully"))
-                    .timeout(3)
-                    .build();
-                self.toaster.add_toast(toast);
+                self.show_toast(&gettext("Bookmark added successfully"), TOAST_SECONDS);
                 sender.input(AppMsg::RefreshArticles);
             }
             CommandMsg::Error(error) => {
                 self.loading = false;
-                let toast = adw::Toast::builder().title(&error).timeout(5).build();
-                self.toaster.add_toast(toast);
+                self.show_toast(&error, ERROR_TOAST_SECONDS);
             }
         }
     }
@@ -691,13 +759,32 @@ impl Component for App {
                 tags: a.tags.clone(),
             })
             .collect();
-        let _ = articles::save_articles(&current_articles);
+        if let Err(error) = articles::save_articles(&current_articles) {
+            tracing::warn!(error = %format!("{error:#}"), "could not save the articles cache");
+        }
 
-        widgets.save_window_size().unwrap();
+        if let Err(error) = widgets.save_window_size() {
+            tracing::warn!(%error, "could not save the window size");
+        }
     }
 }
 
+/// How long a toast stays, in seconds.
+const TOAST_SECONDS: u32 = 3;
+/// How long a toast about a failure stays, in seconds.
+const ERROR_TOAST_SECONDS: u32 = 5;
+
 impl App {
+    /// Shows `title` in a toast, as plain text.
+    fn show_toast(&self, title: &str, seconds: u32) {
+        let toast = adw::Toast::builder()
+            .title(title)
+            .use_markup(false)
+            .timeout(seconds)
+            .build();
+        self.toaster.add_toast(toast);
+    }
+
     fn filter_articles(&self) -> Vec<Article> {
         self.all_articles
             .iter()
@@ -819,24 +906,15 @@ fn build_shortcuts_dialog() -> adw::ShortcutsDialog {
     dialog
 }
 
-async fn get_html(source_url: Option<String>) -> String {
-    let source_url = source_url.map(|url| Url::parse(&url).expect("invalid source url"));
-
-    if let Some(source_url) = source_url {
-        match FullTextParser::download(
-            &source_url,
-            &Client::new(),
-            None,
-            &FtrConfigEntry::default(),
-        )
+/// Downloads the article at `url` and extracts its readable HTML.
+///
+/// The errors say which step failed; none of them holds the URL.
+async fn fetch_article(client: &Client, url: &str) -> anyhow::Result<String> {
+    let url = Url::parse(url).context("the article URL does not parse")?;
+    let page = FullTextParser::download(&url, client, None, &FtrConfigEntry::default())
         .await
-        {
-            Ok(html) => html,
-            Err(_err) => "".to_owned(),
-        }
-    } else {
-        unreachable!()
-    }
+        .context("could not download the article")?;
+    Readability::extract(&page, None).context("could not extract the article")
 }
 
 #[cfg(test)]
@@ -1017,5 +1095,91 @@ mod tests {
         tags.sort();
 
         assert_eq!(tags, vec!["programming", "python", "rust"]);
+    }
+
+    /// A page with enough text for Readability to call it an article.
+    const ARTICLE_PAGE: &str = r#"<!DOCTYPE html>
+<html><head><title>A test article</title></head>
+<body><article>
+<h1>A test article</h1>
+<p>The first paragraph of the test article talks about reading, at some
+length, so that the extraction keeps it: readers like long paragraphs with
+commas, and so, it seems, does Readability, which scores text by its length,
+its commas and the elements around it.</p>
+<p>The second paragraph goes on in the same way, with more words, more
+commas, and more sentences, because a page with too little text is not an
+article, and the extraction would rather give up than return a menu, a footer
+or a list of links.</p>
+<p>The third paragraph closes the article, again with plenty of words, a few
+commas, and nothing else of interest, apart from being part of a test that
+needs real-looking content to pass.</p>
+</article></body></html>"#;
+
+    #[tokio::test]
+    async fn test_fetch_article_extracts_the_readable_html() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("GET", "/article")
+            .with_status(200)
+            .with_header("content-type", "text/html; charset=utf-8")
+            .with_body(ARTICLE_PAGE)
+            .create_async()
+            .await;
+
+        let url = format!("{}/article", server.url());
+        let html = fetch_article(&Client::new(), &url).await.unwrap();
+
+        mock.assert_async().await;
+        assert!(html.contains("The first paragraph"), "{html}");
+    }
+
+    #[test]
+    fn test_scraped_article_debug_shows_only_the_length() {
+        let message = CommandMsg::ScrapedArticle(ArticleHtml("<p>Private text</p>".to_string()));
+
+        let debug = format!("{message:?}");
+
+        assert_eq!(debug, "ScrapedArticle(ArticleHtml(19 bytes))");
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_fails_on_a_bad_url() {
+        assert!(fetch_article(&Client::new(), "not a url").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_fails_when_the_download_fails() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("GET", "/missing")
+            .with_status(404)
+            .with_header("content-type", "text/html")
+            .with_body("<html><body>Not found</body></html>")
+            .create_async()
+            .await;
+
+        let url = format!("{}/missing", server.url());
+        let result = fetch_article(&Client::new(), &url).await;
+
+        mock.assert_async().await;
+        assert!(result.is_err());
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_fails_when_nothing_is_readable() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("GET", "/empty")
+            .with_status(200)
+            .with_header("content-type", "text/html")
+            .with_body("<html><body></body></html>")
+            .create_async()
+            .await;
+
+        let url = format!("{}/empty", server.url());
+        let result = fetch_article(&Client::new(), &url).await;
+
+        mock.assert_async().await;
+        assert!(result.is_err());
     }
 }
