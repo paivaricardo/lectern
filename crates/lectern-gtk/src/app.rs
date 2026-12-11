@@ -1014,7 +1014,12 @@ fn window_title(article_title: Option<&str>) -> String {
 fn check_web_address(uri: &str) -> Result<(), String> {
     match Url::parse(uri) {
         Ok(url) if matches!(url.scheme(), "http" | "https") => Ok(()),
-        Ok(url) => Err(url.scheme().to_string()),
+        // Name only well-known schemes: what precedes the colon of an address
+        // saved without a scheme could be anything, a user name included.
+        Ok(url) => Err(match url.scheme() {
+            known @ ("file" | "javascript" | "data" | "ftp" | "mailto") => known.to_string(),
+            _ => "other".to_string(),
+        }),
         Err(_) => Err("none".to_string()),
     }
 }
@@ -1315,6 +1320,10 @@ needs real-looking content to pass.</p>
             Err("javascript".to_string())
         );
         assert_eq!(check_web_address("not a url"), Err("none".to_string()));
+        assert_eq!(
+            check_web_address("alice:secret@example.com"),
+            Err("other".to_string())
+        );
     }
 
     #[test]
