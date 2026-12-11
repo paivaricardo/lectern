@@ -1309,9 +1309,8 @@ needs real-looking content to pass.</p>
     /// text of `hidden` (the URL and its parts) is anywhere in the error
     /// chain.
     fn assert_fails_at(result: anyhow::Result<String>, step: &str, hidden: &[&str]) {
-        let error = match result {
-            Ok(_) => panic!("the article should not load"),
-            Err(error) => error,
+        let Err(error) = result else {
+            panic!("the article should not load");
         };
         assert_eq!(error.to_string(), step);
         let chain = format!("{error:#}");
