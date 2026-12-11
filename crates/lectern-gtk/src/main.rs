@@ -23,7 +23,9 @@ use relm4::{
     actions::{AccelsPlus, RelmAction, RelmActionGroup},
     gtk, main_application, RelmApp,
 };
+use std::env::VarError;
 use std::ffi::OsStr;
+use std::fmt;
 use std::io::IsTerminal;
 use tracing_subscriber::filter::{filter_fn, EnvFilter, ParseError};
 use tracing_subscriber::fmt::{format::FmtSpan, MakeWriter};
@@ -55,6 +57,39 @@ fn log_filter(rust_log: Option<&str>) -> Result<EnvFilter, ParseError> {
         .filter(|value| !value.is_empty())
         .unwrap_or(DEFAULT_LOG_FILTER);
     EnvFilter::try_new(directives)
+}
+
+/// Why a `RUST_LOG` value gave way to [`DEFAULT_LOG_FILTER`].
+#[derive(Debug)]
+enum RustLogError {
+    /// The value is not valid UTF-8 (the value is left out of the message).
+    NotUnicode,
+    /// The value is not a valid filter.
+    Parse(ParseError),
+}
+
+impl fmt::Display for RustLogError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotUnicode => f.write_str("not valid UTF-8"),
+            Self::Parse(error) => error.fmt(f),
+        }
+    }
+}
+
+/// The log filter for `RUST_LOG` as [`std::env::var`] reads it: the
+/// [`log_filter`] of its value, or [`DEFAULT_LOG_FILTER`] and the reason when
+/// the value is not UTF-8 or does not parse.
+fn env_log_filter(rust_log: Result<String, VarError>) -> (EnvFilter, Option<RustLogError>) {
+    let filter = match rust_log {
+        Ok(value) => log_filter(Some(&value)).map_err(RustLogError::Parse),
+        Err(VarError::NotPresent) => log_filter(None).map_err(RustLogError::Parse),
+        Err(VarError::NotUnicode(_)) => Err(RustLogError::NotUnicode),
+    };
+    match filter {
+        Ok(filter) => (filter, None),
+        Err(error) => (EnvFilter::new(DEFAULT_LOG_FILTER), Some(error)),
+    }
 }
 
 /// The subscriber the logs go through: `filter` picks the events and spans,
@@ -93,13 +128,10 @@ fn ansi_colors(stderr_is_terminal: bool, no_color: Option<&OsStr>) -> bool {
 }
 
 /// Sends the `tracing` events to stderr, filtered by `RUST_LOG`. A `RUST_LOG`
-/// that does not parse falls back to the default filter, with a warning.
+/// that is not UTF-8 or does not parse falls back to the default filter, with
+/// a warning.
 fn init_logging() {
-    let rust_log = std::env::var("RUST_LOG").ok();
-    let (filter, invalid) = match log_filter(rust_log.as_deref()) {
-        Ok(filter) => (filter, None),
-        Err(error) => (EnvFilter::new(DEFAULT_LOG_FILTER), Some(error)),
-    };
+    let (filter, invalid) = env_log_filter(std::env::var("RUST_LOG"));
 
     let ansi = ansi_colors(
         std::io::stderr().is_terminal(),
@@ -222,6 +254,40 @@ mod tests {
     #[test]
     fn invalid_rust_log_is_an_error() {
         assert!(log_filter(Some("lectern=loud")).is_err());
+    }
+
+    #[test]
+    fn unset_rust_log_in_the_environment_gives_the_default_filter() {
+        let (filter, error) = env_log_filter(Err(VarError::NotPresent));
+        assert_eq!(directives(&filter), DEFAULT_DIRECTIVES);
+        assert!(error.is_none(), "{error:?}");
+    }
+
+    #[test]
+    fn rust_log_in_the_environment_replaces_the_default_filter() {
+        let (filter, error) = env_log_filter(Ok("lectern=debug".to_string()));
+        assert_eq!(directives(&filter), ["lectern=debug"]);
+        assert!(error.is_none(), "{error:?}");
+    }
+
+    #[test]
+    fn invalid_rust_log_in_the_environment_falls_back_with_an_error() {
+        let (filter, error) = env_log_filter(Ok("lectern=loud".to_string()));
+        assert_eq!(directives(&filter), DEFAULT_DIRECTIVES);
+        assert!(matches!(error, Some(RustLogError::Parse(_))), "{error:?}");
+    }
+
+    #[test]
+    fn non_utf8_rust_log_falls_back_with_an_error() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let value = std::ffi::OsString::from_vec(b"lectern=debug\xff".to_vec());
+        let (filter, error) = env_log_filter(Err(VarError::NotUnicode(value)));
+
+        assert_eq!(directives(&filter), DEFAULT_DIRECTIVES);
+        let error = error.expect("a RUST_LOG that is not UTF-8 is an error");
+        assert!(matches!(error, RustLogError::NotUnicode), "{error:?}");
+        assert_eq!(error.to_string(), "not valid UTF-8");
     }
 
     #[test]
