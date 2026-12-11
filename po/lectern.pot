@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 00:24-0300\n"
+"POT-Creation-Date: 2026-12-11 00:26-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -20,9 +20,9 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
-#: crates/lectern-gtk/src/main.rs:179 crates/lectern-gtk/src/app.rs:922
+#: crates/lectern-gtk/src/main.rs:179 crates/lectern-gtk/src/app.rs:954
 #: crates/lectern-gtk/src/modals/about.rs:41
-#: crates/lectern-gtk/src/modals/about.rs:107
+#: crates/lectern-gtk/src/modals/about.rs:108
 msgid "Lectern"
 msgstr ""
 
@@ -93,106 +93,110 @@ msgstr ""
 msgid "Add bookmarks directly from the app"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:125
+#: crates/lectern-gtk/src/app.rs:131
 msgid "_Preferences"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:126
+#: crates/lectern-gtk/src/app.rs:132
 msgid "_Keyboard"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:127
+#: crates/lectern-gtk/src/app.rs:133
 msgid "_About Lectern"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:128
+#: crates/lectern-gtk/src/app.rs:134
 msgid "_Logout"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:159
+#: crates/lectern-gtk/src/app.rs:165
 msgid "Search articles..."
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:168
+#: crates/lectern-gtk/src/app.rs:174
 msgid "Close search"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:208
+#: crates/lectern-gtk/src/app.rs:214
 msgid "Search articles"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:216
+#: crates/lectern-gtk/src/app.rs:222
 msgid "Add bookmark"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:232 crates/lectern-gtk/src/modals/login.rs:146
+#: crates/lectern-gtk/src/app.rs:238 crates/lectern-gtk/src/modals/login.rs:146
 msgid "Login"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:288
+#: crates/lectern-gtk/src/app.rs:294
 msgid "Select an article"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:348 crates/lectern-gtk/src/app.rs:522
-#: crates/lectern-gtk/src/app.rs:693
+#: crates/lectern-gtk/src/app.rs:354 crates/lectern-gtk/src/app.rs:536
+#: crates/lectern-gtk/src/app.rs:707
 msgid "All"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:479
+#: crates/lectern-gtk/src/app.rs:489
 msgid "Failed to save login"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:496
+#: crates/lectern-gtk/src/app.rs:506
 msgid "Failed to remove saved login"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:542
+#: crates/lectern-gtk/src/app.rs:516
+msgid "Failed to remove cached articles"
+msgstr ""
+
+#: crates/lectern-gtk/src/app.rs:556
 msgid "Failed to refresh articles"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:563
+#: crates/lectern-gtk/src/app.rs:577
 msgid "Failed to archive article"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:574
+#: crates/lectern-gtk/src/app.rs:588
 msgid "URL copied to clipboard"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:601
+#: crates/lectern-gtk/src/app.rs:615
 msgid "Failed to open article in browser"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:630
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:213
+#: crates/lectern-gtk/src/app.rs:644
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:215
 msgid "Failed to add bookmark"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:730
+#: crates/lectern-gtk/src/app.rs:756
 msgid "Failed to load article"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:742
+#: crates/lectern-gtk/src/app.rs:769
 msgid "Bookmark added successfully"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:898
+#: crates/lectern-gtk/src/app.rs:930
 msgctxt "shortcut window"
 msgid "General"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:900
+#: crates/lectern-gtk/src/app.rs:932
 msgctxt "shortcut window"
 msgid "Show Shortcuts"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:904
+#: crates/lectern-gtk/src/app.rs:936
 msgctxt "shortcut window"
 msgid "Quit"
 msgstr ""
 
 #. Translators: the window title while an article is open; {} is the
 #. article's title.
-#: crates/lectern-gtk/src/app.rs:921
+#: crates/lectern-gtk/src/app.rs:953
 #, rust-format
 msgid "{} — Lectern"
 msgstr ""
@@ -227,90 +231,90 @@ msgid "Password"
 msgstr ""
 
 #: crates/lectern-gtk/src/modals/login.rs:134
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:118
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:119
 msgid "Cancel"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/login.rs:195
-#: crates/lectern-gtk/src/modals/login.rs:310
-#: crates/lectern-gtk/src/modals/login.rs:324
-#: crates/lectern-gtk/src/modals/login.rs:337
+#: crates/lectern-gtk/src/modals/login.rs:196
+#: crates/lectern-gtk/src/modals/login.rs:311
+#: crates/lectern-gtk/src/modals/login.rs:325
+#: crates/lectern-gtk/src/modals/login.rs:338
 msgid "Please enter both username and password"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/login.rs:217
+#: crates/lectern-gtk/src/modals/login.rs:218
 msgid "Invalid username or password"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/login.rs:221
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:208
+#: crates/lectern-gtk/src/modals/login.rs:222
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:210
 msgid "Rate limited. Please try again later"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/login.rs:226
+#: crates/lectern-gtk/src/modals/login.rs:227
 msgid "Instapaper is currently unavailable"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/login.rs:231
+#: crates/lectern-gtk/src/modals/login.rs:232
 msgid "Login failed"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:55
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:64
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:56
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:65
 msgid "Add Bookmark"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:75
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:76
 msgid "URL"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:76
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:77
 msgid "Enter the URL of the article you want to save"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:79
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:80
 msgid "Article URL"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:89
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:93
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:90
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:94
 msgid "Tags"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:90
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:91
 msgid "Comma-separated list of tags (optional)"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:130
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:131
 msgid "Add"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:179
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:306
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:412
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:181
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:308
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:414
 msgid "Please enter a URL"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:185
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:320
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:336
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:425
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:187
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:322
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:338
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:427
 msgid "URL must start with http:// or https://"
 msgstr ""
 
-#: crates/lectern-gtk/src/modals/add_bookmark.rs:203
+#: crates/lectern-gtk/src/modals/add_bookmark.rs:205
 msgid "Invalid credentials. Please log in again"
 msgstr ""
 
 #: crates/lectern-gtk/src/modals/about.rs:44
-#: crates/lectern-gtk/src/modals/about.rs:225
+#: crates/lectern-gtk/src/modals/about.rs:226
 msgid "translator-credits"
 msgstr ""
 
 #. Translators: heading of a credits section, followed by the name of
 #. Cauldron's author
 #: crates/lectern-gtk/src/modals/about.rs:51
-#: crates/lectern-gtk/src/modals/about.rs:170
+#: crates/lectern-gtk/src/modals/about.rs:171
 msgid "Based on Cauldron by"
 msgstr ""
 
