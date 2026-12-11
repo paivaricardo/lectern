@@ -133,6 +133,8 @@ impl Component for App {
     view! {
         main_window = adw::ApplicationWindow::new(&main_application()) {
             set_visible: true,
+            #[watch]
+            set_title: Some(&window_title(model.article_title.as_deref())),
 
             connect_close_request[sender] => move |_| {
                 sender.input(AppMsg::Quit);
@@ -508,6 +510,7 @@ impl Component for App {
                 self.selected_item_id = None;
                 self.sidebar.set_selected(gtk::INVALID_LIST_POSITION);
                 self.article_html = None;
+                self.article_title = None;
                 self.article_uri = None;
                 self.article_item_id = None;
                 self.all_articles.clear();
@@ -906,6 +909,20 @@ fn build_shortcuts_dialog() -> adw::ShortcutsDialog {
     dialog
 }
 
+/// The window's title: the open article's title and the app's name, or the
+/// app's name alone.
+fn window_title(article_title: Option<&str>) -> String {
+    match article_title
+        .map(str::trim)
+        .filter(|title| !title.is_empty())
+    {
+        // Translators: the window title while an article is open; {} is the
+        // article's title.
+        Some(title) => gettext("{} — Lectern").replacen("{}", title, 1),
+        None => gettext("Lectern"),
+    }
+}
+
 /// Whether a failed launch of the browser is worth telling the user: not
 /// when they dismissed or cancelled it themselves.
 fn launch_failed(error: &glib::Error) -> bool {
@@ -1139,6 +1156,17 @@ needs real-looking content to pass.</p>
 
         mock.assert_async().await;
         assert!(html.contains("The first paragraph"), "{html}");
+    }
+
+    #[test]
+    fn test_window_title_names_the_open_article() {
+        assert_eq!(window_title(None), "Lectern");
+        assert_eq!(window_title(Some("A title")), "A title — Lectern");
+        assert_eq!(
+            window_title(Some("Rust {} tricks")),
+            "Rust {} tricks — Lectern"
+        );
+        assert_eq!(window_title(Some("  ")), "Lectern");
     }
 
     #[test]
