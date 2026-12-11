@@ -23,6 +23,7 @@ use relm4::{
     actions::{AccelsPlus, RelmAction, RelmActionGroup},
     gtk, main_application, RelmApp,
 };
+use std::io::IsTerminal;
 use tracing_subscriber::filter::{EnvFilter, ParseError};
 
 use app::App;
@@ -58,6 +59,8 @@ fn init_logging() {
         .with_span_events(tracing_subscriber::fmt::format::FmtSpan::FULL)
         .with_env_filter(filter)
         .with_writer(std::io::stderr)
+        // ANSI colors only on a terminal, not in the journal.
+        .with_ansi(std::io::stderr().is_terminal())
         .init();
 
     if let Some(error) = invalid {
