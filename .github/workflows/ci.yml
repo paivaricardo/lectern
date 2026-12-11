@@ -112,25 +112,80 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pipx run --spec reuse==6.3.0 reuse lint
 
-  test:
-    name: Tests
-    runs-on: ubuntu-latest
+  # The rest of `make lint` and `make test`, with the same make targets as on
+  # the desktop: Cargo and Meson run inside the GNOME 51 SDK (GTK 4.24,
+  # libadwaita 1.10), and the tests on a headless Broadway display, offline.
+  clippy-and-tests:
+    name: Clippy and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # The GNOME 51 runtime and SDK come installed. Privileged, so that
+    # bubblewrap can build the SDK's sandboxes.
     container:
-      image: ghcr.io/gtk-rs/gtk4-rs/gtk4:latest
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    env:
+      # The Makefile's JOBS (three per agent on the desktop): the runner has
+      # four CPUs. Its other settings keep their defaults, under $HOME.
+      # There is no sccache here, so sdk-exec.sh says that it builds without
+      # the cache; actions/cache keeps target/ instead.
+      JOBS: "4"
+      # A smaller target/ to cache: no incremental data, line tables only.
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
-    - uses: actions/checkout@v7
-    - uses: actions-rs/toolchain@v1
-      with:
-        profile: minimal
-        toolchain: stable
-    - name: Install dependencies
-      run: sudo dnf --assumeyes install openssl-devel desktop-file-utils
-    - name: Generate config.rs
-      run: meson setup builddir --prefix=/usr
-    - name: Build
-      run: cargo build
-    - name: Test
-      run: xvfb-run --auto-servernum cargo test
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The checkout belongs to the runner's user, not to the container's
+      # root, and the Makefile asks git where the repository lives.
+      - name: Mark the checkout as safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # The SDK extensions the Makefile and the manifests use (DEC-046).
+      - name: Install the Rust and LLVM SDK extensions
+        run: >-
+          flatpak install --system --noninteractive --assumeyes flathub
+          org.freedesktop.Sdk.Extension.rust-stable//26.08
+          org.freedesktop.Sdk.Extension.llvm23//26.08
+
+      # Meson generates config.rs, with no Instapaper keys.
+      - name: Configure with Meson
+        run: make crates/lectern-gtk/src/config.rs
+
+      - name: Show the Rust version
+        id: rust
+        run: |
+          cargo_version=$(make cargo ARGS=--version | tail -n 1)
+          echo "$cargo_version"
+          echo "version=$(echo "$cargo_version" | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      # The crates downloaded into the Makefile's CARGO_DIR, and target/.
+      # Saved at the end of the job when the key is new: a new Rust or a new
+      # Cargo.lock starts a new entry from the closest older one.
+      - name: Cache the crates and the build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/lectern-dev/cargo/registry/index
+            ~/.cache/lectern-dev/cargo/registry/cache
+            ~/.cache/lectern-dev/cargo/git/db
+            target
+          key: clippy-and-tests-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: clippy-and-tests-rust-${{ steps.rust.outputs.version }}-
+
+      - name: Build
+        run: make build
+
+      # The clippy line of `make lint`. Its warnings do not fail the job yet:
+      # TAR-018 adds -D warnings there.
+      - name: Run clippy
+        run: make cargo ARGS='clippy --workspace --all-targets'
+
+      - name: Run the tests
+        run: make test
 
   flatpak:
     name: Flatpak
