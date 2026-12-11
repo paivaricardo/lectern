@@ -149,6 +149,13 @@ jobs:
       - name: Mark the checkout as safe for git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      # flatpak run drops every capability in its sandbox, so there the
+      # container's root can write only where it owns the files: Meson's
+      # _build, target/ and config.rs go into the checkout, which belongs to
+      # the runner's user, and the caches go under the home folder.
+      - name: Give root the checkout and the home folder
+        run: chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE" "$HOME"
+
       # The SDK extensions the Makefile and the manifests use (DEC-046).
       - name: Install the Rust and LLVM SDK extensions
         run: >-
