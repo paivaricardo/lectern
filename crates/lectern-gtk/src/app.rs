@@ -191,7 +191,10 @@ impl Component for App {
         main_window = adw::ApplicationWindow::new(&main_application()) {
             set_visible: true,
             #[watch]
-            set_title: Some(&window_title(model.article_title.as_deref())),
+            set_title: Some(&window_title(
+                model.article_title.as_deref(),
+                model.article_uri.as_deref(),
+            )),
 
             connect_close_request[sender] => move |_| {
                 sender.input(AppMsg::Quit);
@@ -1011,13 +1014,24 @@ fn build_shortcuts_dialog() -> adw::ShortcutsDialog {
     dialog
 }
 
-/// The window's title: the open article's title and the app's name, or the
-/// app's name alone.
-fn window_title(article_title: Option<&str>) -> String {
-    match article_title
+/// The open article's title as the titles show it, trimmed, or `None` when
+/// no article is open or its title is blank or only an address: the
+/// article's own, or any web address. An untitled Instapaper bookmark takes
+/// its URL as its title, and no title shows a URL (the shell, the window
+/// switcher, screen sharing and accessibility tools read the window's).
+fn shown_title<'a>(article_title: Option<&'a str>, article_uri: Option<&str>) -> Option<&'a str> {
+    let is_address = |title: &str| {
+        article_uri.is_some_and(|uri| uri.trim() == title) || check_web_address(title).is_ok()
+    };
+    article_title
         .map(str::trim)
-        .filter(|title| !title.is_empty())
-    {
+        .filter(|title| !title.is_empty() && !is_address(title))
+}
+
+/// The window's title: the open article's title and the app's name, or the
+/// app's name alone (see [`shown_title`]).
+fn window_title(article_title: Option<&str>, article_uri: Option<&str>) -> String {
+    match shown_title(article_title, article_uri) {
         // Translators: the window title while an article is open; {} is the
         // article's title.
         Some(title) => gettext("{} — Lectern").replacen("{}", title, 1),
@@ -1026,17 +1040,9 @@ fn window_title(article_title: Option<&str>) -> String {
 }
 
 /// The content header's title: the open article's title, or the app's name
-/// when no article is open or its title is blank or only its address. An
-/// untitled Instapaper bookmark takes its URL as its title, and the header
-/// never shows a URL.
+/// (see [`shown_title`]).
 fn header_title(article_title: Option<&str>, article_uri: Option<&str>) -> String {
-    let is_address = |title: &str| {
-        article_uri.is_some_and(|uri| uri.trim() == title) || check_web_address(title).is_ok()
-    };
-    match article_title
-        .map(str::trim)
-        .filter(|title| !title.is_empty() && !is_address(title))
-    {
+    match shown_title(article_title, article_uri) {
         Some(title) => title.to_owned(),
         None => gettext("Lectern"),
     }
@@ -1309,13 +1315,31 @@ needs real-looking content to pass.</p>
 
     #[test]
     fn test_window_title_names_the_open_article() {
-        assert_eq!(window_title(None), "Lectern");
-        assert_eq!(window_title(Some("A title")), "A title — Lectern");
+        let uri = Some("https://example.com/private/article?token=secret");
+
+        assert_eq!(window_title(None, None), "Lectern");
+        assert_eq!(window_title(Some("A title"), uri), "A title — Lectern");
         assert_eq!(
-            window_title(Some("Rust {} tricks")),
+            window_title(Some("Rust {} tricks"), uri),
             "Rust {} tricks — Lectern"
         );
-        assert_eq!(window_title(Some("  ")), "Lectern");
+        assert_eq!(window_title(Some("  "), uri), "Lectern");
+        // An article may well be titled after the app.
+        assert_eq!(window_title(Some("Lectern"), uri), "Lectern — Lectern");
+    }
+
+    #[test]
+    fn test_window_title_never_shows_an_address() {
+        // An untitled bookmark: its title is its URL.
+        let uri = "https://example.com/private/article?token=secret";
+        assert_eq!(window_title(Some(uri), Some(uri)), "Lectern");
+
+        let saved = "example.com/private/article";
+        assert_eq!(window_title(Some(saved), Some(saved)), "Lectern");
+        assert_eq!(
+            window_title(Some("http://example.org/other"), Some(uri)),
+            "Lectern"
+        );
     }
 
     #[test]
@@ -1328,6 +1352,9 @@ needs real-looking content to pass.</p>
         assert_eq!(header_title(Some("Rust {} tricks"), uri), "Rust {} tricks");
         assert_eq!(header_title(Some("Rust: a guide"), uri), "Rust: a guide");
         assert_eq!(header_title(Some(" "), uri), "Lectern");
+        assert_eq!(header_title(Some("Lectern"), uri), "Lectern");
+        assert_eq!(shown_title(Some("Lectern"), uri), Some("Lectern"));
+        assert_eq!(shown_title(None, uri), None);
     }
 
     #[test]
