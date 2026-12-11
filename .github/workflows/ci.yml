@@ -42,6 +42,10 @@ defaults:
 
 env:
   CARGO_TERM_COLOR: always
+  # The Rust of Flathub's rust-stable//26.08 extension, which `make` uses in
+  # the GNOME 51 SDK. The Lint job installs this version, and the Clippy and
+  # tests job warns when the extension's version differs from it.
+  RUST_VERSION: "1.98.0"
 
 jobs:
   # The checks of `make lint` that need no GTK: none of them compiles.
@@ -55,13 +59,12 @@ jobs:
         with:
           persist-credentials: false
 
-      # The Rust of the SDK's rust-stable extension, which `make` uses, so
-      # that rustfmt formats as it does on the desktop. When Flathub moves
-      # that extension to a new Rust, move this line with it.
-      - name: Install Rust 1.98.0 with rustfmt
+      # The SDK's Rust (RUST_VERSION), so that rustfmt formats as it does on
+      # the desktop.
+      - name: Install Rust ${{ env.RUST_VERSION }} with rustfmt
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: 1.98.0
+          toolchain: ${{ env.RUST_VERSION }}
           components: rustfmt
 
       # The versions `make lint` uses. install-action checks their SHA-256
@@ -156,12 +159,18 @@ jobs:
       - name: Configure with Meson
         run: make crates/lectern-gtk/src/config.rs
 
+      # When Flathub moves the extension to a new Rust, the Lint job's
+      # rustfmt is out of step until RUST_VERSION follows it.
       - name: Show the Rust version
         id: rust
         run: |
           cargo_version=$(make cargo ARGS=--version | tail -n 1)
           echo "$cargo_version"
-          echo "version=$(echo "$cargo_version" | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+          version=$(echo "$cargo_version" | awk '{print $2}')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$version" != "$RUST_VERSION" ]; then
+            echo "::warning title=Rust version::The SDK's rust-stable extension has Rust $version, but RUST_VERSION in ci.yml is $RUST_VERSION: set it to $version."
+          fi
 
       # The crates downloaded into the Makefile's CARGO_DIR, and target/.
       # Saved at the end of the job when the key is new: a new Rust or a new
