@@ -1,14 +1,22 @@
 # SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
-# SPDX-License-Identifier: X11
+# SPDX-FileCopyrightText: 2026 Ricardo Paiva
+# SPDX-License-Identifier: X11 AND GPL-3.0-or-later
 
 version: 2
 updates:
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:
-      interval: "daily"
+      interval: "weekly"
 
+  # The workflow pins each action to a commit, with its release in a comment;
+  # Dependabot moves both. Some actions release several times a week, so all
+  # of them come in one pull request.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
