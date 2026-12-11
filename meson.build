@@ -70,7 +70,7 @@ endif
 
 subdir('data')
 subdir('po')
-subdir('src')
+subdir('crates/lectern-gtk/src')
 
 gnome.post_install(
   gtk_update_icon_cache: true,

@@ -8,9 +8,9 @@ data/io.github.paivaricardo.Lectern.gschema.xml.in
 data/io.github.paivaricardo.Lectern.metainfo.xml.in.in
 
 # Rust source files with gettext() calls
-src/main.rs
-src/app.rs
-src/modals/login.rs
-src/modals/add_bookmark.rs
-src/modals/about.rs
-src/article/renderer.rs
+crates/lectern-gtk/src/main.rs
+crates/lectern-gtk/src/app.rs
+crates/lectern-gtk/src/modals/login.rs
+crates/lectern-gtk/src/modals/add_bookmark.rs
+crates/lectern-gtk/src/modals/about.rs
+crates/lectern-gtk/src/date.rs

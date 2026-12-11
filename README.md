@@ -61,8 +61,8 @@ flatpak-builder --run flatpak_app build-aux/io.github.paivaricardo.Lectern.Devel
 
 When preparing a new release, follow this checklist to ensure all version references are updated:
 
-1. **Update `Cargo.toml`**: Bump the version number in the `[package]` section
-2. **Update `Cargo.lock`**: Run `cargo build` or `cargo update -p lectern` to update the lock file with the new version
+1. **Update `Cargo.toml`**: Bump the version number in the `[workspace.package]` section of the root `Cargo.toml`
+2. **Update `Cargo.lock`**: Run `cargo build` or `cargo update --workspace` to update the lock file with the new version
 3. **Update `meson.build`**: Bump the version number in the `project()` function
 4. **Update `data/io.github.paivaricardo.Lectern.metainfo.xml.in.in`**: Add a new `<release>` entry at the top of the releases section with:
    - Version number

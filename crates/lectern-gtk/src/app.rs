@@ -433,7 +433,7 @@ impl Component for App {
 
                 sender.oneshot_command(async move {
                     let article = get_html(Some(uri)).await;
-                    let html = Readability::extract(&article, None).await;
+                    let html = Readability::extract(&article, None);
                     CommandMsg::ScrapedArticle(html.unwrap())
                 });
             }

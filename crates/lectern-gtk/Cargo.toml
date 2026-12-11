@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
+# SPDX-FileCopyrightText: 2024-2026 Alessio Biancalana <alessio@dottorblaster.it>
+# SPDX-FileCopyrightText: 2026 Ricardo Paiva
+# SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
+
+# The GTK interface (relm4, GTK 4 and libadwaita). It builds the `lectern`
+# binary.
+[package]
+name = "lectern-gtk"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "lectern"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+article_scraper = "4.0.0"
+gettext-rs = { version = "0.9", features = ["gettext-system"] }
+relm4 = { version = "0.11.0", features = ["libadwaita", "gnome_50"] }
+# relm4 0.11 stops at GNOME 50 (gnome_50). Declaring its gtk4 and libadwaita
+# directly, at the versions it uses, lets Cargo unify them with the GNOME 51
+# API levels (GTK 4.24 and libadwaita 1.10). The code reaches them through
+# relm4::gtk and relm4::adw.
+gtk4 = { version = "0.11.2", features = ["v4_24"] }
+libadwaita = { version = "0.9.2", features = ["v1_10"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+anyhow = "1.0.102"
+oauth1-request = "0.6"
+open = "5.3.5"
+reqwest = { version = "0.13.4", features = ["blocking", "json"], default-features = true }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+url = "2.5.8"
+urlencoding = "2.1"
+scraper = "0.29.0"
+html-escape = "0.3"
+chrono = "0.4"
+lectern-core = { path = "../lectern-core" }
+
+# Declared only for their features (see above).
+[package.metadata.cargo-machete]
+ignored = ["gtk4", "libadwaita"]
+
+[dev-dependencies]
+# The component testers in src/testing/ hand relm4 a flume channel, so the
+# version follows relm4's.
+flume = "0.12.0"
+mockito = "1.7"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

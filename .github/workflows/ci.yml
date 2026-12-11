@@ -23,7 +23,7 @@ jobs:
           override: true
           components: rustfmt
       - name: Create blank versions of configured file
-        run: echo -e "" >> src/config.rs
+        run: echo -e "" >> crates/lectern-gtk/src/config.rs
       - name: Run cargo fmt
         run: cargo fmt --all -- --check
 
