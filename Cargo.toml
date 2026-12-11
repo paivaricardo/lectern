@@ -19,7 +19,9 @@ publish = false
 # Every crate opts in with `[lints] workspace = true`. `make lint` runs clippy
 # with `-D warnings`, so a warning fails it as an error does. Where a lint is
 # wrong for one spot, that item or statement takes an
-# `#[expect(..., reason = "...")]`, never a crate or module `allow`.
+# `#[expect(..., reason = "...")]`, never a crate or module `allow`. One
+# module-wide expect is inherited: `network/instapaper.rs` keeps its unwrap
+# and expect until Stage 3 replaces the v1 Instapaper client.
 # clippy.toml allows unwrap, expect, panic, print and dbg in tests.
 [workspace.lints.rust]
 unsafe_code = "forbid"
