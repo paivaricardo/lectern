@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 22:32-0300\n"
+"POT-Creation-Date: 2026-12-10 22:48-0300\n"
 "PO-Revision-Date: 2026-12-10 22:33-0300\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
@@ -16,275 +16,275 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: data/io.github.paivaricardo.Lectern.desktop.in.in:2
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:8 src/main.rs:41
-#: src/modals/about.rs:29 src/modals/about.rs:88
+#: data/io.github.paivaricardo.Lectern.desktop.in.in:6
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:11 src/main.rs:45
+#: src/modals/about.rs:38 src/modals/about.rs:97
 msgid "Lectern"
 msgstr "Lectern"
 
-#: data/io.github.paivaricardo.Lectern.desktop.in.in:3
+#: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 msgid "Instapaper native client for GNOME"
 msgstr "Cliente nativo de Instapaper para GNOME"
 
 #. Translators: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
-#: data/io.github.paivaricardo.Lectern.desktop.in.in:9
+#: data/io.github.paivaricardo.Lectern.desktop.in.in:13
 msgid "GNOME;GTK;Network;Feed;Instapaper;"
 msgstr "GNOME;GTK;Red;Feed;Instapaper;"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:6
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:11
 msgid "Window width"
 msgstr "Ancho de la ventana"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:10
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:15
 msgid "Window height"
 msgstr "Alto de la ventana"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:14
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:19
 msgid "Window maximized state"
 msgstr "Estado de ventana maximizada"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:18
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:23
 msgid "Access token"
 msgstr "Token de acceso"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:9
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
 msgid "Read your saved Instapaper articles"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:11
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:14
 msgid ""
 "Lectern is a reading app for GNOME. For now it is a native client for "
 "Instapaper, the online service that saves web articles to read later."
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:13
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:16
 msgid "Browse the articles saved in your Instapaper account"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:14
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:17
 msgid "Read them in a clean, native article view"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:15
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:18
 msgid "Save new links and archive what you have read"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:16
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:19
 msgid "Search your articles and filter them by tag"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:18
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:21
 msgid "An Instapaper account is required."
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:23
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:26
 msgid "Main window"
 msgstr "Ventana principal"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:27
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:30
 msgid "Dark mode"
 msgstr "Modo oscuro"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:31
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:34
 msgid "Filtered view"
 msgstr "Vista filtrada"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:35
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:38
 msgid "Add bookmarks directly from the app"
 msgstr "Añade marcadores directamente desde la aplicación"
 
-#: src/app.rs:103
+#: src/app.rs:107
 msgid "_Preferences"
 msgstr "_Preferencias"
 
-#: src/app.rs:104
+#: src/app.rs:108
 msgid "_Keyboard"
 msgstr "_Teclado"
 
-#: src/app.rs:105
+#: src/app.rs:109
 msgid "_About Lectern"
 msgstr "_Acerca de Lectern"
 
-#: src/app.rs:106
+#: src/app.rs:110
 msgid "_Logout"
 msgstr "_Cerrar sesión"
 
-#: src/app.rs:135
+#: src/app.rs:139
 msgid "Search articles..."
 msgstr "Buscar artículos..."
 
-#: src/app.rs:144
+#: src/app.rs:148
 msgid "Close search"
 msgstr "Cerrar búsqueda"
 
-#: src/app.rs:184
+#: src/app.rs:188
 msgid "Search articles"
 msgstr "Buscar artículos"
 
-#: src/app.rs:192
+#: src/app.rs:196
 msgid "Add bookmark"
 msgstr "Añadir marcador"
 
-#: src/app.rs:208 src/modals/login.rs:120
+#: src/app.rs:212 src/modals/login.rs:123
 msgid "Login"
 msgstr "Iniciar sesión"
 
-#: src/app.rs:264
+#: src/app.rs:268
 msgid "Select an article"
 msgstr "Selecciona un artículo"
 
-#: src/app.rs:324 src/app.rs:476 src/app.rs:624
+#: src/app.rs:328 src/app.rs:480 src/app.rs:628
 msgid "All"
 msgstr ""
 
-#: src/app.rs:494
+#: src/app.rs:498
 msgid "Failed to refresh articles"
 msgstr "Error al actualizar los artículos"
 
-#: src/app.rs:512
+#: src/app.rs:516
 msgid "Failed to archive article"
 msgstr "Error al archivar el artículo"
 
-#: src/app.rs:523
+#: src/app.rs:527
 msgid "URL copied to clipboard"
 msgstr "URL copiada al portapapeles"
 
-#: src/app.rs:557 src/modals/add_bookmark.rs:210
+#: src/app.rs:561 src/modals/add_bookmark.rs:213
 msgid "Failed to add bookmark"
 msgstr "Error al añadir el marcador"
 
-#: src/app.rs:667
+#: src/app.rs:671
 msgid "Bookmark added successfully"
 msgstr "Marcador añadido correctamente"
 
-#: src/app.rs:808
+#: src/app.rs:812
 msgctxt "shortcut window"
 msgid "General"
 msgstr "General"
 
-#: src/app.rs:810
+#: src/app.rs:814
 msgctxt "shortcut window"
 msgid "Show Shortcuts"
 msgstr "Mostrar atajos"
 
-#: src/app.rs:814
+#: src/app.rs:818
 msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Salir"
 
-#: src/modals/login.rs:51 src/modals/login.rs:60
+#: src/modals/login.rs:54 src/modals/login.rs:63
 msgid "Login to Instapaper"
 msgstr "Iniciar sesión en Instapaper"
 
-#: src/modals/login.rs:71
+#: src/modals/login.rs:74
 msgid "Credentials"
 msgstr "Credenciales"
 
-#: src/modals/login.rs:74
+#: src/modals/login.rs:77
 msgid "Email or Username"
 msgstr "Correo electrónico o nombre de usuario"
 
-#: src/modals/login.rs:82
+#: src/modals/login.rs:85
 msgid "Password"
 msgstr "Contraseña"
 
-#: src/modals/login.rs:108 src/modals/add_bookmark.rs:115
+#: src/modals/login.rs:111 src/modals/add_bookmark.rs:118
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: src/modals/login.rs:169 src/modals/login.rs:284 src/modals/login.rs:298
-#: src/modals/login.rs:311
+#: src/modals/login.rs:172 src/modals/login.rs:287 src/modals/login.rs:301
+#: src/modals/login.rs:314
 msgid "Please enter both username and password"
 msgstr "Introduce tanto el nombre de usuario como la contraseña"
 
-#: src/modals/login.rs:191
+#: src/modals/login.rs:194
 msgid "Invalid username or password"
 msgstr "Nombre de usuario o contraseña no válidos"
 
-#: src/modals/login.rs:195 src/modals/add_bookmark.rs:205
+#: src/modals/login.rs:198 src/modals/add_bookmark.rs:208
 msgid "Rate limited. Please try again later"
 msgstr "Límite de solicitudes alcanzado. Inténtalo de nuevo más tarde"
 
-#: src/modals/login.rs:200
+#: src/modals/login.rs:203
 msgid "Instapaper is currently unavailable"
 msgstr "Instapaper no está disponible en este momento"
 
-#: src/modals/login.rs:205
+#: src/modals/login.rs:208
 msgid "Login failed"
 msgstr "Error de inicio de sesión"
 
-#: src/modals/add_bookmark.rs:52 src/modals/add_bookmark.rs:61
+#: src/modals/add_bookmark.rs:55 src/modals/add_bookmark.rs:64
 msgid "Add Bookmark"
 msgstr "Añadir marcador"
 
-#: src/modals/add_bookmark.rs:72
+#: src/modals/add_bookmark.rs:75
 msgid "URL"
 msgstr "URL"
 
-#: src/modals/add_bookmark.rs:73
+#: src/modals/add_bookmark.rs:76
 msgid "Enter the URL of the article you want to save"
 msgstr "Introduce la URL del artículo que quieres guardar"
 
-#: src/modals/add_bookmark.rs:76
+#: src/modals/add_bookmark.rs:79
 msgid "Article URL"
 msgstr "URL del artículo"
 
-#: src/modals/add_bookmark.rs:86 src/modals/add_bookmark.rs:90
+#: src/modals/add_bookmark.rs:89 src/modals/add_bookmark.rs:93
 msgid "Tags"
 msgstr ""
 
-#: src/modals/add_bookmark.rs:87
+#: src/modals/add_bookmark.rs:90
 msgid "Comma-separated list of tags (optional)"
 msgstr ""
 
-#: src/modals/add_bookmark.rs:127
+#: src/modals/add_bookmark.rs:130
 msgid "Add"
 msgstr "Añadir"
 
-#: src/modals/add_bookmark.rs:176 src/modals/add_bookmark.rs:303
-#: src/modals/add_bookmark.rs:409
+#: src/modals/add_bookmark.rs:179 src/modals/add_bookmark.rs:306
+#: src/modals/add_bookmark.rs:412
 msgid "Please enter a URL"
 msgstr "Introduce una URL"
 
-#: src/modals/add_bookmark.rs:182 src/modals/add_bookmark.rs:317
-#: src/modals/add_bookmark.rs:333 src/modals/add_bookmark.rs:422
+#: src/modals/add_bookmark.rs:185 src/modals/add_bookmark.rs:320
+#: src/modals/add_bookmark.rs:336 src/modals/add_bookmark.rs:425
 msgid "URL must start with http:// or https://"
 msgstr "La URL debe comenzar con http:// o https://"
 
-#: src/modals/add_bookmark.rs:200
+#: src/modals/add_bookmark.rs:203
 msgid "Invalid credentials. Please log in again"
 msgstr "Credenciales no válidas. Inicia sesión de nuevo"
 
-#: src/modals/about.rs:32 src/modals/about.rs:158
+#: src/modals/about.rs:41 src/modals/about.rs:184
 msgid "translator-credits"
 msgstr ""
 
 #. Translators: heading of a credits section, followed by the name of
 #. Cauldron's author
-#: src/modals/about.rs:39 src/modals/about.rs:134
+#: src/modals/about.rs:48 src/modals/about.rs:160
 msgid "Based on Cauldron by"
 msgstr "Basado en Cauldron de"
 
-#: src/article/renderer.rs:255 src/article/renderer.rs:282
+#: src/article/renderer.rs:259 src/article/renderer.rs:286
 msgid "Unknown date"
 msgstr "Fecha desconocida"
 
-#: src/article/renderer.rs:267
+#: src/article/renderer.rs:271
 msgid "Today"
 msgstr "Hoy"
 
-#: src/article/renderer.rs:269
+#: src/article/renderer.rs:273
 msgid "Yesterday"
 msgstr "Ayer"
 
-#: src/article/renderer.rs:272
+#: src/article/renderer.rs:276
 #, rust-format
 msgid "{} day ago"
 msgid_plural "{} days ago"
 msgstr[0] "Hace {} día"
 msgstr[1] "Hace {} días"
 
-#: src/article/renderer.rs:276
+#: src/article/renderer.rs:280
 #, rust-format
 msgid "{} week ago"
 msgid_plural "{} weeks ago"

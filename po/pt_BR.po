@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 22:32-0300\n"
+"POT-Creation-Date: 2026-12-10 22:48-0300\n"
 "PO-Revision-Date: 2026-12-10 22:34-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -19,42 +19,42 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Generator: Poedit 3.8\n"
 
-#: data/io.github.paivaricardo.Lectern.desktop.in.in:2
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:8 src/main.rs:41
-#: src/modals/about.rs:29 src/modals/about.rs:88
+#: data/io.github.paivaricardo.Lectern.desktop.in.in:6
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:11 src/main.rs:45
+#: src/modals/about.rs:38 src/modals/about.rs:97
 msgid "Lectern"
 msgstr "Lectern"
 
-#: data/io.github.paivaricardo.Lectern.desktop.in.in:3
+#: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 msgid "Instapaper native client for GNOME"
 msgstr "Cliente nativo do Instapaper para o GNOME"
 
 #. Translators: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
-#: data/io.github.paivaricardo.Lectern.desktop.in.in:9
+#: data/io.github.paivaricardo.Lectern.desktop.in.in:13
 msgid "GNOME;GTK;Network;Feed;Instapaper;"
 msgstr "GNOME;GTK;Rede;Feed;Instapaper;"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:6
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:11
 msgid "Window width"
 msgstr "Largura da janela"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:10
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:15
 msgid "Window height"
 msgstr "Altura da janela"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:14
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:19
 msgid "Window maximized state"
 msgstr "Estado maximizado da janela"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:18
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:23
 msgid "Access token"
 msgstr "Token de acesso"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:9
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
 msgid "Read your saved Instapaper articles"
 msgstr "Leia os artigos salvos no seu Instapaper"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:11
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:14
 msgid ""
 "Lectern is a reading app for GNOME. For now it is a native client for "
 "Instapaper, the online service that saves web articles to read later."
@@ -63,234 +63,234 @@ msgstr ""
 "cliente nativo do Instapaper, o serviço on-line que guarda artigos da web "
 "para ler depois."
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:13
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:16
 msgid "Browse the articles saved in your Instapaper account"
 msgstr "Navegue pelos artigos salvos na sua conta do Instapaper"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:14
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:17
 msgid "Read them in a clean, native article view"
 msgstr "Leia-os numa visualização de artigo limpa e nativa"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:15
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:18
 msgid "Save new links and archive what you have read"
 msgstr "Salve novos links e arquive o que já leu"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:16
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:19
 msgid "Search your articles and filter them by tag"
 msgstr "Pesquise seus artigos e filtre-os por etiqueta"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:18
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:21
 msgid "An Instapaper account is required."
 msgstr "É necessária uma conta do Instapaper."
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:23
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:26
 msgid "Main window"
 msgstr "Janela principal"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:27
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:30
 msgid "Dark mode"
 msgstr "Modo escuro"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:31
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:34
 msgid "Filtered view"
 msgstr "Visualização filtrada"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:35
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:38
 msgid "Add bookmarks directly from the app"
 msgstr "Adicione marcadores diretamente pelo aplicativo"
 
-#: src/app.rs:103
+#: src/app.rs:107
 msgid "_Preferences"
 msgstr "_Preferências"
 
-#: src/app.rs:104
+#: src/app.rs:108
 msgid "_Keyboard"
 msgstr "_Teclado"
 
-#: src/app.rs:105
+#: src/app.rs:109
 msgid "_About Lectern"
 msgstr "_Sobre o Lectern"
 
-#: src/app.rs:106
+#: src/app.rs:110
 msgid "_Logout"
 msgstr "Sair da _conta"
 
-#: src/app.rs:135
+#: src/app.rs:139
 msgid "Search articles..."
 msgstr "Pesquisar artigos..."
 
-#: src/app.rs:144
+#: src/app.rs:148
 msgid "Close search"
 msgstr "Fechar pesquisa"
 
-#: src/app.rs:184
+#: src/app.rs:188
 msgid "Search articles"
 msgstr "Pesquisar artigos"
 
-#: src/app.rs:192
+#: src/app.rs:196
 msgid "Add bookmark"
 msgstr "Adicionar marcador"
 
-#: src/app.rs:208 src/modals/login.rs:120
+#: src/app.rs:212 src/modals/login.rs:123
 msgid "Login"
 msgstr "Entrar"
 
-#: src/app.rs:264
+#: src/app.rs:268
 msgid "Select an article"
 msgstr "Selecione um artigo"
 
-#: src/app.rs:324 src/app.rs:476 src/app.rs:624
+#: src/app.rs:328 src/app.rs:480 src/app.rs:628
 msgid "All"
 msgstr "Todas"
 
-#: src/app.rs:494
+#: src/app.rs:498
 msgid "Failed to refresh articles"
 msgstr "Falha ao atualizar artigos"
 
-#: src/app.rs:512
+#: src/app.rs:516
 msgid "Failed to archive article"
 msgstr "Falha ao arquivar artigo"
 
-#: src/app.rs:523
+#: src/app.rs:527
 msgid "URL copied to clipboard"
 msgstr "URL copiada para a área de transferência"
 
-#: src/app.rs:557 src/modals/add_bookmark.rs:210
+#: src/app.rs:561 src/modals/add_bookmark.rs:213
 msgid "Failed to add bookmark"
 msgstr "Falha ao adicionar marcador"
 
-#: src/app.rs:667
+#: src/app.rs:671
 msgid "Bookmark added successfully"
 msgstr "Marcador adicionado com sucesso"
 
-#: src/app.rs:808
+#: src/app.rs:812
 msgctxt "shortcut window"
 msgid "General"
 msgstr "Geral"
 
-#: src/app.rs:810
+#: src/app.rs:814
 msgctxt "shortcut window"
 msgid "Show Shortcuts"
 msgstr "Mostrar atalhos"
 
-#: src/app.rs:814
+#: src/app.rs:818
 msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Sair"
 
-#: src/modals/login.rs:51 src/modals/login.rs:60
+#: src/modals/login.rs:54 src/modals/login.rs:63
 msgid "Login to Instapaper"
 msgstr "Entrar no Instapaper"
 
-#: src/modals/login.rs:71
+#: src/modals/login.rs:74
 msgid "Credentials"
 msgstr "Credenciais"
 
-#: src/modals/login.rs:74
+#: src/modals/login.rs:77
 msgid "Email or Username"
 msgstr "E-mail ou nome de usuário"
 
-#: src/modals/login.rs:82
+#: src/modals/login.rs:85
 msgid "Password"
 msgstr "Senha"
 
-#: src/modals/login.rs:108 src/modals/add_bookmark.rs:115
+#: src/modals/login.rs:111 src/modals/add_bookmark.rs:118
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: src/modals/login.rs:169 src/modals/login.rs:284 src/modals/login.rs:298
-#: src/modals/login.rs:311
+#: src/modals/login.rs:172 src/modals/login.rs:287 src/modals/login.rs:301
+#: src/modals/login.rs:314
 msgid "Please enter both username and password"
 msgstr "Por favor, insira nome de usuário e senha"
 
-#: src/modals/login.rs:191
+#: src/modals/login.rs:194
 msgid "Invalid username or password"
 msgstr "Nome de usuário ou senha inválidos"
 
-#: src/modals/login.rs:195 src/modals/add_bookmark.rs:205
+#: src/modals/login.rs:198 src/modals/add_bookmark.rs:208
 msgid "Rate limited. Please try again later"
 msgstr "Limite de requisições atingido. Tente novamente mais tarde"
 
-#: src/modals/login.rs:200
+#: src/modals/login.rs:203
 msgid "Instapaper is currently unavailable"
 msgstr "O Instapaper está indisponível no momento"
 
-#: src/modals/login.rs:205
+#: src/modals/login.rs:208
 msgid "Login failed"
 msgstr "Falha ao entrar"
 
-#: src/modals/add_bookmark.rs:52 src/modals/add_bookmark.rs:61
+#: src/modals/add_bookmark.rs:55 src/modals/add_bookmark.rs:64
 msgid "Add Bookmark"
 msgstr "Adicionar marcador"
 
-#: src/modals/add_bookmark.rs:72
+#: src/modals/add_bookmark.rs:75
 msgid "URL"
 msgstr "URL"
 
-#: src/modals/add_bookmark.rs:73
+#: src/modals/add_bookmark.rs:76
 msgid "Enter the URL of the article you want to save"
 msgstr "Digite a URL do artigo que deseja salvar"
 
-#: src/modals/add_bookmark.rs:76
+#: src/modals/add_bookmark.rs:79
 msgid "Article URL"
 msgstr "URL do artigo"
 
-#: src/modals/add_bookmark.rs:86 src/modals/add_bookmark.rs:90
+#: src/modals/add_bookmark.rs:89 src/modals/add_bookmark.rs:93
 msgid "Tags"
 msgstr "Etiquetas"
 
-#: src/modals/add_bookmark.rs:87
+#: src/modals/add_bookmark.rs:90
 msgid "Comma-separated list of tags (optional)"
 msgstr "Lista de etiquetas separadas por vírgula (opcional)"
 
-#: src/modals/add_bookmark.rs:127
+#: src/modals/add_bookmark.rs:130
 msgid "Add"
 msgstr "Adicionar"
 
-#: src/modals/add_bookmark.rs:176 src/modals/add_bookmark.rs:303
-#: src/modals/add_bookmark.rs:409
+#: src/modals/add_bookmark.rs:179 src/modals/add_bookmark.rs:306
+#: src/modals/add_bookmark.rs:412
 msgid "Please enter a URL"
 msgstr "Por favor, digite uma URL"
 
-#: src/modals/add_bookmark.rs:182 src/modals/add_bookmark.rs:317
-#: src/modals/add_bookmark.rs:333 src/modals/add_bookmark.rs:422
+#: src/modals/add_bookmark.rs:185 src/modals/add_bookmark.rs:320
+#: src/modals/add_bookmark.rs:336 src/modals/add_bookmark.rs:425
 msgid "URL must start with http:// or https://"
 msgstr "A URL deve começar com http:// ou https://"
 
-#: src/modals/add_bookmark.rs:200
+#: src/modals/add_bookmark.rs:203
 msgid "Invalid credentials. Please log in again"
 msgstr "Credenciais inválidas. Por favor, entre novamente"
 
-#: src/modals/about.rs:32 src/modals/about.rs:158
+#: src/modals/about.rs:41 src/modals/about.rs:184
 msgid "translator-credits"
 msgstr "john peter sa"
 
 #. Translators: heading of a credits section, followed by the name of
 #. Cauldron's author
-#: src/modals/about.rs:39 src/modals/about.rs:134
+#: src/modals/about.rs:48 src/modals/about.rs:160
 msgid "Based on Cauldron by"
 msgstr "Baseado no Cauldron de"
 
-#: src/article/renderer.rs:255 src/article/renderer.rs:282
+#: src/article/renderer.rs:259 src/article/renderer.rs:286
 msgid "Unknown date"
 msgstr "Data desconhecida"
 
-#: src/article/renderer.rs:267
+#: src/article/renderer.rs:271
 msgid "Today"
 msgstr "Hoje"
 
-#: src/article/renderer.rs:269
+#: src/article/renderer.rs:273
 msgid "Yesterday"
 msgstr "Ontem"
 
-#: src/article/renderer.rs:272
+#: src/article/renderer.rs:276
 #, rust-format
 msgid "{} day ago"
 msgid_plural "{} days ago"
 msgstr[0] "{} dia atrás"
 msgstr[1] "{} dias atrás"
 
-#: src/article/renderer.rs:276
+#: src/article/renderer.rs:280
 #, rust-format
 msgid "{} week ago"
 msgid_plural "{} weeks ago"
