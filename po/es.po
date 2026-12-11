@@ -1,15 +1,14 @@
 # Spanish translation for lectern
 # Copyright (C) 2026 Alessio Biancalana and the Cauldron community
 # This file is distributed under the same license as the lectern package.
-# Ricardo Paiva, 2026.
 #
 msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-10 22:32-0300\n"
-"PO-Revision-Date: 2026-12-10 22:40-0300\n"
-"Last-Translator: Ricardo Paiva\n"
+"PO-Revision-Date: 2026-12-10 22:33-0300\n"
+"Last-Translator: \n"
 "Language-Team: Spanish\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"

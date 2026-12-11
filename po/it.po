@@ -2,15 +2,14 @@
 # Copyright (C) 2026 Alessio Biancalana and the Cauldron community
 # This file is distributed under the same license as the lectern package.
 # Alessio Biancalana <alessio@dottorblaster.it>, 2026.
-# Ricardo Paiva, 2026.
 #
 msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-10 22:32-0300\n"
-"PO-Revision-Date: 2026-12-10 22:40-0300\n"
-"Last-Translator: Ricardo Paiva\n"
+"PO-Revision-Date: 2026-12-10 22:33-0300\n"
+"Last-Translator: Alessio Biancalana <alessio@dottorblaster.it>\n"
 "Language-Team: Italian\n"
 "Language: it\n"
 "MIME-Version: 1.0\n"
