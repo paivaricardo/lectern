@@ -30,7 +30,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Read-only: no job pushes, comments or publishes.
+# Read-only: no job writes to the repository, its issues or pull requests.
+# Caches and artifacts need no permission.
 permissions:
   contents: read
 
