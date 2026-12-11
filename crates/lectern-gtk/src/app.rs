@@ -1202,7 +1202,7 @@ mod tests {
 
     #[test]
     fn test_collect_available_tags() {
-        let articles = vec![
+        let articles = [
             make_article(
                 "A",
                 "1",
@@ -1228,7 +1228,7 @@ mod tests {
     }
 
     /// A page with enough text for Readability to call it an article.
-    const ARTICLE_PAGE: &str = r#"<!DOCTYPE html>
+    const ARTICLE_PAGE: &str = r"<!DOCTYPE html>
 <html><head><title>A test article</title></head>
 <body><article>
 <h1>A test article</h1>
@@ -1243,7 +1243,7 @@ or a list of links.</p>
 <p>The third paragraph closes the article, again with plenty of words, a few
 commas, and nothing else of interest, apart from being part of a test that
 needs real-looking content to pass.</p>
-</article></body></html>"#;
+</article></body></html>";
 
     #[tokio::test]
     async fn test_fetch_article_extracts_the_readable_html() {

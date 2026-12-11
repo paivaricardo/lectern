@@ -173,6 +173,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::float_cmp,
+        reason = "the time is copied, not computed, so it must stay exactly the same"
+    )]
     fn test_parse_instapaper_response() {
         let bookmarks = vec![InstapaperBookmark {
             description: "A sample description".to_owned(),

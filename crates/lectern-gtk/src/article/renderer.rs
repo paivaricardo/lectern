@@ -692,7 +692,6 @@ pub struct ArticleRendererWidgets {}
 mod tests {
     use super::*;
     use crate::testing::ComponentTester;
-    use gtk::prelude::*;
 
     #[gtk::test]
     fn test_init_component() {
@@ -917,12 +916,12 @@ mod tests {
         let tester = ComponentTester::<ArticleRenderer>::launch(());
 
         // Send HTML with multiple elements
-        let html = r#"
+        let html = r"
             <h1>Main Title</h1>
             <p>First paragraph with <strong>bold</strong> text.</p>
             <h2>Subtitle</h2>
             <p>Second paragraph with <em>italic</em> text.</p>
-        "#;
+        ";
 
         tester.send_input(ArticleRendererInput::SetContent(html.to_string()));
         tester.process_events();
