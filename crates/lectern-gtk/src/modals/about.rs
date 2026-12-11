@@ -21,7 +21,22 @@ const CAULDRON_AUTHOR: &str = "Alessio Biancalana https://github.com/dottorblast
 const COPYRIGHT: &str = "© 2024–2026 Alessio Biancalana\n© 2026 Ricardo Paiva";
 /// Cauldron's own line, for its section on the Legal page.
 const CAULDRON_COPYRIGHT: &str = "© 2024–2026 Alessio Biancalana";
+/// The GTK Rust template's line, for its section on the Legal page.
+const TEMPLATE_COPYRIGHT: &str = "© 2019 Bilal Elmoussaoui";
 // REUSE-IgnoreEnd
+
+/// The GTK Rust template's license (X11), the same file the app installs in
+/// `share/licenses/`.
+const TEMPLATE_LICENSE_FILE: &str = include_str!("../../../../LICENSES/X11.txt");
+
+/// The template's license without the file's first line, its copyright,
+/// which the section shows on its own.
+fn template_license_text() -> &'static str {
+    TEMPLATE_LICENSE_FILE
+        .split_once('\n')
+        .map_or(TEMPLATE_LICENSE_FILE, |(_, rest)| rest)
+        .trim()
+}
 
 pub struct AboutDialog {}
 
@@ -55,6 +70,14 @@ impl SimpleComponent for AboutDialog {
             Some(CAULDRON_COPYRIGHT),
             gtk::License::Apache20,
             None,
+        );
+        // Cauldron started from the GTK Rust template, under the X11 license,
+        // which asks for its notice in every copy
+        dialog.add_legal_section(
+            "GTK Rust Template",
+            Some(TEMPLATE_COPYRIGHT),
+            gtk::License::Custom,
+            Some(template_license_text()),
         );
         dialog
     }
@@ -205,6 +228,41 @@ mod tests {
             !body.contains("Ricardo Paiva"),
             "Cauldron's section should hold Cauldron's copyright alone"
         );
+    }
+
+    #[gtk::test]
+    fn test_dialog_legal_template() {
+        let tester = ComponentTester::<AboutDialog>::launch(());
+        tester.process_events();
+
+        // Cauldron started from the GTK Rust template, whose code is still
+        // in the binary, so its X11 notice belongs on the Legal page too
+        let content = tester.widget().child().expect("The dialog has content");
+        assert!(
+            find_label_with_text(&content, "GTK Rust Template").is_some(),
+            "The legal page should have a section for the GTK Rust template"
+        );
+        let labels: Vec<gtk::Label> = find_all_descendants_by_type(&content);
+        let body = labels
+            .iter()
+            .map(|label| label.text())
+            .find(|text| text.contains("Permission is hereby granted"))
+            .expect("The template's section should hold the text of its license");
+        assert!(
+            body.contains("\u{a9} 2019 Bilal Elmoussaoui"),
+            "The template's section should carry its author's copyright"
+        );
+        assert!(
+            !body.contains("2019,"),
+            "The license file's own copyright line should not repeat the section's"
+        );
+    }
+
+    #[test]
+    fn test_template_license_text() {
+        let text = template_license_text();
+        assert!(text.starts_with("Permission is hereby granted"));
+        assert!(text.ends_with("from the Bilal Elmoussaoui."));
     }
 
     #[gtk::test]
