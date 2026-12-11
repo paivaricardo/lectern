@@ -35,6 +35,10 @@ pub struct ArticleRenderer {
     vadjustment: gtk::Adjustment,
 }
 
+#[expect(
+    clippy::enum_variant_names,
+    reason = "each message sets one part of the page; the renderer leaves in Stage 4"
+)]
 pub enum ArticleRendererInput {
     SetTitle(String),
     SetContent(String),

@@ -472,6 +472,13 @@ impl Component for App {
         ComponentParts { model, widgets }
     }
 
+    // One arm per message, as relm4 writes it. The longest arms (login,
+    // logout and the Instapaper calls) change in Stage 3, when the token
+    // moves to the keyring and the core replaces the v1 client.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm per message; the longest ones change in Stage 3"
+    )]
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, root: &Self::Root) {
         match message {
             AppMsg::Quit => main_application().quit(),

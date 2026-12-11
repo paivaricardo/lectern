@@ -123,6 +123,10 @@ pub struct MetaResponse {
 
 // Request structs for OAuth signing
 #[derive(oauth1_request::Request)]
+#[expect(
+    clippy::struct_field_names,
+    reason = "the derive signs and sends the field names as the xAuth parameters"
+)]
 struct XAuthRequest<'a> {
     x_auth_username: &'a str,
     x_auth_password: &'a str,
