@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 22:19-0300\n"
+"POT-Creation-Date: 2026-12-10 22:32-0300\n"
 "PO-Revision-Date: 2026-12-10 22:40-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -98,18 +98,6 @@ msgstr "Visualização filtrada"
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:35
 msgid "Add bookmarks directly from the app"
 msgstr "Adicione marcadores diretamente pelo aplicativo"
-
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:47
-msgid ""
-"The first release of Lectern: the Instapaper reading client it was forked "
-"from, under a new name, app ID and provisional icon."
-msgstr ""
-"A primeira versão do Lectern: o cliente de leitura do Instapaper do qual ele "
-"derivou, com novo nome, novo ID de aplicativo e ícone provisório."
-
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:52
-msgid "Ricardo Paiva"
-msgstr "Ricardo Paiva"
 
 #: src/app.rs:103
 msgid "_Preferences"
