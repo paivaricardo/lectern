@@ -525,8 +525,8 @@ impl ArticleRenderer {
                                 picture.set_margin_bottom(20);
                                 picture.add_css_class("article-image-picture");
 
-                                let natural_width = 2048
-                                    .min(texture.width().min(container_clone2.allocated_width()));
+                                let natural_width =
+                                    2048.min(texture.width().min(container_clone2.width()));
                                 let aspect_ratio =
                                     f64::from(texture.height()) / f64::from(texture.width());
                                 #[expect(
@@ -614,6 +614,13 @@ impl ArticleRenderer {
 
         let pixbuf = loader.pixbuf().ok_or("Failed to get pixbuf from loader")?;
 
+        // GTK 4.20 deprecates GdkPixbuf textures in favour of glycin, a new
+        // dependency; the reader of Stage 4 (WebKitGTK) loads the images
+        // instead, and this renderer leaves with it.
+        #[expect(
+            deprecated,
+            reason = "the replacement is glycin; Stage 4 replaces this renderer"
+        )]
         let texture = gdk::Texture::for_pixbuf(&pixbuf);
         tracing::debug!(
             width = texture.width(),
