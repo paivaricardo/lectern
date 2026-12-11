@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024 Alessio Biancalana <alessio@dottorblaster.it>
+# SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
+#
 # Resources
 resources = gnome.compile_resources(
   'resources',

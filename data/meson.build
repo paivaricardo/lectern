@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024 Alessio Biancalana <alessio@dottorblaster.it>
+# SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
+
 subdir('icons')
 subdir('resources')
 # Desktop file

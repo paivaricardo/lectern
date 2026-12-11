@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2024-2026 Alessio Biancalana <alessio@dottorblaster.it>
+// SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
+
 pub mod renderer;
 
 use relm4::adw;

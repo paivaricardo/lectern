@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2024-2026 Alessio Biancalana <alessio@dottorblaster.it>
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
+-->
 <gresources>
   <gresource prefix="/io/github/paivaricardo/Lectern/">
     <!-- see https://gtk-rs.org/gtk4-rs/git/docs/gtk4/struct.Application.html#automatic-resources -->

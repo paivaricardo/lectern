@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2024-2026 Alessio Biancalana <alessio@dottorblaster.it>
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
+-->
+
 # Lectern
 
 Lectern is a reading app for GNOME, written in Rust with GTK 4 and libadwaita. For now it is a native client for [Instapaper](https://www.instapaper.com/): it lets you read the articles saved in your Instapaper account.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2025-2026 Alessio Biancalana <alessio@dottorblaster.it>
+// SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
+
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};

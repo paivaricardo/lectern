@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2025-2026 Alessio Biancalana <alessio@dottorblaster.it>
+// SPDX-FileCopyrightText: 2026 Ricardo Paiva
+// SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
+
 use gtk::prelude::*;
 use html_escape::encode_text;
 use relm4::{adw, gtk, ComponentParts, ComponentSender, SimpleComponent};

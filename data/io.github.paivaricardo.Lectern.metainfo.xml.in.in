@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Alessio Biancalana 2019 <alessio@dottorblaster.it> -->
+<!--
+SPDX-FileCopyrightText: 2024-2026 Alessio Biancalana <alessio@dottorblaster.it>
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: CC0-1.0
+-->
 <component type="desktop-application">
   <id>@app-id@</id>
   <metadata_license>CC0</metadata_license>
