@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
 # SPDX-FileCopyrightText: 2024-2025 Alessio Biancalana <alessio@dottorblaster.it>
+# SPDX-FileCopyrightText: 2026 Ricardo Paiva
 # SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
 
 /target/
@@ -8,7 +9,7 @@
 /builddir/
 /build-aux/app
 /build-aux/.flatpak-builder/
-/src/config.rs
+/crates/lectern-gtk/src/config.rs
 *.ui.in~
 *.ui~
 /.flatpak/

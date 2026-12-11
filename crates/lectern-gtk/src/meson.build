@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
 # SPDX-FileCopyrightText: 2024-2025 Alessio Biancalana <alessio@dottorblaster.it>
+# SPDX-FileCopyrightText: 2026 Ricardo Paiva
 # SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
 
 global_conf = configuration_data()
@@ -19,13 +20,15 @@ config = configure_file(
 # Copy the config.rs output to the source directory.
 run_command(
   'cp',
-  meson.project_build_root() / 'src' / 'config.rs',
-  meson.project_source_root() / 'src' / 'config.rs',
+  meson.current_build_dir() / 'config.rs',
+  meson.current_source_dir() / 'config.rs',
   check: true
 )
 
+# The workspace root holds Cargo.lock; only the GTK crate builds the binary.
 cargo_options = [ '--manifest-path', meson.project_source_root() / 'Cargo.toml' ]
-cargo_options += [ '--target-dir', meson.project_build_root() / 'src' ]
+cargo_options += [ '--target-dir', meson.current_build_dir() ]
+cargo_options += [ '-p', 'lectern-gtk' ]
 
 if get_option('profile') == 'default'
   cargo_options += [ '--release' ]
@@ -59,6 +62,6 @@ cargo_build = custom_target(
     cargo, 'build',
     cargo_options,
     '&&',
-    'cp', 'src' / rust_target / meson.project_name(), '@OUTPUT@',
+    'cp', meson.current_build_dir() / rust_target / meson.project_name(), '@OUTPUT@',
   ]
 )

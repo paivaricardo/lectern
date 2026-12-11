@@ -3,36 +3,28 @@
 # SPDX-FileCopyrightText: 2026 Ricardo Paiva
 # SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
 
-[package]
-name = "lectern"
+# Each crate declares its own dependencies: there is no
+# [workspace.dependencies] table on purpose.
+[workspace]
+members = ["crates/lectern-gtk"]
+resolver = "2"
+
+[workspace.package]
 version = "0.1.0"
 authors = ["Ricardo Paiva", "Alessio Biancalana <alessio@dottorblaster.it>"]
 license = "GPL-3.0-or-later"
 edition = "2021"
 publish = false
 
+# Warnings only for now; the lint tasks of Stage 1 widen the list and turn
+# them into errors.
+[workspace.lints.rust]
+unsafe_code = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+
+# Cargo only reads profiles from the workspace root.
 [profile.release]
 lto = true
-
-[dependencies]
-article_scraper = { git = "https://gitlab.com/news-flash/article_scraper.git" }
-gettext-rs = { version = "0.9", features = ["gettext-system"] }
-relm4 = { version = "0.11.0", features = ["libadwaita", "gnome_50"] }
-tracing = "0.1.44"
-tracing-subscriber = "0.3"
-anyhow = "1.0.102"
-oauth1-request = "0.6"
-open = "5.3.5"
-reqwest = { version = "0.13.4", features = ["blocking", "json"], default-features = true }
-serde = { version = "1.0.228", features = ["derive"] }
-serde_json = "1.0.150"
-url = "2.5.8"
-urlencoding = "2.1"
-flume = "0.12.0"
-scraper = "0.29.0"
-html-escape = "0.3"
-chrono = "0.4"
-
-[dev-dependencies]
-mockito = "1.7"
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
