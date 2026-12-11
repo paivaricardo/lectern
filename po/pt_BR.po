@@ -8,8 +8,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 00:26-0300\n"
-"PO-Revision-Date: 2026-12-11 00:26-0300\n"
+"POT-Creation-Date: 2026-12-11 00:37-0300\n"
+"PO-Revision-Date: 2026-12-11 00:37-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
 "Language: pt_BR\n"
@@ -21,7 +21,7 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
-#: crates/lectern-gtk/src/main.rs:179 crates/lectern-gtk/src/app.rs:954
+#: crates/lectern-gtk/src/main.rs:179 crates/lectern-gtk/src/app.rs:1006
 #: crates/lectern-gtk/src/modals/about.rs:41
 #: crates/lectern-gtk/src/modals/about.rs:108
 msgid "Lectern"
@@ -97,110 +97,110 @@ msgstr "Visualização filtrada"
 msgid "Add bookmarks directly from the app"
 msgstr "Adicione marcadores diretamente pelo aplicativo"
 
-#: crates/lectern-gtk/src/app.rs:131
+#: crates/lectern-gtk/src/app.rs:182
 msgid "_Preferences"
 msgstr "_Preferências"
 
-#: crates/lectern-gtk/src/app.rs:132
+#: crates/lectern-gtk/src/app.rs:183
 msgid "_Keyboard"
 msgstr "_Teclado"
 
-#: crates/lectern-gtk/src/app.rs:133
+#: crates/lectern-gtk/src/app.rs:184
 msgid "_About Lectern"
 msgstr "_Sobre o Lectern"
 
-#: crates/lectern-gtk/src/app.rs:134
+#: crates/lectern-gtk/src/app.rs:185
 msgid "_Logout"
 msgstr "Sair da _conta"
 
-#: crates/lectern-gtk/src/app.rs:165
+#: crates/lectern-gtk/src/app.rs:216
 msgid "Search articles..."
 msgstr "Pesquisar artigos..."
 
-#: crates/lectern-gtk/src/app.rs:174
+#: crates/lectern-gtk/src/app.rs:225
 msgid "Close search"
 msgstr "Fechar pesquisa"
 
-#: crates/lectern-gtk/src/app.rs:214
+#: crates/lectern-gtk/src/app.rs:265
 msgid "Search articles"
 msgstr "Pesquisar artigos"
 
-#: crates/lectern-gtk/src/app.rs:222
+#: crates/lectern-gtk/src/app.rs:273
 msgid "Add bookmark"
 msgstr "Adicionar marcador"
 
-#: crates/lectern-gtk/src/app.rs:238 crates/lectern-gtk/src/modals/login.rs:146
+#: crates/lectern-gtk/src/app.rs:289 crates/lectern-gtk/src/modals/login.rs:146
 msgid "Login"
 msgstr "Entrar"
 
-#: crates/lectern-gtk/src/app.rs:294
+#: crates/lectern-gtk/src/app.rs:345
 msgid "Select an article"
 msgstr "Selecione um artigo"
 
-#: crates/lectern-gtk/src/app.rs:354 crates/lectern-gtk/src/app.rs:536
-#: crates/lectern-gtk/src/app.rs:707
+#: crates/lectern-gtk/src/app.rs:405 crates/lectern-gtk/src/app.rs:587
+#: crates/lectern-gtk/src/app.rs:766
 msgid "All"
 msgstr "Todas"
 
-#: crates/lectern-gtk/src/app.rs:489
+#: crates/lectern-gtk/src/app.rs:540
 msgid "Failed to save login"
 msgstr "Falha ao salvar o login"
 
-#: crates/lectern-gtk/src/app.rs:506
+#: crates/lectern-gtk/src/app.rs:557
 msgid "Failed to remove saved login"
 msgstr "Falha ao remover o login salvo"
 
-#: crates/lectern-gtk/src/app.rs:516
+#: crates/lectern-gtk/src/app.rs:567
 msgid "Failed to remove cached articles"
 msgstr "Falha ao remover os artigos em cache"
 
-#: crates/lectern-gtk/src/app.rs:556
+#: crates/lectern-gtk/src/app.rs:607
 msgid "Failed to refresh articles"
 msgstr "Falha ao atualizar os artigos"
 
-#: crates/lectern-gtk/src/app.rs:577
+#: crates/lectern-gtk/src/app.rs:629
 msgid "Failed to archive article"
 msgstr "Falha ao arquivar o artigo"
 
-#: crates/lectern-gtk/src/app.rs:588
+#: crates/lectern-gtk/src/app.rs:640
 msgid "URL copied to clipboard"
 msgstr "URL copiada para a área de transferência"
 
-#: crates/lectern-gtk/src/app.rs:615
+#: crates/lectern-gtk/src/app.rs:665 crates/lectern-gtk/src/app.rs:675
 msgid "Failed to open article in browser"
 msgstr "Falha ao abrir o artigo no navegador"
 
-#: crates/lectern-gtk/src/app.rs:644
+#: crates/lectern-gtk/src/app.rs:703
 #: crates/lectern-gtk/src/modals/add_bookmark.rs:215
 msgid "Failed to add bookmark"
 msgstr "Falha ao adicionar o marcador"
 
-#: crates/lectern-gtk/src/app.rs:756
+#: crates/lectern-gtk/src/app.rs:811
 msgid "Failed to load article"
 msgstr "Falha ao carregar o artigo"
 
-#: crates/lectern-gtk/src/app.rs:769
+#: crates/lectern-gtk/src/app.rs:826
 msgid "Bookmark added successfully"
 msgstr "Marcador adicionado com sucesso"
 
-#: crates/lectern-gtk/src/app.rs:930
+#: crates/lectern-gtk/src/app.rs:982
 msgctxt "shortcut window"
 msgid "General"
 msgstr "Geral"
 
-#: crates/lectern-gtk/src/app.rs:932
+#: crates/lectern-gtk/src/app.rs:984
 msgctxt "shortcut window"
 msgid "Show Shortcuts"
 msgstr "Mostrar atalhos"
 
-#: crates/lectern-gtk/src/app.rs:936
+#: crates/lectern-gtk/src/app.rs:988
 msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Sair"
 
 #. Translators: the window title while an article is open; {} is the
 #. article's title.
-#: crates/lectern-gtk/src/app.rs:953
+#: crates/lectern-gtk/src/app.rs:1005
 #, rust-format
 msgid "{} — Lectern"
 msgstr "{} — Lectern"
@@ -244,7 +244,7 @@ msgstr "Cancelar"
 #: crates/lectern-gtk/src/modals/login.rs:325
 #: crates/lectern-gtk/src/modals/login.rs:338
 msgid "Please enter both username and password"
-msgstr "Por favor, insira nome de usuário e senha"
+msgstr "Insira o nome de usuário e a senha"
 
 #: crates/lectern-gtk/src/modals/login.rs:218
 msgid "Invalid username or password"
