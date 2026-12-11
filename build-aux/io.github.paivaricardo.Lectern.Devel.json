@@ -14,7 +14,7 @@
         "--socket=fallback-x11",
         "--socket=wayland",
         "--device=dri",
-        "--env=RUST_LOG=lectern=debug,lectern_core=debug",
+        "--env=RUST_LOG=lectern=debug,lectern_core=debug,warn,article_scraper=off",
         "--env=G_MESSAGES_DEBUG=none",
         "--env=RUST_BACKTRACE=1"
     ],
@@ -63,7 +63,10 @@
                         ".flatpak",
                         ".flatpak-builder",
                         "build-aux/app",
-                        "build-aux/.flatpak-builder"
+                        "build-aux/.flatpak-builder",
+                        "secrets.env",
+                        "vendor",
+                        ".vscode"
                     ]
                 }
             ]

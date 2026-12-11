@@ -42,7 +42,7 @@ Lectern is not on Flathub yet. Build and install it as a Flatpak from this repos
 
 ## Building the project
 
-Lectern builds inside the GNOME 51 Flatpak SDK, with the Rust and LLVM extensions of the freedesktop 26.08 base, so the host only needs `flatpak` and `make`. Install the SDK, the runtime, the extensions and the Flatpak builder once:
+Lectern builds inside the GNOME 51 Flatpak SDK, with the Rust and LLVM extensions of the freedesktop 26.08 base, so the host only needs `flatpak`, `make`, `git` and `python3`. Install the SDK, the runtime, the extensions and the Flatpak builder once:
 
 ```shell
 flatpak install --user flathub org.gnome.Sdk//51 org.gnome.Platform//51 org.freedesktop.Sdk.Extension.rust-stable//26.08 org.freedesktop.Sdk.Extension.llvm23//26.08 org.flatpak.Builder

@@ -58,7 +58,10 @@
                         ".flatpak",
                         ".flatpak-builder",
                         "build-aux/app",
-                        "build-aux/.flatpak-builder"
+                        "build-aux/.flatpak-builder",
+                        "secrets.env",
+                        "vendor",
+                        ".vscode"
                     ]
                 }
             ]
