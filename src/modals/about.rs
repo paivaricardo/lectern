@@ -19,6 +19,8 @@ const CAULDRON_AUTHOR: &str = "Alessio Biancalana https://github.com/dottorblast
 // REUSE-IgnoreStart
 /// One line per author: Cauldron's (2024 to 2026), then Lectern's.
 const COPYRIGHT: &str = "© 2024–2026 Alessio Biancalana\n© 2026 Ricardo Paiva";
+/// Cauldron's own line, for its section on the Legal page.
+const CAULDRON_COPYRIGHT: &str = "© 2024–2026 Alessio Biancalana";
 // REUSE-IgnoreEnd
 
 pub struct AboutDialog {}
@@ -47,6 +49,13 @@ impl SimpleComponent for AboutDialog {
         // Translators: heading of a credits section, followed by the name of
         // Cauldron's author
         dialog.add_credit_section(Some(&gettext("Based on Cauldron by")), &[CAULDRON_AUTHOR]);
+        // Cauldron's code keeps its own license, the Apache-2.0
+        dialog.add_legal_section(
+            "Cauldron",
+            Some(CAULDRON_COPYRIGHT),
+            gtk::License::Apache20,
+            None,
+        );
         dialog
     }
 
@@ -72,7 +81,7 @@ impl SimpleComponent for AboutDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::widget_inspection::find_label_with_text;
+    use crate::testing::widget_inspection::{find_all_descendants_by_type, find_label_with_text};
     use crate::testing::ComponentTester;
 
     #[gtk::test]
@@ -164,6 +173,37 @@ mod tests {
         assert!(
             find_label_with_text(&content, "Alessio Biancalana").is_some(),
             "The credits should name Cauldron's author"
+        );
+    }
+
+    #[gtk::test]
+    fn test_dialog_legal_cauldron() {
+        let tester = ComponentTester::<AboutDialog>::launch(());
+        tester.process_events();
+
+        // Like the credits, the legal sections render as labels in the
+        // dialog's content (the Legal page). The copyright sign is escaped,
+        // so that the REUSE tool does not read it as a notice.
+        let content = tester.widget().child().expect("The dialog has content");
+        assert!(
+            find_label_with_text(&content, "Cauldron").is_some(),
+            "The legal page should have a section for Cauldron"
+        );
+        // The section's body holds its copyright, then its license, whose
+        // name libadwaita translates (only "Apache" stays the same)
+        let labels: Vec<gtk::Label> = find_all_descendants_by_type(&content);
+        let body = labels
+            .iter()
+            .map(|label| label.text())
+            .find(|text| text.contains("Apache"))
+            .expect("Cauldron's section should name its license, the Apache-2.0");
+        assert!(
+            body.contains("\u{a9} 2024\u{2013}2026 Alessio Biancalana"),
+            "Cauldron's section should carry its author's copyright"
+        );
+        assert!(
+            !body.contains("Ricardo Paiva"),
+            "Cauldron's section should hold Cauldron's copyright alone"
         );
     }
 
