@@ -24,11 +24,11 @@ use crate::config::{APP_ID, PROFILE};
 use crate::modals::about::AboutDialog;
 use crate::modals::add_bookmark::{AddBookmarkDialog, AddBookmarkOutput};
 use crate::modals::login::{LoginDialog, LoginOutput};
-use crate::network::instapaper;
+use crate::network::{instapaper, page};
 use crate::persistence::articles::{self, PersistedArticle};
 use crate::persistence::token::{self, TokenPair};
 use anyhow::Context;
-use article_scraper::{FtrConfigEntry, FullTextParser, Readability};
+use article_scraper::Readability;
 use reqwest::Client;
 use std::collections::HashSet;
 use std::fmt;
@@ -191,7 +191,10 @@ impl Component for App {
         main_window = adw::ApplicationWindow::new(&main_application()) {
             set_visible: true,
             #[watch]
-            set_title: Some(&window_title(model.article_title.as_deref())),
+            set_title: Some(&window_title(
+                model.article_title.as_deref(),
+                model.article_uri.as_deref(),
+            )),
 
             connect_close_request[sender] => move |_| {
                 sender.input(AppMsg::Quit);
@@ -328,9 +331,15 @@ impl Component for App {
                                     },
                                 },
 
+                                // AdwWindowTitle ellipsizes its title, so a
+                                // long one never widens the window.
                                 #[wrap(Some)]
                                 set_title_widget = &adw::WindowTitle {
-                                    set_title: "Lectern",
+                                    #[watch]
+                                    set_title: &header_title(
+                                        model.article_title.as_deref(),
+                                        model.article_uri.as_deref(),
+                                    ),
                                 }
                             },
 
@@ -512,7 +521,13 @@ impl Component for App {
                     });
 
                 sender.oneshot_command(async move {
-                    match fetch_article(&Client::new(), &uri).await {
+                    let fetched = match page::client() {
+                        Ok(client) => fetch_article(&client, &uri).await,
+                        Err(error) => {
+                            Err(anyhow::Error::new(error).context("could not download the article"))
+                        }
+                    };
+                    match fetched {
                         Ok(html) => CommandMsg::ScrapedArticle {
                             load,
                             html: ArticleHtml(html),
@@ -999,16 +1014,36 @@ fn build_shortcuts_dialog() -> adw::ShortcutsDialog {
     dialog
 }
 
-/// The window's title: the open article's title and the app's name, or the
-/// app's name alone.
-fn window_title(article_title: Option<&str>) -> String {
-    match article_title
+/// The open article's title as the titles show it, trimmed, or `None` when
+/// no article is open or its title is blank or only an address: the
+/// article's own, or any web address. An untitled Instapaper bookmark takes
+/// its URL as its title, and no title shows a URL (the shell, the window
+/// switcher, screen sharing and accessibility tools read the window's).
+fn shown_title<'a>(article_title: Option<&'a str>, article_uri: Option<&str>) -> Option<&'a str> {
+    let is_address = |title: &str| {
+        article_uri.is_some_and(|uri| uri.trim() == title) || check_web_address(title).is_ok()
+    };
+    article_title
         .map(str::trim)
-        .filter(|title| !title.is_empty())
-    {
+        .filter(|title| !title.is_empty() && !is_address(title))
+}
+
+/// The window's title: the open article's title and the app's name, or the
+/// app's name alone (see [`shown_title`]).
+fn window_title(article_title: Option<&str>, article_uri: Option<&str>) -> String {
+    match shown_title(article_title, article_uri) {
         // Translators: the window title while an article is open; {} is the
         // article's title.
         Some(title) => gettext("{} — Lectern").replacen("{}", title, 1),
+        None => gettext("Lectern"),
+    }
+}
+
+/// The content header's title: the open article's title, or the app's name
+/// (see [`shown_title`]).
+fn header_title(article_title: Option<&str>, article_uri: Option<&str>) -> String {
+    match shown_title(article_title, article_uri) {
+        Some(title) => title.to_owned(),
         None => gettext("Lectern"),
     }
 }
@@ -1040,12 +1075,13 @@ fn launch_failure(error: &glib::Error) -> Option<String> {
     (!by_the_user).then(|| error.domain().as_str().to_string())
 }
 
-/// Downloads the article at `url` and extracts its readable HTML.
+/// Downloads the article at `url` with `client` (see [`page::client`]) and
+/// extracts its readable HTML.
 ///
-/// The errors say which step failed; none of them holds the URL.
+/// The errors say which step failed, and why; none of them holds the URL.
 async fn fetch_article(client: &Client, url: &str) -> anyhow::Result<String> {
     let url = Url::parse(url).context("the article URL does not parse")?;
-    let page = FullTextParser::download(&url, client, None, &FtrConfigEntry::default())
+    let page = page::download(client, &url, page::MAX_PAGE_BYTES)
         .await
         .context("could not download the article")?;
     Readability::extract(&page, None).context("could not extract the article")
@@ -1249,11 +1285,21 @@ commas, and nothing else of interest, apart from being part of a test that
 needs real-looking content to pass.</p>
 </article></body></html>";
 
+    /// A client like [`page::client`], of the test's own: a connection lives
+    /// on the runtime that opened it, and each test has a runtime.
+    fn test_client() -> Client {
+        page::builder().build().unwrap()
+    }
+
     #[tokio::test]
     async fn test_fetch_article_extracts_the_readable_html() {
         let mut server = mockito::Server::new_async().await;
         let mock = server
             .mock("GET", "/article")
+            .match_header(
+                "user-agent",
+                mockito::Matcher::Regex("^Lectern/".to_string()),
+            )
             .with_status(200)
             .with_header("content-type", "text/html; charset=utf-8")
             .with_body(ARTICLE_PAGE)
@@ -1261,7 +1307,7 @@ needs real-looking content to pass.</p>
             .await;
 
         let url = format!("{}/article", server.url());
-        let html = fetch_article(&Client::new(), &url).await.unwrap();
+        let html = fetch_article(&test_client(), &url).await.unwrap();
 
         mock.assert_async().await;
         assert!(html.contains("The first paragraph"), "{html}");
@@ -1269,13 +1315,85 @@ needs real-looking content to pass.</p>
 
     #[test]
     fn test_window_title_names_the_open_article() {
-        assert_eq!(window_title(None), "Lectern");
-        assert_eq!(window_title(Some("A title")), "A title — Lectern");
+        let uri = Some("https://example.com/private/article?token=secret");
+
+        assert_eq!(window_title(None, None), "Lectern");
+        assert_eq!(window_title(Some("A title"), uri), "A title — Lectern");
         assert_eq!(
-            window_title(Some("Rust {} tricks")),
+            window_title(Some("Rust {} tricks"), uri),
             "Rust {} tricks — Lectern"
         );
-        assert_eq!(window_title(Some("  ")), "Lectern");
+        assert_eq!(window_title(Some("  "), uri), "Lectern");
+        // An article may well be titled after the app.
+        assert_eq!(window_title(Some("Lectern"), uri), "Lectern — Lectern");
+    }
+
+    #[test]
+    fn test_window_title_never_shows_an_address() {
+        // An untitled bookmark: its title is its URL.
+        let uri = "https://example.com/private/article?token=secret";
+        assert_eq!(window_title(Some(uri), Some(uri)), "Lectern");
+
+        let saved = "example.com/private/article";
+        assert_eq!(window_title(Some(saved), Some(saved)), "Lectern");
+        assert_eq!(
+            window_title(Some("http://example.org/other"), Some(uri)),
+            "Lectern"
+        );
+    }
+
+    #[test]
+    fn test_header_title_names_the_open_article() {
+        let uri = Some("https://example.com/private/article?token=secret");
+
+        assert_eq!(header_title(None, None), "Lectern");
+        assert_eq!(header_title(Some("A title"), uri), "A title");
+        assert_eq!(header_title(Some("  A title \n"), uri), "A title");
+        assert_eq!(header_title(Some("Rust {} tricks"), uri), "Rust {} tricks");
+        assert_eq!(header_title(Some("Rust: a guide"), uri), "Rust: a guide");
+        assert_eq!(header_title(Some(" "), uri), "Lectern");
+        assert_eq!(header_title(Some("Lectern"), uri), "Lectern");
+        assert_eq!(shown_title(Some("Lectern"), uri), Some("Lectern"));
+        assert_eq!(shown_title(None, uri), None);
+    }
+
+    #[test]
+    fn test_header_title_never_shows_an_address() {
+        // An untitled bookmark: its title is its URL.
+        let uri = "https://example.com/private/article?token=secret";
+        assert_eq!(header_title(Some(uri), Some(uri)), "Lectern");
+        assert_eq!(
+            header_title(Some(&format!(" {uri} ")), Some(uri)),
+            "Lectern"
+        );
+
+        // Not a web address, but the article's own: still not shown.
+        let saved = "example.com/private/article";
+        assert_eq!(header_title(Some(saved), Some(saved)), "Lectern");
+
+        // A web address that is not the article's.
+        assert_eq!(
+            header_title(Some("http://example.org/other"), Some(uri)),
+            "Lectern"
+        );
+    }
+
+    #[gtk::test]
+    fn test_a_long_title_does_not_widen_the_header() {
+        let header = adw::WindowTitle::new(&header_title(None, None), "");
+        let (short_minimum, _, _, _) = header.measure(gtk::Orientation::Horizontal, -1);
+
+        let long_title = "A title much longer than any window is wide ".repeat(20);
+        header.set_title(&header_title(Some(&long_title), None));
+        let (long_minimum, long_natural, _, _) = header.measure(gtk::Orientation::Horizontal, -1);
+
+        // The title ellipsizes: its minimum width does not grow with it, so
+        // neither does the window's.
+        assert!(
+            long_minimum <= short_minimum,
+            "minimum width grew from {short_minimum} to {long_minimum}"
+        );
+        assert!(long_natural > long_minimum);
     }
 
     #[test]
@@ -1371,47 +1489,131 @@ needs real-looking content to pass.</p>
         );
     }
 
-    /// Checks that `result` failed at the step `step` names, and that no
-    /// text of `hidden` (the URL and its parts) is anywhere in the error
-    /// chain.
-    fn assert_fails_at(result: anyhow::Result<String>, step: &str, hidden: &[&str]) {
+    /// Checks that `result` failed at the step `step` names, for the reason
+    /// `reason` gives (the error chain, `step: cause`), and that no text of
+    /// `hidden` (the URL and its parts) is in the chain or the `Debug`
+    /// output.
+    fn assert_fails_at(
+        result: anyhow::Result<String>,
+        step: &str,
+        reason: Option<&str>,
+        hidden: &[&str],
+    ) {
         let Err(error) = result else {
             panic!("the article should not load");
         };
         assert_eq!(error.to_string(), step);
         let chain = format!("{error:#}");
+        if let Some(reason) = reason {
+            assert_eq!(chain, format!("{step}: {reason}"));
+        }
+        let debug = format!("{error:?}");
         for text in hidden {
             assert!(!chain.contains(text), "{chain}");
+            assert!(!debug.contains(text), "{debug}");
         }
     }
 
-    #[tokio::test]
-    async fn test_fetch_article_fails_on_a_bad_url() {
-        let result = fetch_article(&Client::new(), "not a url").await;
-
-        assert_fails_at(result, "the article URL does not parse", &["not a url"]);
-    }
-
-    #[tokio::test]
-    async fn test_fetch_article_fails_when_the_download_fails() {
+    /// Serves `path` with `status`, `content_type` and `body`, fetches it,
+    /// and checks that it fails at the download, for `reason`, with no part
+    /// of the URL in the error.
+    async fn assert_download_fails(
+        path: &str,
+        status: usize,
+        content_type: Option<&str>,
+        body: &str,
+        reason: &str,
+    ) {
         let mut server = mockito::Server::new_async().await;
-        let mock = server
-            .mock("GET", "/missing")
-            .with_status(404)
-            .with_header("content-type", "text/html")
-            .with_body("<html><body>Not found</body></html>")
-            .create_async()
-            .await;
+        let mut mock = server.mock("GET", path).with_status(status).with_body(body);
+        if let Some(content_type) = content_type {
+            mock = mock.with_header("content-type", content_type);
+        }
+        let mock = mock.create_async().await;
 
-        let url = format!("{}/missing", server.url());
-        let result = fetch_article(&Client::new(), &url).await;
+        let url = format!("{}{path}", server.url());
+        let result = fetch_article(&test_client(), &url).await;
 
         mock.assert_async().await;
         let address = server.host_with_port();
         assert_fails_at(
             result,
             "could not download the article",
-            &[&url, &address, "/missing"],
+            Some(reason),
+            &[&url, &address, path],
+        );
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_fails_on_a_bad_url() {
+        let result = fetch_article(&test_client(), "not a url").await;
+
+        assert_fails_at(
+            result,
+            "the article URL does not parse",
+            None,
+            &["not a url"],
+        );
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_fails_when_the_download_fails() {
+        assert_download_fails(
+            "/missing",
+            404,
+            Some("text/html"),
+            "<html><body>Not found</body></html>",
+            "the server answered 404 Not Found",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_names_a_refusal() {
+        assert_download_fails(
+            "/refused",
+            406,
+            Some("text/html"),
+            "<html><body>Not acceptable</body></html>",
+            "the server answered 406 Not Acceptable",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_fails_on_a_page_that_is_not_html() {
+        assert_download_fails(
+            "/paper",
+            200,
+            Some("application/pdf"),
+            "%PDF-1.7",
+            "the server sent application/pdf, not HTML",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_fails_on_an_empty_page() {
+        assert_download_fails(
+            "/nothing",
+            200,
+            Some("text/html; charset=utf-8"),
+            "",
+            "the page is empty",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_fails_on_a_page_that_is_not_a_web_one() {
+        let url = "file:///home/user/private/article.html";
+        let result = fetch_article(&test_client(), url).await;
+
+        assert_fails_at(
+            result,
+            "could not download the article",
+            Some("the address is not a web address"),
+            &[url, "/home/user", "article.html"],
         );
     }
 
@@ -1427,13 +1629,14 @@ needs real-looking content to pass.</p>
             .await;
 
         let url = format!("{}/empty", server.url());
-        let result = fetch_article(&Client::new(), &url).await;
+        let result = fetch_article(&test_client(), &url).await;
 
         mock.assert_async().await;
         let address = server.host_with_port();
         assert_fails_at(
             result,
             "could not extract the article",
+            None,
             &[&url, &address, "/empty"],
         );
     }

@@ -1484,6 +1484,7 @@ dependencies = [
  "anyhow",
  "article_scraper",
  "chrono",
+ "encoding_rs",
  "flume",
  "gettext-rs",
  "gtk4",

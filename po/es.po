@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 00:53-0300\n"
+"POT-Creation-Date: 2026-12-11 08:36-0300\n"
 "PO-Revision-Date: 2026-12-10 22:33-0300\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
@@ -18,8 +18,8 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
-#: crates/lectern-gtk/src/main.rs:179 crates/lectern-gtk/src/app.rs:1012
-#: crates/lectern-gtk/src/modals/about.rs:56
+#: crates/lectern-gtk/src/main.rs:179 crates/lectern-gtk/src/app.rs:1038
+#: crates/lectern-gtk/src/app.rs:1047 crates/lectern-gtk/src/modals/about.rs:56
 #: crates/lectern-gtk/src/modals/about.rs:130
 msgid "Lectern"
 msgstr "Lectern"
@@ -107,94 +107,94 @@ msgstr "_Acerca de Lectern"
 msgid "_Logout"
 msgstr "_Cerrar sesión"
 
-#: crates/lectern-gtk/src/app.rs:216
+#: crates/lectern-gtk/src/app.rs:219
 msgid "Search articles..."
 msgstr "Buscar artículos..."
 
-#: crates/lectern-gtk/src/app.rs:225
+#: crates/lectern-gtk/src/app.rs:228
 msgid "Close search"
 msgstr "Cerrar búsqueda"
 
-#: crates/lectern-gtk/src/app.rs:265
+#: crates/lectern-gtk/src/app.rs:268
 msgid "Search articles"
 msgstr "Buscar artículos"
 
-#: crates/lectern-gtk/src/app.rs:273
+#: crates/lectern-gtk/src/app.rs:276
 msgid "Add bookmark"
 msgstr "Añadir marcador"
 
-#: crates/lectern-gtk/src/app.rs:289 crates/lectern-gtk/src/modals/login.rs:146
+#: crates/lectern-gtk/src/app.rs:292 crates/lectern-gtk/src/modals/login.rs:146
 msgid "Login"
 msgstr "Iniciar sesión"
 
-#: crates/lectern-gtk/src/app.rs:345
+#: crates/lectern-gtk/src/app.rs:354
 msgid "Select an article"
 msgstr "Selecciona un artículo"
 
-#: crates/lectern-gtk/src/app.rs:402 crates/lectern-gtk/src/app.rs:591
-#: crates/lectern-gtk/src/app.rs:770
+#: crates/lectern-gtk/src/app.rs:411 crates/lectern-gtk/src/app.rs:606
+#: crates/lectern-gtk/src/app.rs:785
 msgid "All"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:544
+#: crates/lectern-gtk/src/app.rs:559
 msgid "Failed to save login"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:561
+#: crates/lectern-gtk/src/app.rs:576
 msgid "Failed to remove saved login"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:571
+#: crates/lectern-gtk/src/app.rs:586
 msgid "Failed to remove cached articles"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:611
+#: crates/lectern-gtk/src/app.rs:626
 msgid "Failed to refresh articles"
 msgstr "Error al actualizar los artículos"
 
-#: crates/lectern-gtk/src/app.rs:633
+#: crates/lectern-gtk/src/app.rs:648
 msgid "Failed to archive article"
 msgstr "Error al archivar el artículo"
 
-#: crates/lectern-gtk/src/app.rs:644
+#: crates/lectern-gtk/src/app.rs:659
 msgid "URL copied to clipboard"
 msgstr "URL copiada al portapapeles"
 
-#: crates/lectern-gtk/src/app.rs:669 crates/lectern-gtk/src/app.rs:679
+#: crates/lectern-gtk/src/app.rs:684 crates/lectern-gtk/src/app.rs:694
 msgid "Failed to open article in browser"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:707
+#: crates/lectern-gtk/src/app.rs:722
 #: crates/lectern-gtk/src/modals/add_bookmark.rs:215
 msgid "Failed to add bookmark"
 msgstr "Error al añadir el marcador"
 
-#: crates/lectern-gtk/src/app.rs:815
+#: crates/lectern-gtk/src/app.rs:830
 msgid "Failed to load article"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:830
+#: crates/lectern-gtk/src/app.rs:845
 msgid "Bookmark added successfully"
 msgstr "Marcador añadido correctamente"
 
-#: crates/lectern-gtk/src/app.rs:988
+#: crates/lectern-gtk/src/app.rs:1003
 msgctxt "shortcut window"
 msgid "General"
 msgstr "General"
 
-#: crates/lectern-gtk/src/app.rs:990
+#: crates/lectern-gtk/src/app.rs:1005
 msgctxt "shortcut window"
 msgid "Show Shortcuts"
 msgstr "Mostrar atajos"
 
-#: crates/lectern-gtk/src/app.rs:994
+#: crates/lectern-gtk/src/app.rs:1009
 msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Salir"
 
 #. Translators: the window title while an article is open; {} is the
 #. article's title.
-#: crates/lectern-gtk/src/app.rs:1011
+#: crates/lectern-gtk/src/app.rs:1037
 #, rust-format
 msgid "{} — Lectern"
 msgstr ""
