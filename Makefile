@@ -136,8 +136,11 @@ po: $(CONFIG_RS)
 	$(Q)$(MESON) compile -C $(BUILD_DIR)/meson lectern-pot
 	$(Q)$(MESON) compile -C $(BUILD_DIR)/meson lectern-update-po
 
+# Inside the org.flatpak.Builder sandbox, rofiles-fuse fails to mount
+# ("fusermount: file descriptor 4 is not a socket"), so the build works on
+# plain copies of the cache instead.
 install:
-	$(Q)flatpak run $(BUILDER) --user --install --force-clean \
+	$(Q)flatpak run $(BUILDER) --user --install --force-clean --disable-rofiles-fuse \
 		--state-dir=$(BUILD_DIR)/flatpak-builder $(BUILD_DIR)/flatpak $(MANIFEST)
 
 run: install
