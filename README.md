@@ -83,3 +83,11 @@ Join the GNOME and gtk-rs community!
 - [Cauldron](https://github.com/dottorblaster/cauldron) by Alessio Biancalana, the app Lectern is based on
 - [Podcasts](https://gitlab.gnome.org/World/podcasts)
 - [Shortwave](https://gitlab.gnome.org/World/Shortwave)
+
+## License
+
+Lectern is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](COPYING) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version (`GPL-3.0-or-later`).
+
+Lectern is based on [Cauldron](https://github.com/dottorblaster/cauldron) by Alessio Biancalana, released under the [Apache License 2.0](LICENSES/Apache-2.0.txt). The files that come from Cauldron keep Alessio Biancalana's copyright notices and are distributed under both licenses (`Apache-2.0 AND GPL-3.0-or-later`); the files written for Lectern are `GPL-3.0-or-later`, and the AppStream metadata is `CC0-1.0`.
+
+The project follows the [REUSE specification](https://reuse.software/spec/): each file states its copyright and license in a header or, when it cannot hold one or a tool rewrites it (images, translations, the lock file, the Flatpak manifest), in [`REUSE.toml`](REUSE.toml). The full license texts are in [`LICENSES/`](LICENSES/), and `reuse lint` checks that every file is covered.
