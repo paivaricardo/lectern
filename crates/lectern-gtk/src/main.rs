@@ -24,6 +24,7 @@ use relm4::{
     actions::{AccelsPlus, RelmAction, RelmActionGroup},
     gtk, main_application, RelmApp,
 };
+use std::ffi::OsStr;
 use std::io::IsTerminal;
 use std::process::ExitCode;
 use tracing_subscriber::filter::{filter_fn, EnvFilter, ParseError};
@@ -42,6 +43,13 @@ const STYLE_RESOURCE: &str = "/io/github/paivaricardo/Lectern/style.css";
 /// (the interface logs under the binary's name, `lectern`), only warnings
 /// from the libraries, and nothing from `article_scraper`, whose warnings and
 /// errors carry full article and image URLs.
+///
+/// A `RUST_LOG` replaces this whole filter. A blanket `RUST_LOG=debug` or
+/// `trace` turns every dependency up as well: html5ever logs the article's
+/// tokens, its text, at `debug` (through the `log` bridge), `article_scraper`
+/// logs page URLs and titles at `debug` and the whole page HTML at `trace`,
+/// and the HTTP stack logs hosts and connections. Such a log is never shared.
+/// To debug Lectern, use `RUST_LOG=lectern=debug,lectern_core=debug`.
 const DEFAULT_LOG_FILTER: &str = "lectern=info,lectern_core=info,article_scraper=off,warn";
 
 /// The log filter for a value of `RUST_LOG`: that value when it is set and not
@@ -83,6 +91,12 @@ where
         )
 }
 
+/// Whether the log lines carry ANSI colors: only when stderr is a terminal
+/// (not the journal) and `NO_COLOR` is unset or empty (<https://no-color.org>).
+fn ansi_colors(stderr_is_terminal: bool, no_color: Option<&OsStr>) -> bool {
+    stderr_is_terminal && no_color.is_none_or(OsStr::is_empty)
+}
+
 /// Sends the `tracing` events to stderr, filtered by `RUST_LOG`. A `RUST_LOG`
 /// that does not parse falls back to the default filter, with a warning.
 fn init_logging() {
@@ -92,8 +106,10 @@ fn init_logging() {
         Err(error) => (EnvFilter::new(DEFAULT_LOG_FILTER), Some(error)),
     };
 
-    // ANSI colors only on a terminal, not in the journal.
-    let ansi = std::io::stderr().is_terminal();
+    let ansi = ansi_colors(
+        std::io::stderr().is_terminal(),
+        std::env::var_os("NO_COLOR").as_deref(),
+    );
     log_subscriber(filter, std::io::stderr, ansi).init();
 
     if let Some(error) = invalid {
@@ -242,6 +258,23 @@ mod tests {
     #[test]
     fn invalid_rust_log_is_an_error() {
         assert!(log_filter(Some("lectern=loud")).is_err());
+    }
+
+    #[test]
+    fn colors_only_on_a_terminal() {
+        assert!(ansi_colors(true, None));
+        assert!(!ansi_colors(false, None));
+    }
+
+    #[test]
+    fn no_color_turns_the_colors_off() {
+        assert!(!ansi_colors(true, Some(OsStr::new("1"))));
+        assert!(!ansi_colors(false, Some(OsStr::new("1"))));
+    }
+
+    #[test]
+    fn an_empty_no_color_is_ignored() {
+        assert!(ansi_colors(true, Some(OsStr::new(""))));
     }
 
     /// Everything the log subscriber writes, kept in memory.

@@ -6,14 +6,28 @@ use crate::config::APP_ID;
 use anyhow::Result;
 use relm4::gtk::glib;
 use serde::{Deserialize, Serialize};
+use std::fmt;
 use std::fs::File;
 use std::io::Read;
 use std::io::Write;
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// The Instapaper OAuth token and its secret.
+#[derive(Clone, Serialize, Deserialize)]
 pub struct TokenPair {
     pub oauth_token: String,
     pub oauth_token_secret: String,
+}
+
+/// Hides both values: a `?tokens` in a log, or a message that carries the
+/// pair (relm4 records every component message's `Debug` output), shows no
+/// secret.
+impl fmt::Debug for TokenPair {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TokenPair")
+            .field("oauth_token", &format_args!("<redacted>"))
+            .field("oauth_token_secret", &format_args!("<redacted>"))
+            .finish()
+    }
 }
 
 pub fn save_tokens(tokens: &TokenPair) -> Result<()> {
@@ -49,4 +63,23 @@ pub fn clear_tokens() -> Result<()> {
         std::fs::remove_file(path)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debug_hides_the_token_and_the_secret() {
+        let tokens = TokenPair {
+            oauth_token: "fake-token-value".to_string(),
+            oauth_token_secret: "fake-secret-value".to_string(),
+        };
+
+        for debug in [format!("{tokens:?}"), format!("{tokens:#?}")] {
+            assert!(!debug.contains("fake-token-value"), "{debug}");
+            assert!(!debug.contains("fake-secret-value"), "{debug}");
+            assert!(debug.contains("<redacted>"), "{debug}");
+        }
+    }
 }
