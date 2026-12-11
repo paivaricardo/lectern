@@ -642,18 +642,31 @@ impl Component for App {
             }
             AppMsg::OpenArticle => {
                 if let Some(uri) = &self.article_uri {
-                    // Inside the Flatpak sandbox this goes through the
-                    // OpenURI portal.
-                    let sender = sender.clone();
-                    gtk::UriLauncher::new(uri).launch(
-                        Some(root),
-                        gio::Cancellable::NONE,
-                        move |result| {
-                            if let Some(domain) = result.err().as_ref().and_then(launch_failure) {
-                                sender.input(AppMsg::OpenArticleFailed { domain });
-                            }
-                        },
-                    );
+                    match check_web_address(uri) {
+                        Ok(()) => {
+                            // Inside the Flatpak sandbox this goes through the
+                            // OpenURI portal.
+                            let sender = sender.clone();
+                            gtk::UriLauncher::new(uri).launch(
+                                Some(root),
+                                gio::Cancellable::NONE,
+                                move |result| {
+                                    if let Some(domain) =
+                                        result.err().as_ref().and_then(launch_failure)
+                                    {
+                                        sender.input(AppMsg::OpenArticleFailed { domain });
+                                    }
+                                },
+                            );
+                        }
+                        Err(scheme) => {
+                            tracing::warn!(%scheme, "the article address is not a web address");
+                            self.show_toast(
+                                &gettext("Failed to open article in browser"),
+                                ERROR_TOAST_SECONDS,
+                            );
+                        }
+                    }
                 }
             }
             AppMsg::OpenArticleFailed { domain } => {
@@ -994,6 +1007,18 @@ fn window_title(article_title: Option<&str>) -> String {
     }
 }
 
+/// Checks that `uri` is a web address (`http` or `https`) before the browser
+/// gets it: Instapaper keeps whatever address was saved. The error is the
+/// scheme, or "none" when `uri` does not parse, the only part of it a log
+/// line holds.
+fn check_web_address(uri: &str) -> Result<(), String> {
+    match Url::parse(uri) {
+        Ok(url) if matches!(url.scheme(), "http" | "https") => Ok(()),
+        Ok(url) => Err(url.scheme().to_string()),
+        Err(_) => Err("none".to_string()),
+    }
+}
+
 /// What to report of a failed launch of the browser: its error domain, or
 /// `None` when the user dismissed or cancelled it themselves. The message is
 /// left out, since it may hold the URL.
@@ -1275,6 +1300,21 @@ needs real-looking content to pass.</p>
         assert!(current.close_if("b"));
         assert_eq!(current.item_id(), None);
         assert!(!current.is_latest(b));
+    }
+
+    #[test]
+    fn test_only_web_addresses_go_to_the_browser() {
+        assert_eq!(check_web_address("https://example.com/article"), Ok(()));
+        assert_eq!(check_web_address("HTTP://example.com/article"), Ok(()));
+        assert_eq!(
+            check_web_address("file:///home/user/.ssh/id_ed25519"),
+            Err("file".to_string())
+        );
+        assert_eq!(
+            check_web_address("javascript:alert(1)"),
+            Err("javascript".to_string())
+        );
+        assert_eq!(check_web_address("not a url"), Err("none".to_string()));
     }
 
     #[test]
