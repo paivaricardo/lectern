@@ -389,12 +389,17 @@ fn meta_charset(body: &[u8], max_bytes: usize) -> Option<&'static Encoding> {
 }
 
 /// `html` without its comments (`<!-- … -->`); one left open runs to the end.
+/// As in the HTML prescan, the `-->` that ends a comment may start two bytes
+/// into its `<!--`, so `<!-->` and `<!--->` are whole comments.
 fn without_comments(html: &str) -> String {
     let mut kept = String::with_capacity(html.len());
     let mut rest = html;
-    while let Some((before, comment)) = rest.split_once("<!--") {
-        kept.push_str(before);
-        rest = comment.split_once("-->").map_or("", |(_, after)| after);
+    while let Some(start) = rest.find("<!--") {
+        kept.push_str(rest.get(..start).unwrap_or_default());
+        rest = rest
+            .get(start + "<!".len()..)
+            .and_then(|comment| comment.split_once("-->"))
+            .map_or("", |(_, after)| after);
     }
     kept.push_str(rest);
     kept
@@ -900,6 +905,11 @@ mod tests {
                 "ISO-8859-2"
             )
         );
+        // <!--> and <!---> are whole comments.
+        for empty in ["<!-->", "<!--->"] {
+            let page = [empty.as_bytes(), b"<meta charset=iso-8859-2><p>\xb1</p>"].concat();
+            assert_eq!(decoded(&page, None).1, "ISO-8859-2", "{empty}");
+        }
         // A <meta> past the first 1024 bytes does not count for valid UTF-8.
         let mut late = vec![b' '; 1024];
         late.extend_from_slice(b"<meta charset=iso-8859-2><p>A</p>");
