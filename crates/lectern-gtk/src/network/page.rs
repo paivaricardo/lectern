@@ -56,14 +56,16 @@ pub fn client() -> Result<Client, DownloadError> {
 }
 
 /// The settings of the page download client: Lectern's User-Agent, HTML
-/// first in `Accept`, reqwest's redirect policy (it follows up to ten) and
-/// the timeouts above.
+/// first in `Accept`, reqwest's redirect policy (it follows up to ten) with
+/// no `Referer` (reqwest's default sends the whole previous URL, query
+/// included, to the next server), and the timeouts above.
 pub fn builder() -> ClientBuilder {
     let mut headers = HeaderMap::new();
     headers.insert(ACCEPT, HeaderValue::from_static(ACCEPT_HTML));
     Client::builder()
         .user_agent(USER_AGENT)
         .default_headers(headers)
+        .referer(false)
         .connect_timeout(CONNECT_TIMEOUT)
         .timeout(TOTAL_TIMEOUT)
 }
@@ -409,7 +411,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_download_follows_redirects() {
+    async fn test_download_follows_redirects_without_a_referer() {
         let mut server = mockito::Server::new_async().await;
         let moved = server
             .mock("GET", "/old")
@@ -419,6 +421,7 @@ mod tests {
             .await;
         let page = server
             .mock("GET", "/new")
+            .match_header("referer", Matcher::Missing)
             .with_header("content-type", "text/html")
             .with_body(PAGE)
             .create_async()
