@@ -44,14 +44,11 @@ impl Article {
     fn calculate_reading_time(&self) -> String {
         let text = format!("{} {}", self.title, self.description);
         let word_count = text.split_whitespace().count();
-        let minutes = (word_count as f32 / 200.0).ceil() as usize;
-
-        if minutes < 1 {
-            String::from("< 1 min read")
-        } else if minutes == 1 {
-            String::from("1 min read")
-        } else {
-            format!("{minutes} min read")
+        // 200 words a minute, rounded up.
+        match word_count.div_ceil(200) {
+            0 => String::from("< 1 min read"),
+            1 => String::from("1 min read"),
+            minutes => format!("{minutes} min read"),
         }
     }
 
@@ -283,6 +280,13 @@ mod tests {
             tags: vec![],
         };
         assert_eq!(long.calculate_reading_time(), "1 min read");
+
+        // One word past 200 rounds up to "2 min read"
+        let longer = Article {
+            description: "word ".repeat(201),
+            ..long
+        };
+        assert_eq!(longer.calculate_reading_time(), "2 min read");
     }
 
     #[test]

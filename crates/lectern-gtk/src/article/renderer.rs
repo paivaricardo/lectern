@@ -527,8 +527,14 @@ impl ArticleRenderer {
 
                                 let natural_width = 2048
                                     .min(texture.width().min(container_clone2.allocated_width()));
-                                let aspect_ratio = texture.height() as f64 / texture.width() as f64;
-                                let natural_height = (natural_width as f64 * aspect_ratio) as i32;
+                                let aspect_ratio =
+                                    f64::from(texture.height()) / f64::from(texture.width());
+                                #[expect(
+                                    clippy::cast_possible_truncation,
+                                    reason = "a height in whole pixels; `as` saturates"
+                                )]
+                                let natural_height =
+                                    (f64::from(natural_width) * aspect_ratio) as i32;
                                 picture.set_size_request(-1, natural_height);
 
                                 container_clone2.append(&picture);

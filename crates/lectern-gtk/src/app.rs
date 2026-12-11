@@ -913,7 +913,9 @@ impl App {
             section.append(article.to_sidebar_item());
         }
 
-        let selected = restore_pos.map_or(gtk::INVALID_LIST_POSITION, |pos| pos as u32);
+        let selected = restore_pos
+            .and_then(|pos| u32::try_from(pos).ok())
+            .unwrap_or(gtk::INVALID_LIST_POSITION);
         self.sidebar.set_selected(selected);
 
         hide_sidebar_item_chrome(&self.sidebar);
