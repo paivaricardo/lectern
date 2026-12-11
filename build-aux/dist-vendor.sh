@@ -1,6 +1,6 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2024 Alessio Biancalana <alessio@dottorblaster.it>
-# SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
+# SPDX-License-Identifier: X11
 #
 # Since Meson invokes this script as
 # "/bin/sh .../dist-vendor.sh DIST SOURCE_ROOT" we can't rely on bash features
