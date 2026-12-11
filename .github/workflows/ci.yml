@@ -2,13 +2,45 @@
 # SPDX-FileCopyrightText: 2024-2026 Alessio Biancalana <alessio@dottorblaster.it>
 # SPDX-FileCopyrightText: 2026 Ricardo Paiva
 # SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
+#
+# The checks of `make lint` and `make test`, and the Flatpak build.
+#
+# No job reads a secret or builds the Devel manifest: that manifest holds the
+# Instapaper keys in config-opts, and Meson prints its options in the build
+# log, which is public. The Flatpak job builds the release manifest, which has
+# no keys, until Stage 3 takes them out. The tests are offline and use fakes.
+#
+# Every action is pinned to a commit, with its release in a comment, and
+# Dependabot keeps both up to date.
+
+name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [main, "stage-*"]
   pull_request:
+    branches: [main, "stage-*"]
+  workflow_dispatch:
 
-name: CI
+# One run at a time per branch or pull request (a pull request's ref is
+# refs/pull/N/merge). On a pull request, a new push cancels the run in
+# progress; on main and stage-*, that run finishes, and only the newest of the
+# pushes waiting for it runs next.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Read-only: no job pushes, comments or publishes.
+permissions:
+  contents: read
+
+# bash with -e and -o pipefail: a failing command in a pipe fails the step.
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   rustfmt:
