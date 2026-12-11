@@ -144,15 +144,16 @@ jobs:
         with:
           persist-credentials: false
 
-      # The checkout belongs to the runner's user, not to the container's
-      # root, and the Makefile asks git where the repository lives.
+      # The Makefile asks git where the repository lives, and the runner
+      # made the checkout's top folder as its own user, until the next step
+      # gives it to root.
       - name: Mark the checkout as safe for git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       # flatpak run drops every capability in its sandbox, so there the
-      # container's root can write only where it owns the files: Meson's
-      # _build, target/ and config.rs go into the checkout, which belongs to
-      # the runner's user, and the caches go under the home folder.
+      # container's root can write only where it owns the files. Meson's
+      # _build and target/ go into the checkout and the caches under the
+      # home folder, and the runner made both top folders as its own user.
       - name: Give root the checkout and the home folder
         run: chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE" "$HOME"
 
@@ -249,8 +250,8 @@ jobs:
           persist-credentials: false
 
       # The SDK extensions the manifest asks for (DEC-046). Installing a new
-      # ref works in the container; updating one the image already has does
-      # not (see the next step).
+      # ref works in the container; updating one the image already has may
+      # not, on some runners (see the next step).
       - name: Install the Rust and LLVM SDK extensions
         run: >-
           flatpak install --system --noninteractive --assumeyes flathub
@@ -265,9 +266,10 @@ jobs:
       # the image's GNOME 51 SDK is enough to build and test. The build goes
       # in _build, which the manifest's source skips, as in `make install`;
       # the manifest runs the meson tests, which validate the desktop file,
-      # the metainfo and the GSettings schema. With no --repo and no
-      # --install, nothing is exported or uploaded: Lectern is installed
-      # only locally, and the CI publishes nothing of it.
+      # the metainfo and the GSettings schema; none of them needs a display.
+      # With no --repo and no --install, nothing goes into an OSTree
+      # repository, is installed or is uploaded: Lectern is installed only
+      # locally, and the CI publishes nothing of it.
       - name: Build and test the Flatpak
         run: >-
           flatpak-builder --disable-rofiles-fuse --force-clean
