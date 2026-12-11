@@ -14,6 +14,12 @@ use crate::config::{APP_ID, VERSION};
 /// Cauldron's author, with a link to Cauldron, the app Lectern is based on.
 const CAULDRON_AUTHOR: &str = "Alessio Biancalana https://github.com/dottorblaster/cauldron";
 
+// The REUSE tool reads lines like these as copyright notices of this file.
+// REUSE-IgnoreStart
+/// One line per author: Cauldron's (2024 to 2026), then Lectern's.
+const COPYRIGHT: &str = "© 2024–2026 Alessio Biancalana\n© 2026 Ricardo Paiva";
+// REUSE-IgnoreEnd
+
 pub struct AboutDialog {}
 
 impl SimpleComponent for AboutDialog {
@@ -26,15 +32,14 @@ impl SimpleComponent for AboutDialog {
     fn init_root() -> Self::Root {
         let dialog = adw::AboutDialog::builder()
             .application_icon(APP_ID)
-            // Insert your license of choice here
-            .license_type(gtk::License::Apache20)
+            .license_type(gtk::License::Gpl30)
             .website("https://github.com/paivaricardo/lectern")
             .issue_url("https://github.com/paivaricardo/lectern/issues")
             .application_name(&gettext("Lectern"))
             .developer_name("Ricardo Paiva")
             .version(VERSION)
             .translator_credits(&gettext("translator-credits"))
-            .copyright("© 2024 Alessio Biancalana")
+            .copyright(COPYRIGHT)
             .developers(vec!["Ricardo Paiva"])
             .can_close(true)
             .build();
@@ -97,7 +102,24 @@ mod tests {
             root.issue_url(),
             "https://github.com/paivaricardo/lectern/issues"
         );
-        assert_eq!(root.copyright(), "© 2024 Alessio Biancalana");
+    }
+
+    #[gtk::test]
+    fn test_dialog_copyright() {
+        let tester = ComponentTester::<AboutDialog>::launch(());
+        tester.process_events();
+
+        // One line per author: Cauldron's first, then Lectern's
+        let copyright = tester.widget().copyright();
+        let lines: Vec<&str> = copyright.lines().collect();
+        assert_eq!(lines.len(), 2, "One copyright line per author");
+        // Escaped, so that the REUSE tool does not read it as a notice
+        assert!(
+            lines.iter().all(|line| line.starts_with('\u{a9}')),
+            "Each line starts with the copyright sign"
+        );
+        assert!(lines[0].ends_with(" 2024–2026 Alessio Biancalana"));
+        assert!(lines[1].ends_with(" 2026 Ricardo Paiva"));
     }
 
     #[gtk::test]
@@ -150,7 +172,7 @@ mod tests {
         tester.process_events();
 
         let root = tester.widget();
-        assert_eq!(root.license_type(), gtk::License::Apache20);
+        assert_eq!(root.license_type(), gtk::License::Gpl30);
     }
 
     #[gtk::test]
