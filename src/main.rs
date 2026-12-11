@@ -46,7 +46,7 @@ fn main() {
     gtk::Window::set_default_icon_name(APP_ID);
 
     let app = main_application();
-    app.set_resource_base_path(Some("/it/dottorblaster/cauldron/"));
+    app.set_resource_base_path(Some("/io/github/paivaricardo/Lectern/"));
     app.set_application_id(Some(APP_ID));
     app.set_flags(gio::ApplicationFlags::HANDLES_OPEN);
 
@@ -67,7 +67,7 @@ fn main() {
 
     let data = res
         .lookup_data(
-            "/it/dottorblaster/cauldron/style.css",
+            "/io/github/paivaricardo/Lectern/style.css",
             gio::ResourceLookupFlags::NONE,
         )
         .unwrap();
