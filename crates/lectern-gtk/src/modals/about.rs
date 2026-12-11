@@ -53,10 +53,10 @@ impl SimpleComponent for AboutDialog {
             .license_type(gtk::License::Gpl30)
             .website("https://github.com/paivaricardo/lectern")
             .issue_url("https://github.com/paivaricardo/lectern/issues")
-            .application_name(&gettext("Lectern"))
+            .application_name(gettext("Lectern"))
             .developer_name("Ricardo Paiva")
             .version(VERSION)
-            .translator_credits(&gettext("translator-credits"))
+            .translator_credits(gettext("translator-credits"))
             .copyright(COPYRIGHT)
             .developers(vec!["Ricardo Paiva"])
             .can_close(true)
@@ -217,7 +217,7 @@ mod tests {
         let labels: Vec<gtk::Label> = find_all_descendants_by_type(&content);
         let body = labels
             .iter()
-            .map(|label| label.text())
+            .map(gtk::Label::text)
             .find(|text| text.contains("Apache"))
             .expect("Cauldron's section should name its license, the Apache-2.0");
         assert!(
@@ -245,7 +245,7 @@ mod tests {
         let labels: Vec<gtk::Label> = find_all_descendants_by_type(&content);
         let body = labels
             .iter()
-            .map(|label| label.text())
+            .map(gtk::Label::text)
             .find(|text| text.contains("Permission is hereby granted"))
             .expect("The template's section should hold the text of its license");
         assert!(

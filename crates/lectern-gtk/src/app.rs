@@ -404,7 +404,7 @@ impl Component for App {
 
         let all_label = gettext("All");
         let mut tag_items: Vec<&str> = vec![&all_label];
-        tag_items.extend(available_tags.iter().map(|s| s.as_str()));
+        tag_items.extend(available_tags.iter().map(String::as_str));
         let tag_model = gtk::StringList::new(&tag_items);
 
         let mut model = Self {
@@ -765,7 +765,7 @@ impl Component for App {
 
                 let all_label = gettext("All");
                 let mut tag_items: Vec<&str> = vec![&all_label];
-                tag_items.extend(self.available_tags.iter().map(|s| s.as_str()));
+                tag_items.extend(self.available_tags.iter().map(String::as_str));
                 self.tag_model
                     .splice(0, self.tag_model.n_items(), &tag_items);
 

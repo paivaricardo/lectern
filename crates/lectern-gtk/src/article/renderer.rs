@@ -241,7 +241,7 @@ impl ArticleRenderer {
         }
 
         let date_label = gtk::Label::builder()
-            .label(&format_timestamp(time))
+            .label(format_timestamp(time))
             .xalign(0.0)
             .selectable(true)
             .build();
