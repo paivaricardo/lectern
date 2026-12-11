@@ -173,10 +173,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(
-        clippy::float_cmp,
-        reason = "the time is copied, not computed, so it must stay exactly the same"
-    )]
     fn test_parse_instapaper_response() {
         let bookmarks = vec![InstapaperBookmark {
             description: "A sample description".to_owned(),
@@ -196,7 +192,8 @@ mod tests {
         assert_eq!(articles[0].title, "Test Article Title");
         assert_eq!(articles[0].uri, "https://example.com/article");
         assert_eq!(articles[0].description, "A sample description");
-        assert_eq!(articles[0].time, 1_234_567_890.0);
+        // Bit for bit: the time is copied, not computed.
+        assert_eq!(articles[0].time.to_bits(), 1_234_567_890.0_f64.to_bits());
         assert!(articles[0].tags.is_empty());
     }
 
