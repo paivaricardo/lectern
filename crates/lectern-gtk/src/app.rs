@@ -605,17 +605,6 @@ impl Component for App {
 
                 self.all_articles = entries.clone();
 
-                for a in &entries {
-                    if !a.tags.is_empty() {
-                        println!("Article '{}' has tags: {:?}", a.title, a.tags);
-                    }
-                }
-                println!(
-                    "Total articles: {}, articles with tags: {}",
-                    entries.len(),
-                    entries.iter().filter(|a| !a.tags.is_empty()).count()
-                );
-
                 let mut tags: Vec<String> = entries
                     .iter()
                     .flat_map(|a| a.tags.iter().cloned())
@@ -624,7 +613,13 @@ impl Component for App {
                     .collect();
                 tags.sort();
                 self.available_tags = tags;
-                println!("Available tags: {:?}", self.available_tags);
+                // Counts only: titles and tag names are the user's reading list.
+                tracing::debug!(
+                    articles = entries.len(),
+                    tagged = entries.iter().filter(|a| !a.tags.is_empty()).count(),
+                    tags = self.available_tags.len(),
+                    "refreshed the articles"
+                );
 
                 let all_label = gettext("All");
                 let mut tag_items: Vec<&str> = vec![&all_label];
@@ -647,7 +642,7 @@ impl Component for App {
                     .collect();
 
                 if let Err(e) = articles::save_articles(&persisted) {
-                    eprintln!("Failed to save articles cache: {}", e);
+                    tracing::warn!(error = %e, "could not save the articles cache");
                 }
             }
             CommandMsg::ScrapedArticle(html) => {
