@@ -131,8 +131,8 @@ impl ArticleRenderer {
         // Try to load resources, but don't panic if they're not available (e.g., in tests)
         let res = match gio::Resource::load(RESOURCES_FILE) {
             Ok(r) => r,
-            Err(_) => {
-                eprintln!("Warning: Could not load gresource file (may be running in test mode)");
+            Err(error) => {
+                tracing::warn!(%error, "could not load the gresource file; no article style");
                 return;
             }
         };
@@ -144,16 +144,16 @@ impl ArticleRenderer {
             gio::ResourceLookupFlags::NONE,
         ) {
             Ok(d) => d,
-            Err(_) => {
-                eprintln!("Warning: Could not load native_style.css from resources");
+            Err(error) => {
+                tracing::warn!(%error, "native_style.css is not in the resources");
                 return;
             }
         };
 
         let css_string = match glib::GString::from_utf8_checked(data.to_vec()) {
             Ok(s) => s,
-            Err(_) => {
-                eprintln!("Warning: CSS file is not valid UTF-8");
+            Err(error) => {
+                tracing::warn!(%error, "native_style.css is not valid UTF-8");
                 return;
             }
         };
@@ -252,24 +252,29 @@ impl ArticleRenderer {
         None
     }
 
+    /// What a log line says about a URL: its host and nothing else, since the
+    /// path or the query of an image URL may carry a token.
+    fn log_host(url: &str) -> String {
+        Self::extract_domain(url).unwrap_or_else(|| "unknown".to_owned())
+    }
+
     fn render_html(&self, html: &str) {
         while let Some(child) = self.content_box.first_child() {
             self.content_box.remove(&child);
         }
 
-        eprintln!(
-            "Rendering HTML (first 500 chars): {}",
-            &html.chars().take(500).collect::<String>()
-        );
+        // The length only: the HTML is the article's text.
+        tracing::debug!(bytes = html.len(), "rendering the article");
 
         let document = Html::parse_document(html);
 
         self.process_elements(&document);
 
         let child_count = self.content_box.observe_children().n_items();
-        eprintln!("Content box now has {} children", child_count);
+        tracing::debug!(children = child_count, "rendered the article");
 
         if child_count == 0 {
+            tracing::warn!("the article rendered no content");
             let debug_label = gtk::Label::new(Some(
                 "Debug: No content rendered. Check terminal for HTML output.",
             ));
@@ -462,7 +467,7 @@ impl ArticleRenderer {
 
                 let container_clone2 = container_clone.clone();
                 let url_for_load = url_owned.clone();
-                let url_for_error = url_owned.clone();
+                let host = Self::log_host(&url_owned);
                 let btn_clone = btn.clone();
 
                 gtk::glib::MainContext::default().spawn_local(async move {
@@ -475,12 +480,6 @@ impl ArticleRenderer {
                     match result {
                         Ok(Ok(bytes)) => match Self::bytes_to_texture(&bytes) {
                             Ok(texture) => {
-                                eprintln!(
-                                    "Texture created successfully, size: {}x{}",
-                                    texture.width(),
-                                    texture.height()
-                                );
-
                                 let picture = gtk::Picture::new();
                                 picture.set_paintable(Some(&texture));
                                 picture.set_content_fit(gtk::ContentFit::Contain);
@@ -497,10 +496,10 @@ impl ArticleRenderer {
                                 picture.set_size_request(-1, natural_height);
 
                                 container_clone2.append(&picture);
-                                eprintln!("Picture widget added with height: {}", natural_height);
+                                tracing::debug!(height = natural_height, "showed the image");
                             }
-                            Err(e) => {
-                                eprintln!("Failed to create pixbuf: {}", e);
+                            Err(error) => {
+                                tracing::warn!(%host, %error, "could not decode the image");
                                 let error_icon = gtk::Image::from_icon_name("image-missing");
                                 error_icon.set_pixel_size(48);
                                 error_icon.set_halign(gtk::Align::Center);
@@ -509,8 +508,8 @@ impl ArticleRenderer {
                                 container_clone2.append(&error_icon);
                             }
                         },
-                        Ok(Err(e)) => {
-                            eprintln!("Failed to load image from {}: {}", url_for_error, e);
+                        Ok(Err(error)) => {
+                            tracing::warn!(%host, %error, "could not download the image");
                             let error_icon = gtk::Image::from_icon_name("image-missing");
                             error_icon.set_pixel_size(48);
                             error_icon.set_halign(gtk::Align::Center);
@@ -519,7 +518,7 @@ impl ArticleRenderer {
                             container_clone2.append(&error_icon);
                         }
                         Err(_) => {
-                            eprintln!("Failed to spawn blocking task");
+                            tracing::error!(%host, "the image download task panicked");
                             let error_icon = gtk::Image::from_icon_name("image-missing");
                             error_icon.set_pixel_size(48);
                             error_icon.set_halign(gtk::Align::Center);
@@ -540,17 +539,23 @@ impl ArticleRenderer {
     fn download_image_bytes(
         url: &str,
     ) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
-        eprintln!("Loading image from: {}", url);
+        // The host only: a reqwest error prints its whole URL, so the errors
+        // go through `without_url`.
+        let host = Self::log_host(url);
+        tracing::debug!(%host, "downloading an image");
 
         let client = reqwest::blocking::Client::builder()
             .timeout(std::time::Duration::from_secs(30))
             .build()?;
 
-        let response = client.get(url).send()?;
-        eprintln!("Got response with status: {}", response.status());
+        let response = client
+            .get(url)
+            .send()
+            .map_err(reqwest::Error::without_url)?;
+        let status = response.status().as_u16();
 
-        let bytes = response.bytes()?;
-        eprintln!("Downloaded {} bytes", bytes.len());
+        let bytes = response.bytes().map_err(reqwest::Error::without_url)?;
+        tracing::debug!(%host, status, bytes = bytes.len(), "downloaded the image");
 
         Ok(bytes.to_vec())
     }
@@ -559,7 +564,7 @@ impl ArticleRenderer {
         use gtk::gdk;
         use gtk::gdk_pixbuf;
 
-        eprintln!("Converting {} bytes to texture on main thread", bytes.len());
+        tracing::debug!(bytes = bytes.len(), "decoding the image");
 
         let loader = gdk_pixbuf::PixbufLoader::new();
         loader.write(bytes)?;
@@ -567,17 +572,11 @@ impl ArticleRenderer {
 
         let pixbuf = loader.pixbuf().ok_or("Failed to get pixbuf from loader")?;
 
-        eprintln!(
-            "Successfully created pixbuf: {}x{}",
-            pixbuf.width(),
-            pixbuf.height()
-        );
-
         let texture = gdk::Texture::for_pixbuf(&pixbuf);
-        eprintln!(
-            "Converted to texture: {}x{}",
-            texture.width(),
-            texture.height()
+        tracing::debug!(
+            width = texture.width(),
+            height = texture.height(),
+            "decoded the image"
         );
 
         Ok(texture)
@@ -730,6 +729,38 @@ mod tests {
         // Test URL with subdomain
         let domain = ArticleRenderer::extract_domain("https://blog.example.com/post");
         assert_eq!(domain, Some("blog.example.com".to_string()));
+    }
+
+    #[test]
+    fn test_log_host_keeps_only_the_host() {
+        let host = ArticleRenderer::log_host(
+            "https://user:not-a-password@cdn.example.com/a.png?token=not-a-token",
+        );
+        assert_eq!(host, "cdn.example.com");
+
+        assert_eq!(ArticleRenderer::log_host("/relative/a.png"), "unknown");
+    }
+
+    #[test]
+    fn test_image_download_error_drops_the_url() {
+        // A port nobody listens on, so the connection is refused at once.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let url = format!("http://127.0.0.1:{port}/a.png?token=not-a-token");
+
+        let error = ArticleRenderer::download_image_bytes(&url).unwrap_err();
+
+        let mut source: Option<&(dyn std::error::Error + 'static)> = Some(error.as_ref());
+        while let Some(error) = source {
+            assert!(
+                !error.to_string().contains("not-a-token"),
+                "the error names the URL: {error}"
+            );
+            source = error.source();
+        }
     }
 
     #[gtk::test]
