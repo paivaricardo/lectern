@@ -49,15 +49,30 @@ jobs:
 
   flatpak:
     name: Flatpak
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # The GNOME 51 runtime and SDK come installed; flatpak-builder installs
+    # the SDK extensions the manifest asks for. Privileged, so that
+    # bubblewrap can build its sandboxes.
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       options: --privileged
     steps:
-    - uses: actions/checkout@v7
-    - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
-      with:
-        bundle: lectern.flatpak
-        manifest-path: build-aux/io.github.paivaricardo.Lectern.Devel.json
-        run-tests: true
-        cache-key: flatpak-builder-${{ github.sha }}
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The release manifest, never the Devel one: the Devel manifest holds
+      # the Instapaper keys, and Meson would print them in this public log.
+      # The build directory goes in _build, which the manifest's source
+      # skips, as in `make install`. The meson tests validate the desktop
+      # file, the metainfo and the GSettings schema.
+      - name: Build the Flatpak bundle
+        uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
+        with:
+          manifest-path: build-aux/io.github.paivaricardo.Lectern.json
+          bundle: lectern.flatpak
+          build-dir: _build/flatpak
+          run-tests: true
+          cache-key: flatpak-builder-${{ hashFiles('build-aux/io.github.paivaricardo.Lectern.json') }}
