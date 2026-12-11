@@ -44,7 +44,7 @@
   <releases>
     <release version="0.1.0" date="2026-12-10">
       <description translate="no">
-        <p>The first release of Lectern: the Instapaper reading client it was forked from, under a new name, app ID and provisional icon.</p>
+        <p>First release of Lectern: the Instapaper client it is forked from, under a new name, app ID and provisional icon.</p>
       </description>
     </release>
   </releases>
