@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 08:27-0300\n"
+"POT-Creation-Date: 2026-12-11 08:36-0300\n"
 "PO-Revision-Date: 2026-12-11 00:37-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -21,8 +21,8 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
-#: crates/lectern-gtk/src/main.rs:179 crates/lectern-gtk/src/app.rs:1024
-#: crates/lectern-gtk/src/app.rs:1041 crates/lectern-gtk/src/modals/about.rs:56
+#: crates/lectern-gtk/src/main.rs:179 crates/lectern-gtk/src/app.rs:1038
+#: crates/lectern-gtk/src/app.rs:1047 crates/lectern-gtk/src/modals/about.rs:56
 #: crates/lectern-gtk/src/modals/about.rs:130
 msgid "Lectern"
 msgstr "Lectern"
@@ -113,94 +113,94 @@ msgstr "_Sobre o Lectern"
 msgid "_Logout"
 msgstr "Sair da _conta"
 
-#: crates/lectern-gtk/src/app.rs:216
+#: crates/lectern-gtk/src/app.rs:219
 msgid "Search articles..."
 msgstr "Pesquisar artigos..."
 
-#: crates/lectern-gtk/src/app.rs:225
+#: crates/lectern-gtk/src/app.rs:228
 msgid "Close search"
 msgstr "Fechar pesquisa"
 
-#: crates/lectern-gtk/src/app.rs:265
+#: crates/lectern-gtk/src/app.rs:268
 msgid "Search articles"
 msgstr "Pesquisar artigos"
 
-#: crates/lectern-gtk/src/app.rs:273
+#: crates/lectern-gtk/src/app.rs:276
 msgid "Add bookmark"
 msgstr "Adicionar marcador"
 
-#: crates/lectern-gtk/src/app.rs:289 crates/lectern-gtk/src/modals/login.rs:146
+#: crates/lectern-gtk/src/app.rs:292 crates/lectern-gtk/src/modals/login.rs:146
 msgid "Login"
 msgstr "Entrar"
 
-#: crates/lectern-gtk/src/app.rs:351
+#: crates/lectern-gtk/src/app.rs:354
 msgid "Select an article"
 msgstr "Selecione um artigo"
 
-#: crates/lectern-gtk/src/app.rs:408 crates/lectern-gtk/src/app.rs:603
-#: crates/lectern-gtk/src/app.rs:782
+#: crates/lectern-gtk/src/app.rs:411 crates/lectern-gtk/src/app.rs:606
+#: crates/lectern-gtk/src/app.rs:785
 msgid "All"
 msgstr "Todas"
 
-#: crates/lectern-gtk/src/app.rs:556
+#: crates/lectern-gtk/src/app.rs:559
 msgid "Failed to save login"
 msgstr "Falha ao salvar o login"
 
-#: crates/lectern-gtk/src/app.rs:573
+#: crates/lectern-gtk/src/app.rs:576
 msgid "Failed to remove saved login"
 msgstr "Falha ao remover o login salvo"
 
-#: crates/lectern-gtk/src/app.rs:583
+#: crates/lectern-gtk/src/app.rs:586
 msgid "Failed to remove cached articles"
 msgstr "Falha ao remover os artigos em cache"
 
-#: crates/lectern-gtk/src/app.rs:623
+#: crates/lectern-gtk/src/app.rs:626
 msgid "Failed to refresh articles"
 msgstr "Falha ao atualizar os artigos"
 
-#: crates/lectern-gtk/src/app.rs:645
+#: crates/lectern-gtk/src/app.rs:648
 msgid "Failed to archive article"
 msgstr "Falha ao arquivar o artigo"
 
-#: crates/lectern-gtk/src/app.rs:656
+#: crates/lectern-gtk/src/app.rs:659
 msgid "URL copied to clipboard"
 msgstr "URL copiada para a área de transferência"
 
-#: crates/lectern-gtk/src/app.rs:681 crates/lectern-gtk/src/app.rs:691
+#: crates/lectern-gtk/src/app.rs:684 crates/lectern-gtk/src/app.rs:694
 msgid "Failed to open article in browser"
 msgstr "Falha ao abrir o artigo no navegador"
 
-#: crates/lectern-gtk/src/app.rs:719
+#: crates/lectern-gtk/src/app.rs:722
 #: crates/lectern-gtk/src/modals/add_bookmark.rs:215
 msgid "Failed to add bookmark"
 msgstr "Falha ao adicionar o marcador"
 
-#: crates/lectern-gtk/src/app.rs:827
+#: crates/lectern-gtk/src/app.rs:830
 msgid "Failed to load article"
 msgstr "Falha ao carregar o artigo"
 
-#: crates/lectern-gtk/src/app.rs:842
+#: crates/lectern-gtk/src/app.rs:845
 msgid "Bookmark added successfully"
 msgstr "Marcador adicionado com sucesso"
 
-#: crates/lectern-gtk/src/app.rs:1000
+#: crates/lectern-gtk/src/app.rs:1003
 msgctxt "shortcut window"
 msgid "General"
 msgstr "Geral"
 
-#: crates/lectern-gtk/src/app.rs:1002
+#: crates/lectern-gtk/src/app.rs:1005
 msgctxt "shortcut window"
 msgid "Show Shortcuts"
 msgstr "Mostrar atalhos"
 
-#: crates/lectern-gtk/src/app.rs:1006
+#: crates/lectern-gtk/src/app.rs:1009
 msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Sair"
 
 #. Translators: the window title while an article is open; {} is the
 #. article's title.
-#: crates/lectern-gtk/src/app.rs:1023
+#: crates/lectern-gtk/src/app.rs:1037
 #, rust-format
 msgid "{} — Lectern"
 msgstr "{} — Lectern"
