@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 22:48-0300\n"
+"POT-Creation-Date: 2026-12-10 23:10-0300\n"
 "PO-Revision-Date: 2026-12-10 22:33-0300\n"
 "Last-Translator: Alessio Biancalana <alessio@dottorblaster.it>\n"
 "Language-Team: Italian\n"
@@ -17,158 +17,158 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: data/io.github.paivaricardo.Lectern.desktop.in.in:6
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:11 src/main.rs:45
-#: src/modals/about.rs:38 src/modals/about.rs:97
+#: data/io.github.paivaricardo.Lectern.desktop.in.in:7
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12 src/main.rs:46
+#: src/modals/about.rs:41 src/modals/about.rs:107
 msgid "Lectern"
 msgstr "Lectern"
 
-#: data/io.github.paivaricardo.Lectern.desktop.in.in:7
+#: data/io.github.paivaricardo.Lectern.desktop.in.in:8
 msgid "Instapaper native client for GNOME"
 msgstr "Client nativo Instapaper per GNOME"
 
 #. Translators: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
-#: data/io.github.paivaricardo.Lectern.desktop.in.in:13
+#: data/io.github.paivaricardo.Lectern.desktop.in.in:14
 msgid "GNOME;GTK;Network;Feed;Instapaper;"
 msgstr "GNOME;GTK;Rete;Feed;Instapaper;"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:11
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:12
 msgid "Window width"
 msgstr "Larghezza della finestra"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:15
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:16
 msgid "Window height"
 msgstr "Altezza della finestra"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:19
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:20
 msgid "Window maximized state"
 msgstr "Stato della finestra massimizzata"
 
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:23
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:24
 msgid "Access token"
 msgstr "Token di accesso"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:13
 msgid "Read your saved Instapaper articles"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:14
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:15
 msgid ""
 "Lectern is a reading app for GNOME. For now it is a native client for "
 "Instapaper, the online service that saves web articles to read later."
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:16
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:17
 msgid "Browse the articles saved in your Instapaper account"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:17
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:18
 msgid "Read them in a clean, native article view"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:18
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:19
 msgid "Save new links and archive what you have read"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:19
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:20
 msgid "Search your articles and filter them by tag"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:21
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:22
 msgid "An Instapaper account is required."
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:26
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:27
 msgid "Main window"
 msgstr "Finestra principale"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:30
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:31
 msgid "Dark mode"
 msgstr "Modalità scura"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:34
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:35
 msgid "Filtered view"
 msgstr "Vista filtrata"
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:38
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:39
 msgid "Add bookmarks directly from the app"
 msgstr "Aggiungi segnalibri direttamente dall'app"
 
-#: src/app.rs:107
+#: src/app.rs:108
 msgid "_Preferences"
 msgstr "_Preferenze"
 
-#: src/app.rs:108
+#: src/app.rs:109
 msgid "_Keyboard"
 msgstr "_Tastiera"
 
-#: src/app.rs:109
+#: src/app.rs:110
 msgid "_About Lectern"
 msgstr "_Informazioni su Lectern"
 
-#: src/app.rs:110
+#: src/app.rs:111
 msgid "_Logout"
 msgstr "_Esci"
 
-#: src/app.rs:139
+#: src/app.rs:140
 msgid "Search articles..."
 msgstr "Cerca articoli..."
 
-#: src/app.rs:148
+#: src/app.rs:149
 msgid "Close search"
 msgstr "Chiudi ricerca"
 
-#: src/app.rs:188
+#: src/app.rs:189
 msgid "Search articles"
 msgstr "Cerca articoli"
 
-#: src/app.rs:196
+#: src/app.rs:197
 msgid "Add bookmark"
 msgstr "Aggiungi segnalibro"
 
-#: src/app.rs:212 src/modals/login.rs:123
+#: src/app.rs:213 src/modals/login.rs:123
 msgid "Login"
 msgstr "Accedi"
 
-#: src/app.rs:268
+#: src/app.rs:269
 msgid "Select an article"
 msgstr "Seleziona un articolo"
 
-#: src/app.rs:328 src/app.rs:480 src/app.rs:628
+#: src/app.rs:329 src/app.rs:481 src/app.rs:629
 msgid "All"
 msgstr ""
 
-#: src/app.rs:498
+#: src/app.rs:499
 msgid "Failed to refresh articles"
 msgstr "Impossibile aggiornare gli articoli"
 
-#: src/app.rs:516
+#: src/app.rs:517
 msgid "Failed to archive article"
 msgstr "Impossibile archiviare l'articolo"
 
-#: src/app.rs:527
+#: src/app.rs:528
 msgid "URL copied to clipboard"
 msgstr "URL copiato negli appunti"
 
-#: src/app.rs:561 src/modals/add_bookmark.rs:213
+#: src/app.rs:562 src/modals/add_bookmark.rs:213
 msgid "Failed to add bookmark"
 msgstr "Impossibile aggiungere il segnalibro"
 
-#: src/app.rs:671
+#: src/app.rs:672
 msgid "Bookmark added successfully"
 msgstr "Segnalibro aggiunto con successo"
 
-#: src/app.rs:812
+#: src/app.rs:813
 msgctxt "shortcut window"
 msgid "General"
 msgstr "Generale"
 
-#: src/app.rs:814
+#: src/app.rs:815
 msgctxt "shortcut window"
 msgid "Show Shortcuts"
 msgstr "Mostra scorciatoie"
 
-#: src/app.rs:818
+#: src/app.rs:819
 msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Esci"
@@ -256,13 +256,13 @@ msgstr "L'URL deve iniziare con http:// o https://"
 msgid "Invalid credentials. Please log in again"
 msgstr "Credenziali non valide. Effettua nuovamente l'accesso"
 
-#: src/modals/about.rs:41 src/modals/about.rs:184
+#: src/modals/about.rs:44 src/modals/about.rs:225
 msgid "translator-credits"
 msgstr "Alessio Biancalana"
 
 #. Translators: heading of a credits section, followed by the name of
 #. Cauldron's author
-#: src/modals/about.rs:48 src/modals/about.rs:160
+#: src/modals/about.rs:51 src/modals/about.rs:170
 msgid "Based on Cauldron by"
 msgstr "Basato su Cauldron di"
 
