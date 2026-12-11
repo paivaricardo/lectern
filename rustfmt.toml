@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Ricardo Paiva
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Stable options only, matching the current formatting of the tree: rustfmt
+# must not reformat anything. The style edition is pinned on its own, so the
+# crates can move to edition 2024 first and adopt the 2024 style (which
+# reformats code) in a separate change.
+edition = "2021"
+style_edition = "2021"
+newline_style = "Unix"

@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Ricardo Paiva
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Tests may unwrap, panic and print: a failing test should stop loudly. The
+# lints themselves are set in [workspace.lints], in the root Cargo.toml.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+allow-dbg-in-tests = true

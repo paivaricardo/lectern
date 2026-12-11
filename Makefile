@@ -10,7 +10,7 @@
 #
 #   make build                      compile (debug)
 #   make test [TEST_ARGS=filter]    run the tests on a headless GTK display
-#   make lint                       rustfmt check and clippy
+#   make lint                       rustfmt, clippy, cargo deny, cargo machete and reuse lint
 #   make fmt                        format the code
 #   make cargo ARGS='tree'          run any cargo command inside the SDK
 #   make po                         regenerate po/lectern.pot and merge the translations
@@ -113,9 +113,16 @@ test: $(CONFIG_RS)
 	$(Q)$(CARGO) test --no-run
 	$(Q)$(HEADLESS) cargo test --offline $(TEST_ARGS)
 
+# Clippy's warnings do not fail the target yet; TAR-018 makes them errors.
+# cargo deny needs the network for the RustSec database. machete reads cargo
+# metadata (--with-metadata) to know a crate's library name, such as gettextrs
+# for gettext-rs. reuse runs on the host: it lives in a Python virtualenv.
 lint: $(CONFIG_RS)
 	$(Q)$(CARGO) fmt --all -- --check
-	$(Q)$(CARGO) clippy --all-targets
+	$(Q)$(CARGO) clippy --workspace --all-targets
+	$(Q)$(CARGO) deny check
+	$(Q)$(CARGO) machete --with-metadata
+	$(Q)$(DEV_TOOLS)/reuse lint
 
 fmt: $(CONFIG_RS)
 	$(Q)$(CARGO) fmt --all
