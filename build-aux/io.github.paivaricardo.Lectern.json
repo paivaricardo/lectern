@@ -37,7 +37,6 @@
             "name": "lectern",
             "buildsystem": "meson",
             "run-tests": true,
-            "no-debuginfo": true,
             "build-options": {
                 "strip": true,
                 "no-debuginfo": true
