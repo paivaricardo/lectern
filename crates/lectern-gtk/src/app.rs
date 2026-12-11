@@ -71,6 +71,7 @@ pub(super) enum AppMsg {
     ArchiveArticle,
     CopyArticleUrl,
     OpenArticle,
+    OpenArticleFailed(glib::Error),
     ShowAddBookmarkDialog,
     AddBookmarkCompleted(String, Vec<String>),
     AddBookmarkCancelled,
@@ -90,7 +91,6 @@ pub(super) enum CommandMsg {
         error: anyhow::Error,
     },
     ArticleArchived(String),
-    OpenUrl(String),
     BookmarkAdded,
     Error(String),
 }
@@ -416,7 +416,7 @@ impl Component for App {
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _: &Self::Root) {
+    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, root: &Self::Root) {
         match message {
             AppMsg::Quit => main_application().quit(),
             AppMsg::ArticleActivated(position) => {
@@ -582,8 +582,32 @@ impl Component for App {
                 }
             }
             AppMsg::OpenArticle => {
-                if let Some(uri) = self.article_uri.clone() {
-                    sender.oneshot_command(async move { CommandMsg::OpenUrl(uri.to_owned()) });
+                if let Some(uri) = &self.article_uri {
+                    // Inside the Flatpak sandbox this goes through the
+                    // OpenURI portal.
+                    let sender = sender.clone();
+                    gtk::UriLauncher::new(uri).launch(
+                        Some(root),
+                        gio::Cancellable::NONE,
+                        move |result| {
+                            if let Err(error) = result {
+                                sender.input(AppMsg::OpenArticleFailed(error));
+                            }
+                        },
+                    );
+                }
+            }
+            AppMsg::OpenArticleFailed(error) => {
+                if launch_failed(&error) {
+                    // The domain only: the message may hold the URL.
+                    tracing::warn!(
+                        domain = %error.domain().as_str(),
+                        "could not open the article in the browser"
+                    );
+                    self.show_toast(
+                        &gettext("Failed to open article in browser"),
+                        ERROR_TOAST_SECONDS,
+                    );
                 }
             }
             AppMsg::ShowAddBookmarkDialog => {
@@ -720,20 +744,6 @@ impl Component for App {
                 self.article_uri = None;
                 self.article_item_id = None;
                 sender.input(AppMsg::RefreshArticles);
-            }
-            CommandMsg::OpenUrl(url) => {
-                if let Err(error) = open::that(url) {
-                    // The kind only: the message names the launcher command,
-                    // URL included.
-                    tracing::warn!(
-                        kind = %error.kind(),
-                        "could not open the article in the browser"
-                    );
-                    self.show_toast(
-                        &gettext("Failed to open article in browser"),
-                        ERROR_TOAST_SECONDS,
-                    );
-                }
             }
             CommandMsg::BookmarkAdded => {
                 self.show_toast(&gettext("Bookmark added successfully"), TOAST_SECONDS);
@@ -904,6 +914,14 @@ fn build_shortcuts_dialog() -> adw::ShortcutsDialog {
     dialog.add(general);
 
     dialog
+}
+
+/// Whether a failed launch of the browser is worth telling the user: not
+/// when they dismissed or cancelled it themselves.
+fn launch_failed(error: &glib::Error) -> bool {
+    !(error.matches(gtk::DialogError::Dismissed)
+        || error.matches(gtk::DialogError::Cancelled)
+        || error.matches(gio::IOErrorEnum::Cancelled))
 }
 
 /// Downloads the article at `url` and extracts its readable HTML.
@@ -1131,6 +1149,19 @@ needs real-looking content to pass.</p>
 
         mock.assert_async().await;
         assert!(html.contains("The first paragraph"), "{html}");
+    }
+
+    #[test]
+    fn test_a_dismissed_or_cancelled_launch_is_not_a_failure() {
+        let dismissed = glib::Error::new(gtk::DialogError::Dismissed, "dismissed");
+        let cancelled = glib::Error::new(gtk::DialogError::Cancelled, "cancelled");
+        let io_cancelled = glib::Error::new(gio::IOErrorEnum::Cancelled, "cancelled");
+        let failed = glib::Error::new(gtk::DialogError::Failed, "failed");
+
+        assert!(!launch_failed(&dismissed));
+        assert!(!launch_failed(&cancelled));
+        assert!(!launch_failed(&io_cancelled));
+        assert!(launch_failed(&failed));
     }
 
     #[test]
