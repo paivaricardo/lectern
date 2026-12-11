@@ -30,7 +30,7 @@ endif
 
 SDK           ?= org.gnome.Sdk//51
 BUILDER       ?= org.flatpak.Builder
-MANIFEST      ?= build-aux/it.dottorblaster.cauldron.Devel.json
+MANIFEST      ?= build-aux/io.github.paivaricardo.Lectern.Devel.json
 JOBS          ?= 3
 DEV_TOOLS     ?= $(HOME)/.local/share/lectern-dev/bin
 CARGO_DIR     ?= $(HOME)/.cache/lectern-dev/cargo
