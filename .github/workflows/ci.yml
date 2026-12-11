@@ -155,6 +155,14 @@ jobs:
           org.freedesktop.Sdk.Extension.rust-stable//26.08
           org.freedesktop.Sdk.Extension.llvm23//26.08
 
+      # `make` calls `flatpak run`, here as root and with no login session,
+      # so nothing has set XDG_RUNTIME_DIR, where flatpak keeps its instance
+      # data. This step gives every later step a private one.
+      - name: Create a runtime directory for flatpak run
+        run: |
+          install -d -m 0700 /tmp/xdg-runtime
+          echo "XDG_RUNTIME_DIR=/tmp/xdg-runtime" >> "$GITHUB_ENV"
+
       # Meson generates config.rs, with no Instapaper keys.
       - name: Configure with Meson
         run: make crates/lectern-gtk/src/config.rs
