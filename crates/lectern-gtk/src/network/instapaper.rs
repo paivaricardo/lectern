@@ -315,7 +315,7 @@ pub async fn get_bookmarks(
         .await
         .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {}", e)))?;
 
-    println!("Parsed {} items from Instapaper API", items.len());
+    tracing::debug!(items = items.len(), "parsed the bookmarks response");
 
     let bookmarks: Vec<InstapaperBookmark> = items
         .into_iter()
@@ -328,7 +328,7 @@ pub async fn get_bookmarks(
         })
         .collect();
 
-    println!("Extracted {} bookmarks", bookmarks.len());
+    tracing::info!(bookmarks = bookmarks.len(), "fetched the bookmarks");
 
     Ok(bookmarks)
 }
@@ -425,7 +425,10 @@ pub async fn add_bookmark(
         .send()
         .await?;
 
-    println!("add_bookmark status: {}", response.status());
+    tracing::debug!(
+        status = response.status().as_u16(),
+        "sent the new bookmark to Instapaper"
+    );
 
     if response.status() == 401 {
         return Err(InstapaperError::InvalidCredentials);
@@ -433,12 +436,12 @@ pub async fn add_bookmark(
 
     // Instapaper returns an array with the newly added bookmark
     let text = response.text().await?;
-    println!("add_bookmark response: {}", text);
     let items: Vec<InstapaperResponse> = serde_json::from_str(&text)
         .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {}", e)))?;
 
     for item in items {
         if let InstapaperResponse::Bookmark(bookmark) = item {
+            tracing::info!(bookmark_id = bookmark.bookmark_id, "added a bookmark");
             return Ok(bookmark);
         }
         if let InstapaperResponse::Error(err) = item {
