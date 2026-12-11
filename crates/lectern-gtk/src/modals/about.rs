@@ -113,9 +113,8 @@ mod tests {
         let tester = ComponentTester::<AboutDialog>::launch(());
         tester.process_events();
 
-        // The component should initialize successfully
-        // We can't test much state since AboutDialog has no fields
-        assert!(true, "Component initialized successfully");
+        // The component initializes without a panic; AboutDialog has no
+        // fields, so there is no state to check.
     }
 
     #[gtk::test]
