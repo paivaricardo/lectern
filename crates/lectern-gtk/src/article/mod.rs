@@ -206,7 +206,7 @@ mod tests {
             starred: "false".to_owned(),
             extra: HashMap::new(),
             bookmark_id: 12345,
-            title: "".to_owned(),
+            title: String::new(),
             url: "https://example.com/article".to_owned(),
             progress: 0.0,
             time: 1_234_567_890.0,
@@ -224,7 +224,7 @@ mod tests {
         use crate::network::instapaper::InstapaperTag;
 
         let bookmarks = vec![InstapaperBookmark {
-            description: "".to_owned(),
+            description: String::new(),
             starred: "false".to_owned(),
             extra: HashMap::new(),
             bookmark_id: 100,
@@ -232,7 +232,7 @@ mod tests {
             url: "https://example.com/tagged".to_owned(),
             progress: 0.0,
             time: 0.0,
-            hash: "".to_owned(),
+            hash: String::new(),
             tags: vec![
                 InstapaperTag {
                     id: 1,
@@ -253,10 +253,10 @@ mod tests {
     fn test_calculate_reading_time() {
         // Zero words (empty title and description) -> "< 1 min read"
         let empty = Article {
-            title: "".to_owned(),
+            title: String::new(),
             uri: "https://example.com/1".to_owned(),
             item_id: "1".to_owned(),
-            description: "".to_owned(),
+            description: String::new(),
             time: 0.0,
             tags: vec![],
         };
@@ -267,7 +267,7 @@ mod tests {
             title: "Word".to_owned(),
             uri: "https://example.com/2".to_owned(),
             item_id: "2".to_owned(),
-            description: "".to_owned(),
+            description: String::new(),
             time: 0.0,
             tags: vec![],
         };
@@ -275,7 +275,7 @@ mod tests {
 
         // ~200 words still rounds to "1 min read"
         let long = Article {
-            title: "".to_owned(),
+            title: String::new(),
             uri: "https://example.com/3".to_owned(),
             item_id: "3".to_owned(),
             description: "word ".repeat(199),
@@ -328,7 +328,7 @@ mod tests {
             title: "No Description".to_owned(),
             uri: "https://example.com/1".to_owned(),
             item_id: "1".to_owned(),
-            description: "".to_owned(),
+            description: String::new(),
             time: 0.0,
             tags: vec![],
         };

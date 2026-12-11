@@ -819,7 +819,7 @@ mod tests {
     fn test_set_content_empty() {
         let tester = ComponentTester::<ArticleRenderer>::launch(());
 
-        tester.send_input(ArticleRendererInput::SetContent("".to_string()));
+        tester.send_input(ArticleRendererInput::SetContent(String::new()));
         tester.process_events();
 
         assert!(tester
