@@ -21,7 +21,7 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
-article_scraper = { git = "https://gitlab.com/news-flash/article_scraper.git" }
+article_scraper = "4.0.0"
 gettext-rs = { version = "0.9", features = ["gettext-system"] }
 relm4 = { version = "0.11.0", features = ["libadwaita", "gnome_50"] }
 # relm4 0.11 stops at GNOME 50 (gnome_50). Declaring its gtk4 and libadwaita
