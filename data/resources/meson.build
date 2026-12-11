@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
+# SPDX-License-Identifier: X11
+#
 # Resources
 resources = gnome.compile_resources(
   'resources',

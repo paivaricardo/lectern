@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
+// SPDX-FileCopyrightText: 2024-2026 Alessio Biancalana <alessio@dottorblaster.it>
+// SPDX-FileCopyrightText: 2026 Ricardo Paiva
+// SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
+
 use gtk::prelude::GtkApplicationExt;
 use relm4::{
     adw, adw::prelude::AdwDialogExt, gtk, ComponentParts, ComponentSender, SimpleComponent,
@@ -9,6 +14,14 @@ use crate::config::{APP_ID, VERSION};
 
 /// Cauldron's author, with a link to Cauldron, the app Lectern is based on.
 const CAULDRON_AUTHOR: &str = "Alessio Biancalana https://github.com/dottorblaster/cauldron";
+
+// The REUSE tool reads lines like these as copyright notices of this file.
+// REUSE-IgnoreStart
+/// One line per author: Cauldron's (2024 to 2026), then Lectern's.
+const COPYRIGHT: &str = "© 2024–2026 Alessio Biancalana\n© 2026 Ricardo Paiva";
+/// Cauldron's own line, for its section on the Legal page.
+const CAULDRON_COPYRIGHT: &str = "© 2024–2026 Alessio Biancalana";
+// REUSE-IgnoreEnd
 
 pub struct AboutDialog {}
 
@@ -22,21 +35,27 @@ impl SimpleComponent for AboutDialog {
     fn init_root() -> Self::Root {
         let dialog = adw::AboutDialog::builder()
             .application_icon(APP_ID)
-            // Insert your license of choice here
-            .license_type(gtk::License::Apache20)
+            .license_type(gtk::License::Gpl30)
             .website("https://github.com/paivaricardo/lectern")
             .issue_url("https://github.com/paivaricardo/lectern/issues")
             .application_name(&gettext("Lectern"))
             .developer_name("Ricardo Paiva")
             .version(VERSION)
             .translator_credits(&gettext("translator-credits"))
-            .copyright("© 2024 Alessio Biancalana")
+            .copyright(COPYRIGHT)
             .developers(vec!["Ricardo Paiva"])
             .can_close(true)
             .build();
         // Translators: heading of a credits section, followed by the name of
         // Cauldron's author
         dialog.add_credit_section(Some(&gettext("Based on Cauldron by")), &[CAULDRON_AUTHOR]);
+        // Cauldron's code keeps its own license, the Apache-2.0
+        dialog.add_legal_section(
+            "Cauldron",
+            Some(CAULDRON_COPYRIGHT),
+            gtk::License::Apache20,
+            None,
+        );
         dialog
     }
 
@@ -62,7 +81,7 @@ impl SimpleComponent for AboutDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::widget_inspection::find_label_with_text;
+    use crate::testing::widget_inspection::{find_all_descendants_by_type, find_label_with_text};
     use crate::testing::ComponentTester;
 
     #[gtk::test]
@@ -93,7 +112,24 @@ mod tests {
             root.issue_url(),
             "https://github.com/paivaricardo/lectern/issues"
         );
-        assert_eq!(root.copyright(), "© 2024 Alessio Biancalana");
+    }
+
+    #[gtk::test]
+    fn test_dialog_copyright() {
+        let tester = ComponentTester::<AboutDialog>::launch(());
+        tester.process_events();
+
+        // One line per author: Cauldron's first, then Lectern's
+        let copyright = tester.widget().copyright();
+        let lines: Vec<&str> = copyright.lines().collect();
+        assert_eq!(lines.len(), 2, "One copyright line per author");
+        // Escaped, so that the REUSE tool does not read it as a notice
+        assert!(
+            lines.iter().all(|line| line.starts_with('\u{a9}')),
+            "Each line starts with the copyright sign"
+        );
+        assert!(lines[0].ends_with(" 2024–2026 Alessio Biancalana"));
+        assert!(lines[1].ends_with(" 2026 Ricardo Paiva"));
     }
 
     #[gtk::test]
@@ -141,12 +177,43 @@ mod tests {
     }
 
     #[gtk::test]
+    fn test_dialog_legal_cauldron() {
+        let tester = ComponentTester::<AboutDialog>::launch(());
+        tester.process_events();
+
+        // Like the credits, the legal sections render as labels in the
+        // dialog's content (the Legal page). The copyright sign is escaped,
+        // so that the REUSE tool does not read it as a notice.
+        let content = tester.widget().child().expect("The dialog has content");
+        assert!(
+            find_label_with_text(&content, "Cauldron").is_some(),
+            "The legal page should have a section for Cauldron"
+        );
+        // The section's body holds its copyright, then its license, whose
+        // name libadwaita translates (only "Apache" stays the same)
+        let labels: Vec<gtk::Label> = find_all_descendants_by_type(&content);
+        let body = labels
+            .iter()
+            .map(|label| label.text())
+            .find(|text| text.contains("Apache"))
+            .expect("Cauldron's section should name its license, the Apache-2.0");
+        assert!(
+            body.contains("\u{a9} 2024\u{2013}2026 Alessio Biancalana"),
+            "Cauldron's section should carry its author's copyright"
+        );
+        assert!(
+            !body.contains("Ricardo Paiva"),
+            "Cauldron's section should hold Cauldron's copyright alone"
+        );
+    }
+
+    #[gtk::test]
     fn test_dialog_license() {
         let tester = ComponentTester::<AboutDialog>::launch(());
         tester.process_events();
 
         let root = tester.widget();
-        assert_eq!(root.license_type(), gtk::License::Apache20);
+        assert_eq!(root.license_type(), gtk::License::Gpl30);
     }
 
     #[gtk::test]

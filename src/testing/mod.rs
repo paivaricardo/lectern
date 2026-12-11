@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Alessio Biancalana <alessio@dottorblaster.it>
+// SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
+
 //! Testing utilities for Relm4 components
 //!
 //! This module provides helper types to facilitate testing of Relm4 components,

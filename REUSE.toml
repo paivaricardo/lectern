@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: 2026 Ricardo Paiva
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Copyright and license of the files that cannot hold a comment, or whose
+# header a tool rewrites (https://reuse.software/spec/). Every other file
+# states them in its own header. The full license texts are in LICENSES/.
+
+version = 1
+
+# Cargo regenerates the lock file and drops any comment in it.
+[[annotations]]
+path = "Cargo.lock"
+SPDX-FileCopyrightText = [
+  "2024-2026 Alessio Biancalana <alessio@dottorblaster.it>",
+  "2026 Ricardo Paiva",
+]
+SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
+
+# JSON has no comments. The manifest started from the GTK Rust template.
+[[annotations]]
+path = "build-aux/io.github.paivaricardo.Lectern.Devel.json"
+SPDX-FileCopyrightText = [
+  "2019 Bilal Elmoussaoui",
+  "2024-2026 Alessio Biancalana <alessio@dottorblaster.it>",
+  "2026 Ricardo Paiva",
+]
+SPDX-License-Identifier = "X11 AND Apache-2.0 AND GPL-3.0-or-later"
+
+# Screenshots inherited from Cauldron.
+[[annotations]]
+path = [
+  "data/resources/screenshots/screenshot2.png",
+  "data/resources/screenshots/screenshot3.png",
+]
+SPDX-FileCopyrightText = "2024 Alessio Biancalana <alessio@dottorblaster.it>"
+SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
+
+[[annotations]]
+path = [
+  "data/resources/screenshots/add_bookmark.png",
+  "data/resources/screenshots/dark_mode.png",
+  "data/resources/screenshots/filtered_view.png",
+  "data/resources/screenshots/main_view.png",
+]
+SPDX-FileCopyrightText = "2026 Alessio Biancalana <alessio@dottorblaster.it>"
+SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
+
+# Translations: msgmerge and translation editors manage their headers. The
+# copyright line already there (Cauldron's community) is kept alongside these.
+[[annotations]]
+path = ["po/es.po", "po/it.po", "po/pt_BR.po"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+  "2026 Alessio Biancalana <alessio@dottorblaster.it>",
+  "2026 Ricardo Paiva",
+]
+SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
+
+# The translation template: xgettext rewrites its header on every `make po`,
+# with a placeholder copyright line that this annotation replaces.
+[[annotations]]
+path = "po/lectern.pot"
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "2026 Alessio Biancalana <alessio@dottorblaster.it>",
+  "2026 Ricardo Paiva",
+]
+SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"

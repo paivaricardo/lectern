@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
+# SPDX-License-Identifier: X11
+
 version: 2
 updates:
   - package-ecosystem: "cargo"

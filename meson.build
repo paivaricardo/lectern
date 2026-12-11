@@ -1,9 +1,14 @@
+# SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
+# SPDX-FileCopyrightText: 2024-2026 Alessio Biancalana <alessio@dottorblaster.it>
+# SPDX-FileCopyrightText: 2026 Ricardo Paiva
+# SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
+
 project(
   'lectern',
   'rust',
   version: '0.1.0',
   meson_version: '>= 0.59',
-  # license: 'MIT',
+  license: 'GPL-3.0-or-later',
 )
 
 i18n = import('i18n')
