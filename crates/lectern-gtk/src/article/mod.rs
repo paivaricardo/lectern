@@ -170,7 +170,7 @@ mod tests {
             uri: format!("https://example.com/{id}"),
             item_id: id.to_string(),
             description: format!("About {title}"),
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             tags,
         }
     }
@@ -185,7 +185,7 @@ mod tests {
             title: "Test Article Title".to_owned(),
             url: "https://example.com/article".to_owned(),
             progress: 0.0,
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             hash: "abc123".to_owned(),
             tags: vec![],
         }];
@@ -195,7 +195,7 @@ mod tests {
         assert_eq!(articles[0].title, "Test Article Title");
         assert_eq!(articles[0].uri, "https://example.com/article");
         assert_eq!(articles[0].description, "A sample description");
-        assert_eq!(articles[0].time, 1234567890.0);
+        assert_eq!(articles[0].time, 1_234_567_890.0);
         assert!(articles[0].tags.is_empty());
     }
 
@@ -209,7 +209,7 @@ mod tests {
             title: "".to_owned(),
             url: "https://example.com/article".to_owned(),
             progress: 0.0,
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             hash: "abc123".to_owned(),
             tags: vec![],
         }];

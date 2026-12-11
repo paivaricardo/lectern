@@ -717,7 +717,7 @@ mod tests {
         tester.send_input(ArticleRendererInput::SetMetadata {
             url: "https://www.example.com/article".to_string(),
             description: "A sample article description".to_string(),
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             tags: vec![],
         });
         tester.process_events();
@@ -864,7 +864,7 @@ mod tests {
         tester.send_input(ArticleRendererInput::SetMetadata {
             url: "https://example.com".to_string(),
             description: "Description here".to_string(),
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             tags: vec![],
         });
         tester.send_input(ArticleRendererInput::SetContent(
@@ -978,7 +978,7 @@ mod tests {
         tester.send_input(ArticleRendererInput::SetMetadata {
             url: "https://test.com".to_string(),
             description: "Test description".to_string(),
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             tags: vec![],
         });
         tester.process_events();
@@ -999,7 +999,7 @@ mod tests {
         tester.send_input(ArticleRendererInput::SetMetadata {
             url: "https://www.example.com/article".to_string(),
             description: "A sample article description".to_string(),
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             tags: vec!["Rust".to_string(), "Programming".to_string()],
         });
         tester.process_events();
@@ -1031,7 +1031,7 @@ mod tests {
         tester.send_input(ArticleRendererInput::SetMetadata {
             url: "https://www.example.com/article".to_string(),
             description: "No tags here".to_string(),
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             tags: vec![],
         });
         tester.process_events();

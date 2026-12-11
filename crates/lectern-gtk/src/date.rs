@@ -85,6 +85,6 @@ mod tests {
     #[test]
     fn test_format_timestamp_old() {
         // 2020-01-01 00:00:00 UTC, in "Month Day, Year" form
-        assert_eq!(format_timestamp(1577836800.0), "January 01, 2020");
+        assert_eq!(format_timestamp(1_577_836_800.0), "January 01, 2020");
     }
 }
