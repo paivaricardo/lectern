@@ -237,8 +237,7 @@ jobs:
     name: Flatpak
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # The GNOME 51 runtime and SDK come installed; flatpak-builder installs
-    # the SDK extensions the manifest asks for. Privileged, so that
+    # The GNOME 51 runtime and SDK come installed. Privileged, so that
     # bubblewrap can build its sandboxes.
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
@@ -249,20 +248,28 @@ jobs:
         with:
           persist-credentials: false
 
+      # The SDK extensions the manifest asks for (DEC-046). Installing a new
+      # ref works in the container; updating one the image already has does
+      # not (see the next step).
+      - name: Install the Rust and LLVM SDK extensions
+        run: >-
+          flatpak install --system --noninteractive --assumeyes flathub
+          org.freedesktop.Sdk.Extension.rust-stable//26.08
+          org.freedesktop.Sdk.Extension.llvm23//26.08
+
       # The release manifest, never the Devel one: the Devel manifest holds
       # the Instapaper keys, and Meson would print them in this public log.
-      # The build directory goes in _build, which the manifest's source
-      # skips, as in `make install`. The meson tests validate the desktop
-      # file, the metainfo and the GSettings schema. No cache: the manifest
-      # has a single `dir` module, which rebuilds on every change anyway.
-      # No bundle and no artifact: Lectern is installed only locally, with
-      # `make install`, and the CI publishes nothing of it.
+      # flatpak-builder runs directly, without --install-deps-from: on some
+      # runners, updating the runtimes the image already has fails on the
+      # container's overlay filesystem ("Invalid cross-device link"), and
+      # the image's GNOME 51 SDK is enough to build and test. The build goes
+      # in _build, which the manifest's source skips, as in `make install`;
+      # the manifest runs the meson tests, which validate the desktop file,
+      # the metainfo and the GSettings schema. With no --repo and no
+      # --install, nothing is exported or uploaded: Lectern is installed
+      # only locally, and the CI publishes nothing of it.
       - name: Build and test the Flatpak
-        uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
-        with:
-          manifest-path: build-aux/io.github.paivaricardo.Lectern.json
-          build-bundle: false
-          upload-artifact: false
-          build-dir: _build/flatpak
-          run-tests: true
-          cache: false
+        run: >-
+          flatpak-builder --disable-rofiles-fuse --force-clean
+          --state-dir=_build/flatpak-builder
+          _build/flatpak build-aux/io.github.paivaricardo.Lectern.json
