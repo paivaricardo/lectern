@@ -24,8 +24,11 @@ publish = false
 unsafe_code = "forbid"
 
 [workspace.lints.clippy]
-# The groups go first (priority -1), so the single lints below override them.
-all = { level = "warn", priority = -1 }
+# The groups go first (negative priorities), so the single lints below override
+# them.
+all = { level = "warn", priority = -2 }
+# `all` would lower correctness (plainly wrong code) to a warning: keep it an error.
+correctness = { level = "deny", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 # No panic in shipped code: errors are values, handled or shown to the user.
 unwrap_used = "warn"
