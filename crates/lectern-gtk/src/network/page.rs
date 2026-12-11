@@ -208,9 +208,12 @@ impl std::error::Error for DownloadError {}
 pub enum RequestFailure {
     /// The server's name did not resolve.
     Dns,
-    /// The connection, or its TLS handshake, failed; the kind of the I/O
-    /// error underneath, when there is one.
+    /// The connection failed; the kind of the I/O error underneath, when
+    /// there is one.
     Connect(Option<io::ErrorKind>),
+    /// The TLS handshake failed: a certificate refused, say, or a server
+    /// that does not speak TLS.
+    Tls,
     /// The connection or the whole download took too long.
     Timeout,
     /// The server redirected past reqwest's limit.
@@ -230,7 +233,15 @@ impl RequestFailure {
         } else if error.is_dns() {
             Self::Dns
         } else if error.is_connect() {
-            Self::Connect(io_error_kind(error))
+            // The TLS stack (tokio-rustls) reports its errors, a refused
+            // certificate among them, as invalid data; their message may name
+            // the host.
+            let kinds = io_error_kinds(error);
+            if kinds.contains(&io::ErrorKind::InvalidData) {
+                Self::Tls
+            } else {
+                Self::Connect(kinds.last().copied())
+            }
         } else if error.is_body() || error.is_decode() {
             Self::Body
         } else {
@@ -239,16 +250,23 @@ impl RequestFailure {
     }
 }
 
-/// The kind of the first I/O error among the sources of `error`.
-fn io_error_kind(error: &reqwest::Error) -> Option<io::ErrorKind> {
+/// The kinds of the I/O errors among the sources of `error`, outermost
+/// first, with those an I/O error wraps: its `source` skips them, and
+/// hyper-rustls wraps the TLS stack's error in one of its own.
+fn io_error_kinds(error: &reqwest::Error) -> Vec<io::ErrorKind> {
+    let mut kinds = Vec::new();
     let mut source = error.source();
     while let Some(cause) = source {
-        if let Some(io_error) = cause.downcast_ref::<io::Error>() {
-            return Some(io_error.kind());
+        let mut io_error = cause.downcast_ref::<io::Error>();
+        while let Some(current) = io_error {
+            kinds.push(current.kind());
+            io_error = current
+                .get_ref()
+                .and_then(|inner| inner.downcast_ref::<io::Error>());
         }
         source = cause.source();
     }
-    None
+    kinds
 }
 
 impl fmt::Display for RequestFailure {
@@ -257,6 +275,7 @@ impl fmt::Display for RequestFailure {
             Self::Dns => f.write_str("could not find the server's address"),
             Self::Connect(Some(kind)) => write!(f, "could not connect to the server ({kind})"),
             Self::Connect(None) => f.write_str("could not connect to the server"),
+            Self::Tls => f.write_str("could not make a secure connection to the server"),
             Self::Timeout => f.write_str("the server did not answer in time"),
             Self::Redirects => f.write_str("the server redirected too many times"),
             Self::Body => f.write_str("the connection broke while the page came"),
@@ -669,6 +688,41 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "could not connect to the server (connection refused)"
+        );
+        let debug = format!("{error:?}");
+        for hidden in [url.as_str(), &address.to_string(), "/private/page"] {
+            assert!(!debug.contains(hidden), "{debug}");
+        }
+    }
+
+    #[tokio::test]
+    async fn test_download_says_when_the_secure_connection_fails() {
+        // A server that answers a TLS handshake in plain HTTP.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().take(3).flatten() {
+                let mut hello = [0; 512];
+                let _ = std::io::Read::read(&mut stream, &mut hello);
+                let _ = std::io::Write::write_all(
+                    &mut stream,
+                    b"HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\n\r\n",
+                );
+            }
+        });
+        let url = Url::parse(&format!("https://{address}/private/page")).unwrap();
+
+        let error = download(&test_client(), &url, MAX_PAGE_BYTES)
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(error, DownloadError::Request(RequestFailure::Tls)),
+            "{error:?}"
+        );
+        assert_eq!(
+            error.to_string(),
+            "could not make a secure connection to the server"
         );
         let debug = format!("{error:?}");
         for hidden in [url.as_str(), &address.to_string(), "/private/page"] {
