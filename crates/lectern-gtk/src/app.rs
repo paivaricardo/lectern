@@ -27,6 +27,7 @@ use crate::modals::login::{LoginDialog, LoginOutput};
 use crate::network::instapaper;
 use crate::persistence::articles::{self, PersistedArticle};
 use crate::persistence::token::{self, TokenPair};
+use anyhow::Context;
 use article_scraper::{FtrConfigEntry, FullTextParser, Readability};
 use reqwest::Client;
 use std::collections::HashSet;
@@ -82,6 +83,7 @@ pub(super) enum AppMsg {
 pub(super) enum CommandMsg {
     RefreshedArticles(Vec<Article>),
     ScrapedArticle(String),
+    ArticleFailed(anyhow::Error),
     ArticleArchived(String),
     OpenUrl(String),
     BookmarkAdded,
@@ -432,9 +434,10 @@ impl Component for App {
                     });
 
                 sender.oneshot_command(async move {
-                    let article = get_html(Some(uri)).await;
-                    let html = Readability::extract(&article, None);
-                    CommandMsg::ScrapedArticle(html.unwrap())
+                    match fetch_article(&Client::new(), &uri).await {
+                        Ok(html) => CommandMsg::ScrapedArticle(html),
+                        Err(error) => CommandMsg::ArticleFailed(error),
+                    }
                 });
             }
             AppMsg::StartLogin => {
@@ -650,6 +653,12 @@ impl Component for App {
                 self.article_renderer
                     .emit(ArticleRendererInput::SetContent(html));
             }
+            CommandMsg::ArticleFailed(error) => {
+                tracing::warn!(error = %format!("{error:#}"), "could not load the article");
+                // Not the previous article's text under this one's title.
+                self.article_html = None;
+                self.show_toast(&gettext("Failed to load article"), ERROR_TOAST_SECONDS);
+            }
             CommandMsg::ArticleArchived(item_id) => {
                 self.all_articles.retain(|a| a.item_id != item_id);
 
@@ -663,17 +672,12 @@ impl Component for App {
                 open::that(url).expect("Could not open the browser");
             }
             CommandMsg::BookmarkAdded => {
-                let toast = adw::Toast::builder()
-                    .title(&gettext("Bookmark added successfully"))
-                    .timeout(3)
-                    .build();
-                self.toaster.add_toast(toast);
+                self.show_toast(&gettext("Bookmark added successfully"), TOAST_SECONDS);
                 sender.input(AppMsg::RefreshArticles);
             }
             CommandMsg::Error(error) => {
                 self.loading = false;
-                let toast = adw::Toast::builder().title(&error).timeout(5).build();
-                self.toaster.add_toast(toast);
+                self.show_toast(&error, ERROR_TOAST_SECONDS);
             }
         }
     }
@@ -697,7 +701,22 @@ impl Component for App {
     }
 }
 
+/// How long a toast stays, in seconds.
+const TOAST_SECONDS: u32 = 3;
+/// How long a toast about a failure stays, in seconds.
+const ERROR_TOAST_SECONDS: u32 = 5;
+
 impl App {
+    /// Shows `title` in a toast, as plain text.
+    fn show_toast(&self, title: &str, seconds: u32) {
+        let toast = adw::Toast::builder()
+            .title(title)
+            .use_markup(false)
+            .timeout(seconds)
+            .build();
+        self.toaster.add_toast(toast);
+    }
+
     fn filter_articles(&self) -> Vec<Article> {
         self.all_articles
             .iter()
@@ -819,24 +838,15 @@ fn build_shortcuts_dialog() -> adw::ShortcutsDialog {
     dialog
 }
 
-async fn get_html(source_url: Option<String>) -> String {
-    let source_url = source_url.map(|url| Url::parse(&url).expect("invalid source url"));
-
-    if let Some(source_url) = source_url {
-        match FullTextParser::download(
-            &source_url,
-            &Client::new(),
-            None,
-            &FtrConfigEntry::default(),
-        )
+/// Downloads the article at `url` and extracts its readable HTML.
+///
+/// The errors say which step failed; none of them holds the URL.
+async fn fetch_article(client: &Client, url: &str) -> anyhow::Result<String> {
+    let url = Url::parse(url).context("the article URL does not parse")?;
+    let page = FullTextParser::download(&url, client, None, &FtrConfigEntry::default())
         .await
-        {
-            Ok(html) => html,
-            Err(_err) => "".to_owned(),
-        }
-    } else {
-        unreachable!()
-    }
+        .context("could not download the article")?;
+    Readability::extract(&page, None).context("could not extract the article")
 }
 
 #[cfg(test)]
@@ -1017,5 +1027,82 @@ mod tests {
         tags.sort();
 
         assert_eq!(tags, vec!["programming", "python", "rust"]);
+    }
+
+    /// A page with enough text for Readability to call it an article.
+    const ARTICLE_PAGE: &str = r#"<!DOCTYPE html>
+<html><head><title>A test article</title></head>
+<body><article>
+<h1>A test article</h1>
+<p>The first paragraph of the test article talks about reading, at some
+length, so that the extraction keeps it: readers like long paragraphs with
+commas, and so, it seems, does Readability, which scores text by its length,
+its commas and the elements around it.</p>
+<p>The second paragraph goes on in the same way, with more words, more
+commas, and more sentences, because a page with too little text is not an
+article, and the extraction would rather give up than return a menu, a footer
+or a list of links.</p>
+<p>The third paragraph closes the article, again with plenty of words, a few
+commas, and nothing else of interest, apart from being part of a test that
+needs real-looking content to pass.</p>
+</article></body></html>"#;
+
+    #[tokio::test]
+    async fn test_fetch_article_extracts_the_readable_html() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("GET", "/article")
+            .with_status(200)
+            .with_header("content-type", "text/html; charset=utf-8")
+            .with_body(ARTICLE_PAGE)
+            .create_async()
+            .await;
+
+        let url = format!("{}/article", server.url());
+        let html = fetch_article(&Client::new(), &url).await.unwrap();
+
+        mock.assert_async().await;
+        assert!(html.contains("The first paragraph"), "{html}");
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_fails_on_a_bad_url() {
+        assert!(fetch_article(&Client::new(), "not a url").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_fails_when_the_download_fails() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("GET", "/missing")
+            .with_status(404)
+            .with_header("content-type", "text/html")
+            .with_body("<html><body>Not found</body></html>")
+            .create_async()
+            .await;
+
+        let url = format!("{}/missing", server.url());
+        let result = fetch_article(&Client::new(), &url).await;
+
+        mock.assert_async().await;
+        assert!(result.is_err());
+    }
+
+    #[tokio::test]
+    async fn test_fetch_article_fails_when_nothing_is_readable() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("GET", "/empty")
+            .with_status(200)
+            .with_header("content-type", "text/html")
+            .with_body("<html><body></body></html>")
+            .create_async()
+            .await;
+
+        let url = format!("{}/empty", server.url());
+        let result = fetch_article(&Client::new(), &url).await;
+
+        mock.assert_async().await;
+        assert!(result.is_err());
     }
 }
