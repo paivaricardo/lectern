@@ -41,7 +41,7 @@ pub(super) struct App {
     article_html: Option<String>,
     article_title: Option<String>,
     article_uri: Option<String>,
-    article_item_id: Option<String>,
+    current_article: CurrentArticle,
     toaster: Toaster,
     login_dialog: Option<Controller<LoginDialog>>,
     add_bookmark_dialog: Option<Controller<AddBookmarkDialog>>,
@@ -84,14 +84,14 @@ pub(super) enum AppMsg {
 #[derive(Debug)]
 pub(super) enum CommandMsg {
     RefreshedArticles(Vec<Article>),
-    /// An article's HTML; `item_id` says which article, so that a late
-    /// answer for one no longer open is dropped.
+    /// An article's HTML; `load` says which load it answers, so that a late
+    /// answer to an earlier one is dropped.
     ScrapedArticle {
-        item_id: String,
+        load: ArticleLoad,
         html: ArticleHtml,
     },
     ArticleFailed {
-        item_id: String,
+        load: ArticleLoad,
         /// The article's host, the only part of its URL a log line holds.
         host: String,
         error: anyhow::Error,
@@ -108,6 +108,44 @@ pub(super) struct ArticleHtml(String);
 impl fmt::Debug for ArticleHtml {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "ArticleHtml({} bytes)", self.0.len())
+    }
+}
+
+/// One load of an article's text, counted from the start of the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct ArticleLoad(u64);
+
+/// The open article and its latest load. Selecting an article starts a new
+/// load, even when it is the article already open, so that the answer to an
+/// earlier load (a late failure of A after A → B → A, say) never takes the
+/// place of the latest one.
+#[derive(Debug, Default)]
+struct CurrentArticle {
+    item_id: Option<String>,
+    loads: u64,
+}
+
+impl CurrentArticle {
+    /// Opens the article `item_id` and starts a load of it.
+    fn select(&mut self, item_id: String) -> ArticleLoad {
+        self.item_id = Some(item_id);
+        self.loads += 1;
+        ArticleLoad(self.loads)
+    }
+
+    /// Closes the open article; no load answered after this counts.
+    fn clear(&mut self) {
+        self.item_id = None;
+        self.loads += 1;
+    }
+
+    fn item_id(&self) -> Option<&str> {
+        self.item_id.as_deref()
+    }
+
+    /// Whether `load` is the latest load of the open article.
+    fn is_latest(&self, load: ArticleLoad) -> bool {
+        self.item_id.is_some() && load == ArticleLoad(self.loads)
     }
 }
 
@@ -366,7 +404,7 @@ impl Component for App {
             article_html: None,
             article_title: None,
             article_uri: None,
-            article_item_id: None,
+            current_article: CurrentArticle::default(),
             loading: false,
             toaster: Toaster::default(),
             login_dialog: None,
@@ -443,7 +481,7 @@ impl Component for App {
             AppMsg::ArticleSelected(title, uri, item_id, description, time, tags) => {
                 self.article_title = Some(title.clone());
                 self.article_uri = Some(uri.clone());
-                self.article_item_id = Some(item_id.clone());
+                let load = self.current_article.select(item_id);
 
                 self.article_renderer
                     .emit(ArticleRendererInput::SetTitle(title));
@@ -459,11 +497,11 @@ impl Component for App {
                 sender.oneshot_command(async move {
                     match fetch_article(&Client::new(), &uri).await {
                         Ok(html) => CommandMsg::ScrapedArticle {
-                            item_id,
+                            load,
                             html: ArticleHtml(html),
                         },
                         Err(error) => CommandMsg::ArticleFailed {
-                            item_id,
+                            load,
                             host: ArticleRenderer::log_host(&uri),
                             error,
                         },
@@ -526,7 +564,7 @@ impl Component for App {
                 self.article_html = None;
                 self.article_title = None;
                 self.article_uri = None;
-                self.article_item_id = None;
+                self.current_article.clear();
                 self.all_articles.clear();
                 self.search_query.clear();
                 self.search_mode = false;
@@ -562,9 +600,10 @@ impl Component for App {
                 }
             }
             AppMsg::ArchiveArticle => {
-                if let (Some(tokens), Some(item_id)) =
-                    (self.tokens.clone(), self.article_item_id.clone())
-                {
+                if let (Some(tokens), Some(item_id)) = (
+                    self.tokens.clone(),
+                    self.current_article.item_id().map(str::to_owned),
+                ) {
                     sender.oneshot_command(async move {
                         let client = instapaper::client();
                         let bookmark_id: i64 = item_id.parse().unwrap_or(0);
@@ -729,10 +768,10 @@ impl Component for App {
                 }
             }
             CommandMsg::ScrapedArticle {
-                item_id,
+                load,
                 html: ArticleHtml(html),
             } => {
-                if self.is_open(&item_id) {
+                if self.current_article.is_latest(load) {
                     self.article_html = Some(html.clone());
                     self.article_renderer
                         .emit(ArticleRendererInput::SetContent(html));
@@ -740,17 +779,13 @@ impl Component for App {
                     tracing::debug!("dropped an article that is no longer open");
                 }
             }
-            CommandMsg::ArticleFailed {
-                item_id,
-                host,
-                error,
-            } => {
+            CommandMsg::ArticleFailed { load, host, error } => {
                 tracing::warn!(
                     %host,
                     error = %format!("{error:#}"),
                     "could not load the article"
                 );
-                if self.is_open(&item_id) {
+                if self.current_article.is_latest(load) {
                     // Not the previous article's text under this one's title.
                     self.article_html = None;
                     self.show_toast(&gettext("Failed to load article"), ERROR_TOAST_SECONDS);
@@ -762,7 +797,7 @@ impl Component for App {
                 self.article_html = None;
                 self.article_title = None;
                 self.article_uri = None;
-                self.article_item_id = None;
+                self.current_article.clear();
                 sender.input(AppMsg::RefreshArticles);
             }
             CommandMsg::BookmarkAdded => {
@@ -813,11 +848,6 @@ impl App {
             .timeout(seconds)
             .build();
         self.toaster.add_toast(toast);
-    }
-
-    /// Whether the article `item_id` is the one open now.
-    fn is_open(&self, item_id: &str) -> bool {
-        self.article_item_id.as_deref() == Some(item_id)
     }
 
     fn filter_articles(&self) -> Vec<Article> {
@@ -1202,6 +1232,25 @@ needs real-looking content to pass.</p>
     }
 
     #[test]
+    fn test_only_the_latest_load_of_the_open_article_counts() {
+        let mut current = CurrentArticle::default();
+
+        let first_a = current.select("a".to_string());
+        let b = current.select("b".to_string());
+        let second_a = current.select("a".to_string());
+
+        // A late failure of the first load of A does not hide the second.
+        assert!(!current.is_latest(first_a));
+        assert!(!current.is_latest(b));
+        assert!(current.is_latest(second_a));
+        assert_eq!(current.item_id(), Some("a"));
+
+        current.clear();
+        assert!(!current.is_latest(second_a));
+        assert_eq!(current.item_id(), None);
+    }
+
+    #[test]
     fn test_a_dismissed_or_cancelled_launch_is_not_a_failure() {
         let dismissed = glib::Error::new(gtk::DialogError::Dismissed, "dismissed");
         let cancelled = glib::Error::new(gtk::DialogError::Cancelled, "cancelled");
@@ -1217,7 +1266,7 @@ needs real-looking content to pass.</p>
     #[test]
     fn test_scraped_article_debug_shows_only_the_length() {
         let message = CommandMsg::ScrapedArticle {
-            item_id: "42".to_string(),
+            load: ArticleLoad(7),
             html: ArticleHtml("<p>Private text</p>".to_string()),
         };
 
@@ -1225,7 +1274,7 @@ needs real-looking content to pass.</p>
 
         assert_eq!(
             debug,
-            r#"ScrapedArticle { item_id: "42", html: ArticleHtml(19 bytes) }"#
+            "ScrapedArticle { load: ArticleLoad(7), html: ArticleHtml(19 bytes) }"
         );
     }
 
