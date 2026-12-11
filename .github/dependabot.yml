@@ -4,10 +4,16 @@
 
 version: 2
 updates:
+  # One weekly pull request for every crate, so that only one of them touches
+  # Cargo.lock.
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      cargo:
+        patterns:
+          - "*"
 
   # The workflow pins each action to a commit, with its release in a comment;
   # Dependabot moves both. Some actions release several times a week, so all
