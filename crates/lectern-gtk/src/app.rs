@@ -362,10 +362,7 @@ impl Component for App {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let tokens = match token::read_tokens() {
-            Ok(t) => Some(t),
-            Err(_) => None,
-        };
+        let tokens = token::read_tokens().ok();
 
         let username = String::new();
 
@@ -404,7 +401,7 @@ impl Component for App {
 
         let all_label = gettext("All");
         let mut tag_items: Vec<&str> = vec![&all_label];
-        tag_items.extend(available_tags.iter().map(|s| s.as_str()));
+        tag_items.extend(available_tags.iter().map(String::as_str));
         let tag_model = gtk::StringList::new(&tag_items);
 
         let mut model = Self {
@@ -475,6 +472,13 @@ impl Component for App {
         ComponentParts { model, widgets }
     }
 
+    // One arm per message, as relm4 writes it. The longest arms (login,
+    // logout and the Instapaper calls) change in Stage 3, when the token
+    // moves to the keyring and the core replaces the v1 client.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm per message; the longest ones change in Stage 3"
+    )]
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, root: &Self::Root) {
         match message {
             AppMsg::Quit => main_application().quit(),
@@ -621,7 +625,7 @@ impl Component for App {
                         let client = instapaper::client();
                         let bookmark_id: i64 = item_id.parse().unwrap_or(0);
                         match instapaper::archive_bookmark(&client, &tokens, bookmark_id).await {
-                            Ok(_) => CommandMsg::ArticleArchived(item_id),
+                            Ok(()) => CommandMsg::ArticleArchived(item_id),
                             Err(e) => {
                                 tracing::warn!(error = %e, "could not archive the article");
                                 CommandMsg::Error(format!(
@@ -745,7 +749,7 @@ impl Component for App {
             CommandMsg::RefreshedArticles(entries) => {
                 self.loading = false;
 
-                self.all_articles = entries.clone();
+                self.all_articles.clone_from(&entries);
 
                 let mut tags: Vec<String> = entries
                     .iter()
@@ -765,7 +769,7 @@ impl Component for App {
 
                 let all_label = gettext("All");
                 let mut tag_items: Vec<&str> = vec![&all_label];
-                tag_items.extend(self.available_tags.iter().map(|s| s.as_str()));
+                tag_items.extend(self.available_tags.iter().map(String::as_str));
                 self.tag_model
                     .splice(0, self.tag_model.n_items(), &tag_items);
 
@@ -913,14 +917,16 @@ impl App {
             section.append(article.to_sidebar_item());
         }
 
-        let selected = restore_pos.map_or(gtk::INVALID_LIST_POSITION, |pos| pos as u32);
+        let selected = restore_pos
+            .and_then(|pos| u32::try_from(pos).ok())
+            .unwrap_or(gtk::INVALID_LIST_POSITION);
         self.sidebar.set_selected(selected);
 
         hide_sidebar_item_chrome(&self.sidebar);
     }
 }
 
-/// AdwSidebar renders every item as `[icon][title box][suffix]` in a
+/// `AdwSidebar` renders every item as `[icon][title box][suffix]` in a
 /// horizontal box, with the built-in title box set to expand.
 ///
 /// Lectern draws the whole article card through the item's `suffix`, so hide
@@ -1053,9 +1059,9 @@ mod tests {
     fn make_article(title: &str, id: &str, tags: Vec<String>) -> Article {
         Article {
             title: title.to_string(),
-            uri: format!("https://example.com/{}", id),
+            uri: format!("https://example.com/{id}"),
             item_id: id.to_string(),
-            description: format!("About {}", title),
+            description: format!("About {title}"),
             time: 0.0,
             tags,
         }
@@ -1200,7 +1206,7 @@ mod tests {
 
     #[test]
     fn test_collect_available_tags() {
-        let articles = vec![
+        let articles = [
             make_article(
                 "A",
                 "1",
@@ -1226,7 +1232,7 @@ mod tests {
     }
 
     /// A page with enough text for Readability to call it an article.
-    const ARTICLE_PAGE: &str = r#"<!DOCTYPE html>
+    const ARTICLE_PAGE: &str = r"<!DOCTYPE html>
 <html><head><title>A test article</title></head>
 <body><article>
 <h1>A test article</h1>
@@ -1241,7 +1247,7 @@ or a list of links.</p>
 <p>The third paragraph closes the article, again with plenty of words, a few
 commas, and nothing else of interest, apart from being part of a test that
 needs real-looking content to pass.</p>
-</article></body></html>"#;
+</article></body></html>";
 
     #[tokio::test]
     async fn test_fetch_article_extracts_the_readable_html() {

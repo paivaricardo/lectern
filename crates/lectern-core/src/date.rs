@@ -38,16 +38,23 @@ pub fn relative_date(timestamp: f64, now: DateTime<Utc>) -> RelativeDate {
         return RelativeDate::Unknown;
     }
 
-    let Some(datetime) = DateTime::from_timestamp(timestamp as i64, 0) else {
+    // `as` saturates at the ends of i64, which `from_timestamp` rejects.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "dropping the fraction of a second is the point"
+    )]
+    let seconds = timestamp as i64;
+    let Some(datetime) = DateTime::from_timestamp(seconds, 0) else {
         return RelativeDate::Unknown;
     };
 
-    let elapsed = now.signed_duration_since(datetime);
-    match elapsed.num_days() {
-        0 => RelativeDate::Today,
-        1 => RelativeDate::Yesterday,
-        days @ 2..=6 => RelativeDate::DaysAgo(days as u32),
-        7..=27 => RelativeDate::WeeksAgo(elapsed.num_weeks() as u32),
+    // A timestamp a day or more ahead of `now` has negative days, which do
+    // not fit a u32: it shows its date.
+    match u32::try_from(now.signed_duration_since(datetime).num_days()) {
+        Ok(0) => RelativeDate::Today,
+        Ok(1) => RelativeDate::Yesterday,
+        Ok(days @ 2..=6) => RelativeDate::DaysAgo(days),
+        Ok(days @ 7..=27) => RelativeDate::WeeksAgo(days / 7),
         _ => RelativeDate::On(datetime.date_naive()),
     }
 }
@@ -62,9 +69,15 @@ mod tests {
         Utc.with_ymd_and_hms(2026, 12, 10, 12, 0, 0).unwrap()
     }
 
+    /// `datetime` as Instapaper would send it: seconds since the Unix epoch.
+    /// Every date in these tests fits a u32, which converts to f64 exactly.
+    fn instapaper_time(datetime: DateTime<Utc>) -> f64 {
+        f64::from(u32::try_from(datetime.timestamp()).unwrap())
+    }
+
     /// The timestamp `ago` before `now()`, as Instapaper would send it.
     fn before_now(ago: Duration) -> f64 {
-        (now() - ago).timestamp() as f64
+        instapaper_time(now() - ago)
     }
 
     fn date(year: i32, month: u32, day: u32) -> NaiveDate {
@@ -158,7 +171,7 @@ mod tests {
         // 2026-11-01 23:59:59 UTC
         let late_evening = Utc.with_ymd_and_hms(2026, 11, 1, 23, 59, 59).unwrap();
         assert_eq!(
-            relative_date(late_evening.timestamp() as f64, now()),
+            relative_date(instapaper_time(late_evening), now()),
             RelativeDate::On(date(2026, 11, 1))
         );
     }

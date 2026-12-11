@@ -44,14 +44,11 @@ impl Article {
     fn calculate_reading_time(&self) -> String {
         let text = format!("{} {}", self.title, self.description);
         let word_count = text.split_whitespace().count();
-        let minutes = (word_count as f32 / 200.0).ceil() as usize;
-
-        if minutes < 1 {
-            String::from("< 1 min read")
-        } else if minutes == 1 {
-            String::from("1 min read")
-        } else {
-            format!("{} min read", minutes)
+        // 200 words a minute, rounded up.
+        match word_count.div_ceil(200) {
+            0 => String::from("< 1 min read"),
+            1 => String::from("1 min read"),
+            minutes => format!("{minutes} min read"),
         }
     }
 
@@ -80,7 +77,7 @@ impl Article {
         self.tags
             .iter()
             .map(|tag| {
-                let pill = gtk::Label::new(Some(&format!("#{}", tag)));
+                let pill = gtk::Label::new(Some(&format!("#{tag}")));
                 pill.add_css_class("pill");
                 pill.set_halign(gtk::Align::Start);
                 pill
@@ -135,18 +132,18 @@ impl Article {
 
 pub fn parse_instapaper_response(bookmarks: Vec<InstapaperBookmark>) -> Vec<Article> {
     let mut parsed_articles: Vec<Article> = bookmarks
-        .iter()
+        .into_iter()
         .map(|bookmark| Article {
             item_id: bookmark.bookmark_id.to_string(),
             title: if bookmark.title.is_empty() {
                 bookmark.url.clone()
             } else {
-                bookmark.title.clone()
+                bookmark.title
             },
-            uri: bookmark.url.clone(),
-            description: bookmark.description.clone(),
+            uri: bookmark.url,
+            description: bookmark.description,
             time: bookmark.time,
-            tags: bookmark.tags.iter().map(|t| t.name.clone()).collect(),
+            tags: bookmark.tags.into_iter().map(|t| t.name).collect(),
         })
         .collect();
 
@@ -167,10 +164,10 @@ mod tests {
     fn make_article(title: &str, id: &str, tags: Vec<String>) -> Article {
         Article {
             title: title.to_string(),
-            uri: format!("https://example.com/{}", id),
+            uri: format!("https://example.com/{id}"),
             item_id: id.to_string(),
-            description: format!("About {}", title),
-            time: 1234567890.0,
+            description: format!("About {title}"),
+            time: 1_234_567_890.0,
             tags,
         }
     }
@@ -185,7 +182,7 @@ mod tests {
             title: "Test Article Title".to_owned(),
             url: "https://example.com/article".to_owned(),
             progress: 0.0,
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             hash: "abc123".to_owned(),
             tags: vec![],
         }];
@@ -195,7 +192,8 @@ mod tests {
         assert_eq!(articles[0].title, "Test Article Title");
         assert_eq!(articles[0].uri, "https://example.com/article");
         assert_eq!(articles[0].description, "A sample description");
-        assert_eq!(articles[0].time, 1234567890.0);
+        // Bit for bit: the time is copied, not computed.
+        assert_eq!(articles[0].time.to_bits(), 1_234_567_890.0_f64.to_bits());
         assert!(articles[0].tags.is_empty());
     }
 
@@ -206,10 +204,10 @@ mod tests {
             starred: "false".to_owned(),
             extra: HashMap::new(),
             bookmark_id: 12345,
-            title: "".to_owned(),
+            title: String::new(),
             url: "https://example.com/article".to_owned(),
             progress: 0.0,
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             hash: "abc123".to_owned(),
             tags: vec![],
         }];
@@ -224,7 +222,7 @@ mod tests {
         use crate::network::instapaper::InstapaperTag;
 
         let bookmarks = vec![InstapaperBookmark {
-            description: "".to_owned(),
+            description: String::new(),
             starred: "false".to_owned(),
             extra: HashMap::new(),
             bookmark_id: 100,
@@ -232,7 +230,7 @@ mod tests {
             url: "https://example.com/tagged".to_owned(),
             progress: 0.0,
             time: 0.0,
-            hash: "".to_owned(),
+            hash: String::new(),
             tags: vec![
                 InstapaperTag {
                     id: 1,
@@ -253,10 +251,10 @@ mod tests {
     fn test_calculate_reading_time() {
         // Zero words (empty title and description) -> "< 1 min read"
         let empty = Article {
-            title: "".to_owned(),
+            title: String::new(),
             uri: "https://example.com/1".to_owned(),
             item_id: "1".to_owned(),
-            description: "".to_owned(),
+            description: String::new(),
             time: 0.0,
             tags: vec![],
         };
@@ -267,7 +265,7 @@ mod tests {
             title: "Word".to_owned(),
             uri: "https://example.com/2".to_owned(),
             item_id: "2".to_owned(),
-            description: "".to_owned(),
+            description: String::new(),
             time: 0.0,
             tags: vec![],
         };
@@ -275,7 +273,7 @@ mod tests {
 
         // ~200 words still rounds to "1 min read"
         let long = Article {
-            title: "".to_owned(),
+            title: String::new(),
             uri: "https://example.com/3".to_owned(),
             item_id: "3".to_owned(),
             description: "word ".repeat(199),
@@ -283,6 +281,13 @@ mod tests {
             tags: vec![],
         };
         assert_eq!(long.calculate_reading_time(), "1 min read");
+
+        // One word past 200 rounds up to "2 min read"
+        let longer = Article {
+            description: "word ".repeat(201),
+            ..long
+        };
+        assert_eq!(longer.calculate_reading_time(), "2 min read");
     }
 
     #[test]
@@ -328,7 +333,7 @@ mod tests {
             title: "No Description".to_owned(),
             uri: "https://example.com/1".to_owned(),
             item_id: "1".to_owned(),
-            description: "".to_owned(),
+            description: String::new(),
             time: 0.0,
             tags: vec![],
         };

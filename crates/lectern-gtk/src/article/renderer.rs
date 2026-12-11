@@ -4,7 +4,7 @@
 
 use gettextrs::gettext;
 use gtk::prelude::*;
-use html_escape::encode_text;
+use html_escape::{encode_double_quoted_attribute, encode_text};
 use relm4::{adw, gtk, ComponentParts, ComponentSender, SimpleComponent};
 use scraper::{ElementRef, Html, Node, Selector};
 use std::sync::LazyLock;
@@ -35,6 +35,10 @@ pub struct ArticleRenderer {
     vadjustment: gtk::Adjustment,
 }
 
+#[expect(
+    clippy::enum_variant_names,
+    reason = "each message sets one part of the page; the renderer leaves in Stage 4"
+)]
 pub enum ArticleRendererInput {
     SetTitle(String),
     SetContent(String),
@@ -241,7 +245,7 @@ impl ArticleRenderer {
         }
 
         let date_label = gtk::Label::builder()
-            .label(&format_timestamp(time))
+            .label(format_timestamp(time))
             .xalign(0.0)
             .selectable(true)
             .build();
@@ -270,7 +274,7 @@ impl ArticleRenderer {
             tag_box.add_css_class("article-tags");
 
             for tag in tags {
-                let pill = gtk::Label::new(Some(&format!("#{}", tag)));
+                let pill = gtk::Label::new(Some(&format!("#{tag}")));
                 pill.add_css_class("pill");
                 tag_box.append(&pill);
             }
@@ -328,7 +332,7 @@ impl ArticleRenderer {
         let mut found_elements = false;
 
         for element in document.select(&BODY_CHILDREN) {
-            if let Some(widget) = self.element_to_widget(element) {
+            if let Some(widget) = Self::element_to_widget(element) {
                 self.content_box.append(&widget);
                 found_elements = true;
             }
@@ -336,7 +340,7 @@ impl ArticleRenderer {
 
         if !found_elements {
             for element in document.select(&ROOT_CHILDREN) {
-                if let Some(widget) = self.element_to_widget(element) {
+                if let Some(widget) = Self::element_to_widget(element) {
                     self.content_box.append(&widget);
                     found_elements = true;
                 }
@@ -345,33 +349,33 @@ impl ArticleRenderer {
 
         if !found_elements {
             for element in document.select(&BLOCKS) {
-                if let Some(widget) = self.element_to_widget(element) {
+                if let Some(widget) = Self::element_to_widget(element) {
                     self.content_box.append(&widget);
                 }
             }
         }
     }
 
-    fn element_to_widget(&self, element: ElementRef) -> Option<gtk::Widget> {
+    fn element_to_widget(element: ElementRef) -> Option<gtk::Widget> {
         match element.value().name() {
-            "h1" => Some(self.create_heading(element, 1).upcast()),
-            "h2" => Some(self.create_heading(element, 2).upcast()),
-            "h3" => Some(self.create_heading(element, 3).upcast()),
-            "h4" => Some(self.create_heading(element, 4).upcast()),
-            "h5" => Some(self.create_heading(element, 5).upcast()),
-            "h6" => Some(self.create_heading(element, 6).upcast()),
-            "p" => Some(self.create_paragraph(element).upcast()),
-            "pre" => Some(self.create_code_block(element).upcast()),
-            "blockquote" => Some(self.create_blockquote(element).upcast()),
-            "ul" => Some(self.create_list(element, false).upcast()),
-            "ol" => Some(self.create_list(element, true).upcast()),
-            "img" => Some(self.create_image(element).upcast()),
+            "h1" => Some(Self::create_heading(element, 1).upcast()),
+            "h2" => Some(Self::create_heading(element, 2).upcast()),
+            "h3" => Some(Self::create_heading(element, 3).upcast()),
+            "h4" => Some(Self::create_heading(element, 4).upcast()),
+            "h5" => Some(Self::create_heading(element, 5).upcast()),
+            "h6" => Some(Self::create_heading(element, 6).upcast()),
+            "p" => Some(Self::create_paragraph(element).upcast()),
+            "pre" => Some(Self::create_code_block(element).upcast()),
+            "blockquote" => Some(Self::create_blockquote(element).upcast()),
+            "ul" => Some(Self::create_list(element, false).upcast()),
+            "ol" => Some(Self::create_list(element, true).upcast()),
+            "img" => Some(Self::create_image(element).upcast()),
             _ => None,
         }
     }
 
-    fn create_heading(&self, element: ElementRef, level: u8) -> gtk::Label {
-        let text = self.extract_text_with_formatting(element);
+    fn create_heading(element: ElementRef, level: u8) -> gtk::Label {
+        let text = Self::extract_text_with_formatting(element);
         let label = gtk::Label::builder()
             .label(&text)
             .use_markup(true)
@@ -380,12 +384,12 @@ impl ArticleRenderer {
             .selectable(true)
             .build();
 
-        label.add_css_class(&format!("article-h{}", level));
+        label.add_css_class(&format!("article-h{level}"));
         label
     }
 
-    fn create_paragraph(&self, element: ElementRef) -> gtk::Label {
-        let text = self.extract_text_with_formatting(element);
+    fn create_paragraph(element: ElementRef) -> gtk::Label {
+        let text = Self::extract_text_with_formatting(element);
         let label = gtk::Label::builder()
             .label(&text)
             .use_markup(true)
@@ -398,7 +402,7 @@ impl ArticleRenderer {
         label
     }
 
-    fn create_code_block(&self, element: ElementRef) -> gtk::Box {
+    fn create_code_block(element: ElementRef) -> gtk::Box {
         let code_text = element.text().collect::<String>();
 
         let buffer = gtk::TextBuffer::builder().text(&code_text).build();
@@ -418,7 +422,7 @@ impl ArticleRenderer {
         container
     }
 
-    fn create_blockquote(&self, element: ElementRef) -> gtk::Box {
+    fn create_blockquote(element: ElementRef) -> gtk::Box {
         let container = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .spacing(8)
@@ -428,7 +432,7 @@ impl ArticleRenderer {
 
         for child in element.children() {
             if let Some(child_element) = ElementRef::wrap(child) {
-                if let Some(widget) = self.element_to_widget(child_element) {
+                if let Some(widget) = Self::element_to_widget(child_element) {
                     container.append(&widget);
                 }
             }
@@ -437,7 +441,7 @@ impl ArticleRenderer {
         container
     }
 
-    fn create_list(&self, element: ElementRef, ordered: bool) -> gtk::Box {
+    fn create_list(element: ElementRef, ordered: bool) -> gtk::Box {
         let container = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .spacing(4)
@@ -461,7 +465,7 @@ impl ArticleRenderer {
             bullet.add_css_class("article-text");
             item_box.append(&bullet);
 
-            let text = self.extract_text_with_formatting(li);
+            let text = Self::extract_text_with_formatting(li);
             let content = gtk::Label::builder()
                 .label(&text)
                 .use_markup(true)
@@ -480,7 +484,7 @@ impl ArticleRenderer {
         container
     }
 
-    fn create_image(&self, element: ElementRef) -> gtk::Box {
+    fn create_image(element: ElementRef) -> gtk::Box {
         let img_url = element.value().attr("src").unwrap_or("").to_string();
 
         let container = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -525,10 +529,16 @@ impl ArticleRenderer {
                                 picture.set_margin_bottom(20);
                                 picture.add_css_class("article-image-picture");
 
-                                let natural_width = 2048
-                                    .min(texture.width().min(container_clone2.allocated_width()));
-                                let aspect_ratio = texture.height() as f64 / texture.width() as f64;
-                                let natural_height = (natural_width as f64 * aspect_ratio) as i32;
+                                let natural_width =
+                                    2048.min(texture.width().min(container_clone2.width()));
+                                let aspect_ratio =
+                                    f64::from(texture.height()) / f64::from(texture.width());
+                                #[expect(
+                                    clippy::cast_possible_truncation,
+                                    reason = "a height in whole pixels; `as` saturates"
+                                )]
+                                let natural_height =
+                                    (f64::from(natural_width) * aspect_ratio) as i32;
                                 picture.set_size_request(-1, natural_height);
 
                                 container_clone2.append(&picture);
@@ -608,6 +618,13 @@ impl ArticleRenderer {
 
         let pixbuf = loader.pixbuf().ok_or("Failed to get pixbuf from loader")?;
 
+        // GTK 4.20 deprecates GdkPixbuf textures in favour of glycin, a new
+        // dependency; the reader of Stage 4 (WebKitGTK) loads the images
+        // instead, and this renderer leaves with it.
+        #[expect(
+            deprecated,
+            reason = "the replacement is glycin; Stage 4 replaces this renderer"
+        )]
         let texture = gdk::Texture::for_pixbuf(&pixbuf);
         tracing::debug!(
             width = texture.width(),
@@ -618,7 +635,7 @@ impl ArticleRenderer {
         Ok(texture)
     }
 
-    fn extract_text_with_formatting(&self, element: ElementRef) -> String {
+    fn extract_text_with_formatting(element: ElementRef) -> String {
         let mut result = String::new();
 
         for child in element.children() {
@@ -632,12 +649,12 @@ impl ArticleRenderer {
                         match tag_name {
                             "strong" | "b" => {
                                 result.push_str("<b>");
-                                result.push_str(&self.extract_text_with_formatting(child_element));
+                                result.push_str(&Self::extract_text_with_formatting(child_element));
                                 result.push_str("</b>");
                             }
                             "em" | "i" => {
                                 result.push_str("<i>");
-                                result.push_str(&self.extract_text_with_formatting(child_element));
+                                result.push_str(&Self::extract_text_with_formatting(child_element));
                                 result.push_str("</i>");
                             }
                             "code" => {
@@ -648,19 +665,22 @@ impl ArticleRenderer {
                             }
                             "a" => {
                                 if let Some(href) = child_element.value().attr("href") {
-                                    result.push_str(&format!(
-                                        "<a href=\"{}\">{}</a>",
-                                        encode_text(href),
-                                        self.extract_text_with_formatting(child_element)
+                                    result.push_str("<a href=\"");
+                                    result.push_str(&encode_double_quoted_attribute(href));
+                                    result.push_str("\">");
+                                    result.push_str(&Self::extract_text_with_formatting(
+                                        child_element,
                                     ));
+                                    result.push_str("</a>");
                                 } else {
-                                    result.push_str(
-                                        &self.extract_text_with_formatting(child_element),
-                                    );
+                                    result.push_str(&Self::extract_text_with_formatting(
+                                        child_element,
+                                    ));
                                 }
                             }
                             _ => {
-                                result.push_str(&child_element.text().collect::<String>());
+                                let text = child_element.text().collect::<String>();
+                                result.push_str(&encode_text(&text));
                             }
                         }
                     }
@@ -679,7 +699,6 @@ pub struct ArticleRendererWidgets {}
 mod tests {
     use super::*;
     use crate::testing::ComponentTester;
-    use gtk::prelude::*;
 
     #[gtk::test]
     fn test_init_component() {
@@ -717,7 +736,7 @@ mod tests {
         tester.send_input(ArticleRendererInput::SetMetadata {
             url: "https://www.example.com/article".to_string(),
             description: "A sample article description".to_string(),
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             tags: vec![],
         });
         tester.process_events();
@@ -745,6 +764,63 @@ mod tests {
         assert_eq!(
             desc_label.unwrap().text().as_str(),
             "A sample article description"
+        );
+    }
+
+    #[test]
+    fn test_link_markup_keeps_the_text_and_escapes_the_address() {
+        let html = Html::parse_fragment(
+            r#"<p>See <a href="https://example.com/?a=1&b=2">the <b>notes</b></a>.</p>"#,
+        );
+        let paragraph = html.select(&selector("p")).next().unwrap();
+        assert_eq!(
+            ArticleRenderer::extract_text_with_formatting(paragraph),
+            r#"See <a href="https://example.com/?a=1&amp;b=2">the <b>notes</b></a>."#
+        );
+    }
+
+    /// A link whose address holds double quotes, then text from elements
+    /// without markup of their own: a `<` and an escaped `<b>`.
+    const TRICKY_PARAGRAPH: &str = r#"<p>See <a href='https://example.com/?q="x"'>this</a>: <span>a < b</span>, <span>&lt;b&gt;</span>.</p>"#;
+
+    #[test]
+    fn test_paragraph_markup_escapes_addresses_and_plain_text() {
+        let html = Html::parse_fragment(TRICKY_PARAGRAPH);
+        let paragraph = html.select(&selector("p")).next().unwrap();
+        assert_eq!(
+            ArticleRenderer::extract_text_with_formatting(paragraph),
+            r#"See <a href="https://example.com/?q=&quot;x&quot;">this</a>: a &lt; b, &lt;b&gt;."#
+        );
+    }
+
+    #[test]
+    fn test_plain_text_markup_parses_with_pango() {
+        // Pango has no <a> (GtkLabel handles links itself), so this
+        // paragraph has none.
+        let html = Html::parse_fragment("<p><span>a < b</span>, <span>&lt;b&gt;</span></p>");
+        let paragraph = html.select(&selector("p")).next().unwrap();
+        let markup = ArticleRenderer::extract_text_with_formatting(paragraph);
+
+        let (attributes, text, _) = gtk::pango::parse_markup(&markup, '\0').unwrap();
+        assert_eq!(text, "a < b, <b>");
+        assert!(attributes.attributes().is_empty(), "no text is bold");
+    }
+
+    #[gtk::test]
+    fn test_paragraph_with_quotes_and_angle_brackets_shows_its_text() {
+        let tester = ComponentTester::<ArticleRenderer>::launch(());
+
+        tester.send_input(ArticleRendererInput::SetContent(
+            TRICKY_PARAGRAPH.to_string(),
+        ));
+        tester.process_events();
+
+        // A label whose markup does not parse shows no text at all.
+        assert!(
+            tester
+                .find_label_with_text("See this: a < b, <b>.")
+                .is_some(),
+            "the paragraph should show its text literally"
         );
     }
 
@@ -819,7 +895,7 @@ mod tests {
     fn test_set_content_empty() {
         let tester = ComponentTester::<ArticleRenderer>::launch(());
 
-        tester.send_input(ArticleRendererInput::SetContent("".to_string()));
+        tester.send_input(ArticleRendererInput::SetContent(String::new()));
         tester.process_events();
 
         assert!(tester
@@ -864,7 +940,7 @@ mod tests {
         tester.send_input(ArticleRendererInput::SetMetadata {
             url: "https://example.com".to_string(),
             description: "Description here".to_string(),
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             tags: vec![],
         });
         tester.send_input(ArticleRendererInput::SetContent(
@@ -904,12 +980,12 @@ mod tests {
         let tester = ComponentTester::<ArticleRenderer>::launch(());
 
         // Send HTML with multiple elements
-        let html = r#"
+        let html = r"
             <h1>Main Title</h1>
             <p>First paragraph with <strong>bold</strong> text.</p>
             <h2>Subtitle</h2>
             <p>Second paragraph with <em>italic</em> text.</p>
-        "#;
+        ";
 
         tester.send_input(ArticleRendererInput::SetContent(html.to_string()));
         tester.process_events();
@@ -942,8 +1018,7 @@ mod tests {
         let h1_text = h1_widget.text();
         assert!(
             h1_text.contains("Main Title"),
-            "H1 should contain 'Main Title', got: {}",
-            h1_text
+            "H1 should contain 'Main Title', got: {h1_text}"
         );
 
         // Verify first paragraph contains bold markup
@@ -979,7 +1054,7 @@ mod tests {
         tester.send_input(ArticleRendererInput::SetMetadata {
             url: "https://test.com".to_string(),
             description: "Test description".to_string(),
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             tags: vec![],
         });
         tester.process_events();
@@ -1000,7 +1075,7 @@ mod tests {
         tester.send_input(ArticleRendererInput::SetMetadata {
             url: "https://www.example.com/article".to_string(),
             description: "A sample article description".to_string(),
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             tags: vec!["Rust".to_string(), "Programming".to_string()],
         });
         tester.process_events();
@@ -1032,7 +1107,7 @@ mod tests {
         tester.send_input(ArticleRendererInput::SetMetadata {
             url: "https://www.example.com/article".to_string(),
             description: "No tags here".to_string(),
-            time: 1234567890.0,
+            time: 1_234_567_890.0,
             tags: vec![],
         });
         tester.process_events();

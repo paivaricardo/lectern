@@ -276,7 +276,7 @@ mod tests {
         assert_eq!(tester.model().username, "");
         assert_eq!(tester.model().password, "");
         assert_eq!(tester.model().error_message, None);
-        assert_eq!(tester.model().is_loading, false);
+        assert!(!tester.model().is_loading);
     }
 
     #[gtk::test]
@@ -310,7 +310,7 @@ mod tests {
             tester.model().error_message,
             Some(gettext("Please enter both username and password"))
         );
-        assert_eq!(tester.model().is_loading, false);
+        assert!(!tester.model().is_loading);
     }
 
     #[gtk::test]
@@ -324,7 +324,7 @@ mod tests {
             tester.model().error_message,
             Some(gettext("Please enter both username and password"))
         );
-        assert_eq!(tester.model().is_loading, false);
+        assert!(!tester.model().is_loading);
     }
 
     #[gtk::test]
@@ -337,7 +337,7 @@ mod tests {
             tester.model().error_message,
             Some(gettext("Please enter both username and password"))
         );
-        assert_eq!(tester.model().is_loading, false);
+        assert!(!tester.model().is_loading);
     }
 
     #[gtk::test]
@@ -350,7 +350,7 @@ mod tests {
 
         // After submit with valid credentials, loading should be true
         // (async operation will be in progress)
-        assert_eq!(tester.model().is_loading, true);
+        assert!(tester.model().is_loading);
         assert_eq!(tester.model().error_message, None);
     }
 

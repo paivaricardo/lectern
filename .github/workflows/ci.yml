@@ -202,12 +202,11 @@ jobs:
         run: make build
 
       # Clippy and the tests both run after a good build, so that a clippy
-      # error (a deny lint) does not hide the tests' result. This is the
-      # clippy line of `make lint`; its warnings do not fail the job yet
-      # (TAR-018 adds -D warnings there).
+      # error does not hide the tests' result. This is the clippy line of
+      # `make lint`: any warning fails the job (-D warnings).
       - name: Run clippy
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: make cargo ARGS='clippy --workspace --all-targets'
+        run: make cargo ARGS='clippy --workspace --all-targets -- -D warnings'
 
       - name: Run the tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

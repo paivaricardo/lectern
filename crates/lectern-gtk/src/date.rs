@@ -33,9 +33,15 @@ pub fn format_timestamp(timestamp: f64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{Duration, NaiveDate};
+    use chrono::{DateTime, Duration, NaiveDate};
 
     use super::*;
+
+    /// `datetime` as Instapaper would send it: seconds since the Unix epoch.
+    /// Today's dates fit a u32, which converts to f64 exactly.
+    fn instapaper_time(datetime: DateTime<Utc>) -> f64 {
+        f64::from(u32::try_from(datetime.timestamp()).unwrap())
+    }
 
     #[test]
     fn test_format_relative_date() {
@@ -66,25 +72,25 @@ mod tests {
 
     #[test]
     fn test_format_timestamp_today() {
-        let now = Utc::now().timestamp() as f64;
+        let now = instapaper_time(Utc::now());
         assert_eq!(format_timestamp(now), "Today");
     }
 
     #[test]
     fn test_format_timestamp_recent() {
-        let two_days_ago = (Utc::now() - Duration::days(2)).timestamp() as f64;
+        let two_days_ago = instapaper_time(Utc::now() - Duration::days(2));
         assert_eq!(format_timestamp(two_days_ago), "2 days ago");
     }
 
     #[test]
     fn test_format_timestamp_weeks() {
-        let two_weeks_ago = (Utc::now() - Duration::weeks(2)).timestamp() as f64;
+        let two_weeks_ago = instapaper_time(Utc::now() - Duration::weeks(2));
         assert_eq!(format_timestamp(two_weeks_ago), "2 weeks ago");
     }
 
     #[test]
     fn test_format_timestamp_old() {
         // 2020-01-01 00:00:00 UTC, in "Month Day, Year" form
-        assert_eq!(format_timestamp(1577836800.0), "January 01, 2020");
+        assert_eq!(format_timestamp(1_577_836_800.0), "January 01, 2020");
     }
 }

@@ -16,10 +16,13 @@ license = "GPL-3.0-or-later"
 edition = "2021"
 publish = false
 
-# Every crate opts in with `[lints] workspace = true`. Clippy's warnings do not
-# fail `make lint` yet: TAR-015 to TAR-018 fix them, and TAR-018 turns the
-# panic and print lints below into errors. clippy.toml allows unwrap, expect,
-# panic, print and dbg in tests.
+# Every crate opts in with `[lints] workspace = true`. `make lint` runs clippy
+# with `-D warnings`, so a warning fails it as an error does. Where a lint is
+# wrong for one spot, that item or statement takes an
+# `#[expect(..., reason = "...")]`, never a crate or module `allow`. One
+# module-wide expect is inherited: `network/instapaper.rs` keeps its unwrap
+# and expect until Stage 3 replaces the v1 Instapaper client.
+# clippy.toml allows unwrap, expect, panic, print and dbg in tests.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
@@ -31,14 +34,14 @@ all = { level = "warn", priority = -2 }
 correctness = { level = "deny", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 # No panic in shipped code: errors are values, handled or shown to the user.
-unwrap_used = "warn"
-expect_used = "warn"
-panic = "warn"
-todo = "warn"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
 # Output goes through tracing, never straight to stdout or stderr.
-print_stdout = "warn"
-print_stderr = "warn"
-dbg_macro = "warn"
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
 # Pedantic lints left out, on purpose:
 # - Lectern publishes no API documentation, so the `# Errors` and `# Panics`
 #   sections would only repeat the code; the core's errors are typed enums

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 00:37-0300\n"
+"POT-Creation-Date: 2026-12-11 00:53-0300\n"
 "PO-Revision-Date: 2026-12-11 00:37-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -21,9 +21,9 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
-#: crates/lectern-gtk/src/main.rs:179 crates/lectern-gtk/src/app.rs:1006
-#: crates/lectern-gtk/src/modals/about.rs:41
-#: crates/lectern-gtk/src/modals/about.rs:108
+#: crates/lectern-gtk/src/main.rs:179 crates/lectern-gtk/src/app.rs:1012
+#: crates/lectern-gtk/src/modals/about.rs:56
+#: crates/lectern-gtk/src/modals/about.rs:130
 msgid "Lectern"
 msgstr "Lectern"
 
@@ -137,83 +137,83 @@ msgstr "Entrar"
 msgid "Select an article"
 msgstr "Selecione um artigo"
 
-#: crates/lectern-gtk/src/app.rs:405 crates/lectern-gtk/src/app.rs:587
-#: crates/lectern-gtk/src/app.rs:766
+#: crates/lectern-gtk/src/app.rs:402 crates/lectern-gtk/src/app.rs:591
+#: crates/lectern-gtk/src/app.rs:770
 msgid "All"
 msgstr "Todas"
 
-#: crates/lectern-gtk/src/app.rs:540
+#: crates/lectern-gtk/src/app.rs:544
 msgid "Failed to save login"
 msgstr "Falha ao salvar o login"
 
-#: crates/lectern-gtk/src/app.rs:557
+#: crates/lectern-gtk/src/app.rs:561
 msgid "Failed to remove saved login"
 msgstr "Falha ao remover o login salvo"
 
-#: crates/lectern-gtk/src/app.rs:567
+#: crates/lectern-gtk/src/app.rs:571
 msgid "Failed to remove cached articles"
 msgstr "Falha ao remover os artigos em cache"
 
-#: crates/lectern-gtk/src/app.rs:607
+#: crates/lectern-gtk/src/app.rs:611
 msgid "Failed to refresh articles"
 msgstr "Falha ao atualizar os artigos"
 
-#: crates/lectern-gtk/src/app.rs:629
+#: crates/lectern-gtk/src/app.rs:633
 msgid "Failed to archive article"
 msgstr "Falha ao arquivar o artigo"
 
-#: crates/lectern-gtk/src/app.rs:640
+#: crates/lectern-gtk/src/app.rs:644
 msgid "URL copied to clipboard"
 msgstr "URL copiada para a área de transferência"
 
-#: crates/lectern-gtk/src/app.rs:665 crates/lectern-gtk/src/app.rs:675
+#: crates/lectern-gtk/src/app.rs:669 crates/lectern-gtk/src/app.rs:679
 msgid "Failed to open article in browser"
 msgstr "Falha ao abrir o artigo no navegador"
 
-#: crates/lectern-gtk/src/app.rs:703
+#: crates/lectern-gtk/src/app.rs:707
 #: crates/lectern-gtk/src/modals/add_bookmark.rs:215
 msgid "Failed to add bookmark"
 msgstr "Falha ao adicionar o marcador"
 
-#: crates/lectern-gtk/src/app.rs:811
+#: crates/lectern-gtk/src/app.rs:815
 msgid "Failed to load article"
 msgstr "Falha ao carregar o artigo"
 
-#: crates/lectern-gtk/src/app.rs:826
+#: crates/lectern-gtk/src/app.rs:830
 msgid "Bookmark added successfully"
 msgstr "Marcador adicionado com sucesso"
 
-#: crates/lectern-gtk/src/app.rs:982
+#: crates/lectern-gtk/src/app.rs:988
 msgctxt "shortcut window"
 msgid "General"
 msgstr "Geral"
 
-#: crates/lectern-gtk/src/app.rs:984
+#: crates/lectern-gtk/src/app.rs:990
 msgctxt "shortcut window"
 msgid "Show Shortcuts"
 msgstr "Mostrar atalhos"
 
-#: crates/lectern-gtk/src/app.rs:988
+#: crates/lectern-gtk/src/app.rs:994
 msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Sair"
 
 #. Translators: the window title while an article is open; {} is the
 #. article's title.
-#: crates/lectern-gtk/src/app.rs:1005
+#: crates/lectern-gtk/src/app.rs:1011
 #, rust-format
 msgid "{} — Lectern"
 msgstr "{} — Lectern"
 
-#: crates/lectern-gtk/src/article/renderer.rs:320
+#: crates/lectern-gtk/src/article/renderer.rs:324
 msgid "This article has no readable content"
 msgstr "Este artigo não tem conteúdo legível"
 
-#: crates/lectern-gtk/src/article/renderer.rs:491
+#: crates/lectern-gtk/src/article/renderer.rs:495
 msgid "Load Image"
 msgstr "Carregar imagem"
 
-#: crates/lectern-gtk/src/article/renderer.rs:502
+#: crates/lectern-gtk/src/article/renderer.rs:506
 msgid "Loading…"
 msgstr "Carregando…"
 
@@ -310,15 +310,15 @@ msgstr "A URL deve começar com http:// ou https://"
 msgid "Invalid credentials. Please log in again"
 msgstr "Credenciais inválidas. Por favor, entre novamente"
 
-#: crates/lectern-gtk/src/modals/about.rs:44
-#: crates/lectern-gtk/src/modals/about.rs:226
+#: crates/lectern-gtk/src/modals/about.rs:59
+#: crates/lectern-gtk/src/modals/about.rs:283
 msgid "translator-credits"
 msgstr "john peter sa"
 
 #. Translators: heading of a credits section, followed by the name of
 #. Cauldron's author
-#: crates/lectern-gtk/src/modals/about.rs:51
-#: crates/lectern-gtk/src/modals/about.rs:171
+#: crates/lectern-gtk/src/modals/about.rs:66
+#: crates/lectern-gtk/src/modals/about.rs:193
 msgid "Based on Cauldron by"
 msgstr "Baseado no Cauldron de"
 
