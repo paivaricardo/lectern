@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 00:14-0300\n"
+"POT-Creation-Date: 2026-12-11 00:24-0300\n"
 "PO-Revision-Date: 2026-12-10 22:34-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -21,7 +21,8 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
-#: crates/lectern-gtk/src/main.rs:130 crates/lectern-gtk/src/modals/about.rs:41
+#: crates/lectern-gtk/src/main.rs:179 crates/lectern-gtk/src/app.rs:922
+#: crates/lectern-gtk/src/modals/about.rs:41
 #: crates/lectern-gtk/src/modals/about.rs:107
 msgid "Lectern"
 msgstr "Lectern"
@@ -46,10 +47,6 @@ msgstr "Altura da janela"
 #: data/io.github.paivaricardo.Lectern.gschema.xml.in:20
 msgid "Window maximized state"
 msgstr "Estado maximizado da janela"
-
-#: data/io.github.paivaricardo.Lectern.gschema.xml.in:24
-msgid "Access token"
-msgstr "Token de acesso"
 
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:13
 msgid "Read your saved Instapaper articles"
@@ -116,134 +113,149 @@ msgstr "_Sobre o Lectern"
 msgid "_Logout"
 msgstr "Sair da _conta"
 
-#: crates/lectern-gtk/src/app.rs:157
+#: crates/lectern-gtk/src/app.rs:159
 msgid "Search articles..."
 msgstr "Pesquisar artigos..."
 
-#: crates/lectern-gtk/src/app.rs:166
+#: crates/lectern-gtk/src/app.rs:168
 msgid "Close search"
 msgstr "Fechar pesquisa"
 
-#: crates/lectern-gtk/src/app.rs:206
+#: crates/lectern-gtk/src/app.rs:208
 msgid "Search articles"
 msgstr "Pesquisar artigos"
 
-#: crates/lectern-gtk/src/app.rs:214
+#: crates/lectern-gtk/src/app.rs:216
 msgid "Add bookmark"
 msgstr "Adicionar marcador"
 
-#: crates/lectern-gtk/src/app.rs:230 crates/lectern-gtk/src/modals/login.rs:123
+#: crates/lectern-gtk/src/app.rs:232 crates/lectern-gtk/src/modals/login.rs:146
 msgid "Login"
 msgstr "Entrar"
 
-#: crates/lectern-gtk/src/app.rs:286
+#: crates/lectern-gtk/src/app.rs:288
 msgid "Select an article"
 msgstr "Selecione um artigo"
 
-#: crates/lectern-gtk/src/app.rs:346 crates/lectern-gtk/src/app.rs:519
-#: crates/lectern-gtk/src/app.rs:676
+#: crates/lectern-gtk/src/app.rs:348 crates/lectern-gtk/src/app.rs:522
+#: crates/lectern-gtk/src/app.rs:693
 msgid "All"
 msgstr "Todas"
 
-#: crates/lectern-gtk/src/app.rs:477
+#: crates/lectern-gtk/src/app.rs:479
 msgid "Failed to save login"
 msgstr "Falha ao salvar login"
 
-#: crates/lectern-gtk/src/app.rs:494
+#: crates/lectern-gtk/src/app.rs:496
 msgid "Failed to remove saved login"
 msgstr "Falha ao remover login salvo"
 
-#: crates/lectern-gtk/src/app.rs:539
+#: crates/lectern-gtk/src/app.rs:542
 msgid "Failed to refresh articles"
 msgstr "Falha ao atualizar artigos"
 
-#: crates/lectern-gtk/src/app.rs:560
+#: crates/lectern-gtk/src/app.rs:563
 msgid "Failed to archive article"
 msgstr "Falha ao arquivar artigo"
 
-#: crates/lectern-gtk/src/app.rs:572
+#: crates/lectern-gtk/src/app.rs:574
 msgid "URL copied to clipboard"
 msgstr "URL copiada para a área de transferência"
 
-#: crates/lectern-gtk/src/app.rs:579
-msgid "Failed to copy URL"
-msgstr "Falha ao copiar URL"
+#: crates/lectern-gtk/src/app.rs:601
+msgid "Failed to open article in browser"
+msgstr "Falha ao abrir artigo no navegador"
 
-#: crates/lectern-gtk/src/app.rs:613
+#: crates/lectern-gtk/src/app.rs:630
 #: crates/lectern-gtk/src/modals/add_bookmark.rs:213
 msgid "Failed to add bookmark"
 msgstr "Falha ao adicionar marcador"
 
-#: crates/lectern-gtk/src/app.rs:713
+#: crates/lectern-gtk/src/app.rs:730
 msgid "Failed to load article"
 msgstr "Falha ao carregar artigo"
 
-#: crates/lectern-gtk/src/app.rs:733
-msgid "Failed to open article in browser"
-msgstr "Falha ao abrir artigo no navegador"
-
-#: crates/lectern-gtk/src/app.rs:739
+#: crates/lectern-gtk/src/app.rs:742
 msgid "Bookmark added successfully"
 msgstr "Marcador adicionado com sucesso"
 
-#: crates/lectern-gtk/src/app.rs:895
+#: crates/lectern-gtk/src/app.rs:898
 msgctxt "shortcut window"
 msgid "General"
 msgstr "Geral"
 
-#: crates/lectern-gtk/src/app.rs:897
+#: crates/lectern-gtk/src/app.rs:900
 msgctxt "shortcut window"
 msgid "Show Shortcuts"
 msgstr "Mostrar atalhos"
 
-#: crates/lectern-gtk/src/app.rs:901
+#: crates/lectern-gtk/src/app.rs:904
 msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Sair"
 
-#: crates/lectern-gtk/src/modals/login.rs:54
-#: crates/lectern-gtk/src/modals/login.rs:63
+#. Translators: the window title while an article is open; {} is the
+#. article's title.
+#: crates/lectern-gtk/src/app.rs:921
+#, rust-format
+msgid "{} — Lectern"
+msgstr "{} — Lectern"
+
+#: crates/lectern-gtk/src/article/renderer.rs:320
+msgid "This article has no readable content"
+msgstr "Este artigo não tem conteúdo legível"
+
+#: crates/lectern-gtk/src/article/renderer.rs:491
+msgid "Load Image"
+msgstr "Carregar imagem"
+
+#: crates/lectern-gtk/src/article/renderer.rs:502
+msgid "Loading…"
+msgstr "Carregando…"
+
+#: crates/lectern-gtk/src/modals/login.rs:77
+#: crates/lectern-gtk/src/modals/login.rs:86
 msgid "Login to Instapaper"
 msgstr "Entrar no Instapaper"
 
-#: crates/lectern-gtk/src/modals/login.rs:74
+#: crates/lectern-gtk/src/modals/login.rs:97
 msgid "Credentials"
 msgstr "Credenciais"
 
-#: crates/lectern-gtk/src/modals/login.rs:77
+#: crates/lectern-gtk/src/modals/login.rs:100
 msgid "Email or Username"
 msgstr "E-mail ou nome de usuário"
 
-#: crates/lectern-gtk/src/modals/login.rs:85
+#: crates/lectern-gtk/src/modals/login.rs:108
 msgid "Password"
 msgstr "Senha"
 
-#: crates/lectern-gtk/src/modals/login.rs:111
+#: crates/lectern-gtk/src/modals/login.rs:134
 #: crates/lectern-gtk/src/modals/add_bookmark.rs:118
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: crates/lectern-gtk/src/modals/login.rs:172
-#: crates/lectern-gtk/src/modals/login.rs:287
-#: crates/lectern-gtk/src/modals/login.rs:301
-#: crates/lectern-gtk/src/modals/login.rs:314
+#: crates/lectern-gtk/src/modals/login.rs:195
+#: crates/lectern-gtk/src/modals/login.rs:310
+#: crates/lectern-gtk/src/modals/login.rs:324
+#: crates/lectern-gtk/src/modals/login.rs:337
 msgid "Please enter both username and password"
 msgstr "Por favor, insira nome de usuário e senha"
 
-#: crates/lectern-gtk/src/modals/login.rs:194
+#: crates/lectern-gtk/src/modals/login.rs:217
 msgid "Invalid username or password"
 msgstr "Nome de usuário ou senha inválidos"
 
-#: crates/lectern-gtk/src/modals/login.rs:198
+#: crates/lectern-gtk/src/modals/login.rs:221
 #: crates/lectern-gtk/src/modals/add_bookmark.rs:208
 msgid "Rate limited. Please try again later"
 msgstr "Limite de requisições atingido. Tente novamente mais tarde"
 
-#: crates/lectern-gtk/src/modals/login.rs:203
+#: crates/lectern-gtk/src/modals/login.rs:226
 msgid "Instapaper is currently unavailable"
 msgstr "O Instapaper está indisponível no momento"
 
-#: crates/lectern-gtk/src/modals/login.rs:208
+#: crates/lectern-gtk/src/modals/login.rs:231
 msgid "Login failed"
 msgstr "Falha ao entrar"
 
@@ -331,3 +343,9 @@ msgid "{} week ago"
 msgid_plural "{} weeks ago"
 msgstr[0] "{} semana atrás"
 msgstr[1] "{} semanas atrás"
+
+#~ msgid "Access token"
+#~ msgstr "Token de acesso"
+
+#~ msgid "Failed to copy URL"
+#~ msgstr "Falha ao copiar URL"
