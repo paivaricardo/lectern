@@ -1,11 +1,11 @@
 {
     "id": "io.github.paivaricardo.Lectern.Devel",
     "runtime": "org.gnome.Platform",
-    "runtime-version": "50",
+    "runtime-version": "51",
     "sdk": "org.gnome.Sdk",
     "sdk-extensions": [
         "org.freedesktop.Sdk.Extension.rust-stable",
-        "org.freedesktop.Sdk.Extension.llvm20"
+        "org.freedesktop.Sdk.Extension.llvm23"
     ],
     "command": "lectern",
     "finish-args": [
@@ -19,7 +19,7 @@
         "--env=RUST_BACKTRACE=1"
     ],
     "build-options": {
-        "append-path": "/usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm20/bin",
+        "append-path": "/usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm23/bin",
         "build-args": [
             "--share=network"
         ],
@@ -59,4 +59,3 @@
         }
     ]
 }
-
