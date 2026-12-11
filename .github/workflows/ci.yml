@@ -172,11 +172,13 @@ jobs:
             echo "::warning title=Rust version::The SDK's rust-stable extension has Rust $version, but RUST_VERSION in ci.yml is $RUST_VERSION: set it to $version."
           fi
 
-      # The crates downloaded into the Makefile's CARGO_DIR, and target/.
-      # Saved at the end of the job when the key is new: a new Rust or a new
-      # Cargo.lock starts a new entry from the closest older one.
-      - name: Cache the crates and the build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The crates downloaded into the Makefile's CARGO_DIR, and target/,
+      # keyed on the Rust version and Cargo.lock: a new key starts from the
+      # closest older entry. The save step at the end of the job uses the
+      # same paths and key.
+      - name: Restore the crates and the build
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/lectern-dev/cargo/registry/index
@@ -201,6 +203,20 @@ jobs:
       - name: Run the tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: make test
+
+      # Saved after clippy and the tests, with their builds too, whenever the
+      # build itself succeeded: a red clippy or test run still keeps the cold
+      # build. An entry is never overwritten, so an exact hit skips the save.
+      - name: Save the crates and the build
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/lectern-dev/cargo/registry/index
+            ~/.cache/lectern-dev/cargo/registry/cache
+            ~/.cache/lectern-dev/cargo/git/db
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   flatpak:
     name: Flatpak
