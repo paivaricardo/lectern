@@ -139,6 +139,15 @@ impl CurrentArticle {
         self.loads += 1;
     }
 
+    /// Closes the open article if it is `item_id`, and says whether it was.
+    fn close_if(&mut self, item_id: &str) -> bool {
+        let open = self.item_id() == Some(item_id);
+        if open {
+            self.clear();
+        }
+        open
+    }
+
     fn item_id(&self) -> Option<&str> {
         self.item_id.as_deref()
     }
@@ -794,10 +803,12 @@ impl Component for App {
             CommandMsg::ArticleArchived(item_id) => {
                 self.all_articles.retain(|a| a.item_id != item_id);
 
-                self.article_html = None;
-                self.article_title = None;
-                self.article_uri = None;
-                self.current_article.clear();
+                // Another article may have opened while the archive ran.
+                if self.current_article.close_if(&item_id) {
+                    self.article_html = None;
+                    self.article_title = None;
+                    self.article_uri = None;
+                }
                 sender.input(AppMsg::RefreshArticles);
             }
             CommandMsg::BookmarkAdded => {
@@ -1248,6 +1259,22 @@ needs real-looking content to pass.</p>
         current.clear();
         assert!(!current.is_latest(second_a));
         assert_eq!(current.item_id(), None);
+    }
+
+    #[test]
+    fn test_archiving_closes_only_the_archived_article() {
+        let mut current = CurrentArticle::default();
+        current.select("a".to_string());
+        let b = current.select("b".to_string());
+
+        // A was archived, but B opened before the reply came.
+        assert!(!current.close_if("a"));
+        assert_eq!(current.item_id(), Some("b"));
+        assert!(current.is_latest(b));
+
+        assert!(current.close_if("b"));
+        assert_eq!(current.item_id(), None);
+        assert!(!current.is_latest(b));
     }
 
     #[test]
