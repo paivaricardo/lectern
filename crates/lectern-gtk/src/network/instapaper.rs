@@ -33,7 +33,7 @@ pub enum InstapaperError {
 impl std::fmt::Display for InstapaperError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            InstapaperError::Network(err) => write!(f, "Network error: {}", err),
+            InstapaperError::Network(err) => write!(f, "Network error: {err}"),
             InstapaperError::InvalidCredentials => {
                 write!(f, "Invalid credentials. Please log in again.")
             }
@@ -41,7 +41,7 @@ impl std::fmt::Display for InstapaperError {
             InstapaperError::ServiceUnavailable => {
                 write!(f, "Instapaper service is currently unavailable.")
             }
-            InstapaperError::ParseError(msg) => write!(f, "Failed to parse response: {}", msg),
+            InstapaperError::ParseError(msg) => write!(f, "Failed to parse response: {msg}"),
         }
     }
 }
@@ -160,7 +160,7 @@ pub async fn authenticate(
     username: &str,
     password: &str,
 ) -> Result<TokenPair, InstapaperError> {
-    let url = format!("{}/api/1/oauth/access_token", BASE_URL);
+    let url = format!("{BASE_URL}/api/1/oauth/access_token");
 
     let request = XAuthRequest {
         x_auth_username: username,
@@ -232,7 +232,7 @@ pub async fn verify_credentials(
     client: &Client,
     tokens: &TokenPair,
 ) -> Result<InstapaperUser, InstapaperError> {
-    let url = format!("{}/api/1/account/verify_credentials", BASE_URL);
+    let url = format!("{BASE_URL}/api/1/account/verify_credentials");
 
     let request = EmptyRequest {};
     let token = oauth1_request::Token::from_parts(
@@ -259,7 +259,7 @@ pub async fn verify_credentials(
     let items: Vec<InstapaperResponse> = response
         .json()
         .await
-        .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {}", e)))?;
+        .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {e}")))?;
 
     for item in items {
         if let InstapaperResponse::User(user) = item {
@@ -285,7 +285,7 @@ pub async fn get_bookmarks(
     client: &Client,
     tokens: &TokenPair,
 ) -> Result<Vec<InstapaperBookmark>, InstapaperError> {
-    let url = format!("{}/api/1/bookmarks/list", BASE_URL);
+    let url = format!("{BASE_URL}/api/1/bookmarks/list");
 
     let request = BookmarksListRequest { limit: 500 };
     let token = oauth1_request::Token::from_parts(
@@ -322,7 +322,7 @@ pub async fn get_bookmarks(
     let items: Vec<InstapaperResponse> = response
         .json()
         .await
-        .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {}", e)))?;
+        .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {e}")))?;
 
     tracing::debug!(items = items.len(), "parsed the bookmarks response");
 
@@ -347,7 +347,7 @@ pub async fn archive_bookmark(
     tokens: &TokenPair,
     bookmark_id: i64,
 ) -> Result<(), InstapaperError> {
-    let url = format!("{}/api/1/bookmarks/archive", BASE_URL);
+    let url = format!("{BASE_URL}/api/1/bookmarks/archive");
 
     let request = BookmarkArchiveRequest { bookmark_id };
     let token = oauth1_request::Token::from_parts(
@@ -369,7 +369,7 @@ pub async fn archive_bookmark(
         HeaderValue::from_static("application/x-www-form-urlencoded"),
     );
 
-    let body = format!("bookmark_id={}", bookmark_id);
+    let body = format!("bookmark_id={bookmark_id}");
 
     let response = client.post(&url).headers(headers).body(body).send().await?;
 
@@ -386,7 +386,7 @@ pub async fn add_bookmark(
     url: &str,
     tags: &[String],
 ) -> Result<InstapaperBookmark, InstapaperError> {
-    let api_url = format!("{}/api/1/bookmarks/add", BASE_URL);
+    let api_url = format!("{BASE_URL}/api/1/bookmarks/add");
 
     let tags_str = if !tags.is_empty() {
         let tags_json: Vec<serde_json::Value> = tags
@@ -446,7 +446,7 @@ pub async fn add_bookmark(
     // Instapaper returns an array with the newly added bookmark
     let text = response.text().await?;
     let items: Vec<InstapaperResponse> = serde_json::from_str(&text)
-        .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {}", e)))?;
+        .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {e}")))?;
 
     for item in items {
         if let InstapaperResponse::Bookmark(bookmark) = item {
@@ -812,7 +812,7 @@ mod tests {
         password: &str,
         base_url: &str,
     ) -> Result<TokenPair, InstapaperError> {
-        let url = format!("{}/api/1/oauth/access_token", base_url);
+        let url = format!("{base_url}/api/1/oauth/access_token");
         let request = XAuthRequest {
             x_auth_username: username,
             x_auth_password: password,
@@ -877,7 +877,7 @@ mod tests {
         tokens: &TokenPair,
         base_url: &str,
     ) -> Result<InstapaperUser, InstapaperError> {
-        let url = format!("{}/api/1/account/verify_credentials", base_url);
+        let url = format!("{base_url}/api/1/account/verify_credentials");
         let request = EmptyRequest {};
         let token = oauth1_request::Token::from_parts(
             CONSUMER_KEY,
@@ -900,7 +900,7 @@ mod tests {
         let items: Vec<InstapaperResponse> = response
             .json()
             .await
-            .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {}", e)))?;
+            .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {e}")))?;
 
         for item in items {
             if let InstapaperResponse::User(user) = item {
@@ -927,7 +927,7 @@ mod tests {
         tokens: &TokenPair,
         base_url: &str,
     ) -> Result<Vec<InstapaperBookmark>, InstapaperError> {
-        let url = format!("{}/api/1/bookmarks/list", base_url);
+        let url = format!("{base_url}/api/1/bookmarks/list");
         let request = BookmarksListRequest { limit: 500 };
         let token = oauth1_request::Token::from_parts(
             CONSUMER_KEY,
@@ -959,7 +959,7 @@ mod tests {
         let items: Vec<InstapaperResponse> = response
             .json()
             .await
-            .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {}", e)))?;
+            .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {e}")))?;
 
         let bookmarks = items
             .into_iter()
@@ -981,7 +981,7 @@ mod tests {
         bookmark_id: i64,
         base_url: &str,
     ) -> Result<(), InstapaperError> {
-        let url = format!("{}/api/1/bookmarks/archive", base_url);
+        let url = format!("{base_url}/api/1/bookmarks/archive");
         let request = BookmarkArchiveRequest { bookmark_id };
         let token = oauth1_request::Token::from_parts(
             CONSUMER_KEY,
@@ -999,7 +999,7 @@ mod tests {
             HeaderValue::from_static("application/x-www-form-urlencoded"),
         );
 
-        let body = format!("bookmark_id={}", bookmark_id);
+        let body = format!("bookmark_id={bookmark_id}");
         let response = client.post(&url).headers(headers).body(body).send().await?;
 
         if response.status() == 401 {
@@ -1016,7 +1016,7 @@ mod tests {
         tags: &[String],
         base_url: &str,
     ) -> Result<InstapaperBookmark, InstapaperError> {
-        let api_url = format!("{}/api/1/bookmarks/add", base_url);
+        let api_url = format!("{base_url}/api/1/bookmarks/add");
 
         let tags_str = if !tags.is_empty() {
             let tags_json: Vec<serde_json::Value> = tags
@@ -1066,7 +1066,7 @@ mod tests {
         let items: Vec<InstapaperResponse> = response
             .json()
             .await
-            .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {}", e)))?;
+            .map_err(|e| InstapaperError::ParseError(format!("Failed to parse response: {e}")))?;
 
         for item in items {
             if let InstapaperResponse::Bookmark(bookmark) = item {

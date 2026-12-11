@@ -1053,9 +1053,9 @@ mod tests {
     fn make_article(title: &str, id: &str, tags: Vec<String>) -> Article {
         Article {
             title: title.to_string(),
-            uri: format!("https://example.com/{}", id),
+            uri: format!("https://example.com/{id}"),
             item_id: id.to_string(),
-            description: format!("About {}", title),
+            description: format!("About {title}"),
             time: 0.0,
             tags,
         }

@@ -270,7 +270,7 @@ impl ArticleRenderer {
             tag_box.add_css_class("article-tags");
 
             for tag in tags {
-                let pill = gtk::Label::new(Some(&format!("#{}", tag)));
+                let pill = gtk::Label::new(Some(&format!("#{tag}")));
                 pill.add_css_class("pill");
                 tag_box.append(&pill);
             }
@@ -380,7 +380,7 @@ impl ArticleRenderer {
             .selectable(true)
             .build();
 
-        label.add_css_class(&format!("article-h{}", level));
+        label.add_css_class(&format!("article-h{level}"));
         label
     }
 
@@ -942,8 +942,7 @@ mod tests {
         let h1_text = h1_widget.text();
         assert!(
             h1_text.contains("Main Title"),
-            "H1 should contain 'Main Title', got: {}",
-            h1_text
+            "H1 should contain 'Main Title', got: {h1_text}"
         );
 
         // Verify first paragraph contains bold markup

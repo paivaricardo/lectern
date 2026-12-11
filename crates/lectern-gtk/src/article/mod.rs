@@ -51,7 +51,7 @@ impl Article {
         } else if minutes == 1 {
             String::from("1 min read")
         } else {
-            format!("{} min read", minutes)
+            format!("{minutes} min read")
         }
     }
 
@@ -80,7 +80,7 @@ impl Article {
         self.tags
             .iter()
             .map(|tag| {
-                let pill = gtk::Label::new(Some(&format!("#{}", tag)));
+                let pill = gtk::Label::new(Some(&format!("#{tag}")));
                 pill.add_css_class("pill");
                 pill.set_halign(gtk::Align::Start);
                 pill
@@ -167,9 +167,9 @@ mod tests {
     fn make_article(title: &str, id: &str, tags: Vec<String>) -> Article {
         Article {
             title: title.to_string(),
-            uri: format!("https://example.com/{}", id),
+            uri: format!("https://example.com/{id}"),
             item_id: id.to_string(),
-            description: format!("About {}", title),
+            description: format!("About {title}"),
             time: 1234567890.0,
             tags,
         }
