@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2024-2026 Alessio Biancalana <alessio@dottorblaster.it>
+// SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
 
 pub mod renderer;
@@ -8,6 +9,7 @@ use relm4::gtk;
 
 use gtk::prelude::*;
 
+use crate::date::format_timestamp;
 use crate::network::instapaper::InstapaperBookmark;
 
 pub use renderer::{ArticleRenderer, ArticleRendererInput};
@@ -23,40 +25,6 @@ pub struct Article {
 }
 
 impl Article {
-    fn format_date(&self) -> String {
-        if self.time == 0.0 {
-            return String::from("Unknown date");
-        }
-
-        let timestamp = self.time as i64;
-        let datetime = chrono::DateTime::from_timestamp(timestamp, 0);
-
-        match datetime {
-            Some(dt) => {
-                let now = chrono::Utc::now();
-                let duration = now.signed_duration_since(dt);
-
-                if duration.num_days() == 0 {
-                    String::from("Today")
-                } else if duration.num_days() == 1 {
-                    String::from("Yesterday")
-                } else if duration.num_days() < 7 {
-                    format!("{} days ago", duration.num_days())
-                } else if duration.num_weeks() < 4 {
-                    let weeks = duration.num_weeks();
-                    if weeks == 1 {
-                        String::from("1 week ago")
-                    } else {
-                        format!("{} weeks ago", weeks)
-                    }
-                } else {
-                    dt.format("%b %d, %Y").to_string()
-                }
-            }
-            None => String::from("Unknown date"),
-        }
-    }
-
     fn truncated_description(&self) -> String {
         if self.description.is_empty() {
             return String::new();
@@ -97,7 +65,11 @@ impl Article {
             parts.push(truncated_desc);
         }
 
-        let metadata = format!("{} · {}", self.format_date(), self.calculate_reading_time());
+        let metadata = format!(
+            "{} · {}",
+            format_timestamp(self.time),
+            self.calculate_reading_time()
+        );
         parts.push(metadata);
 
         parts.join("\n")
@@ -275,30 +247,6 @@ mod tests {
 
         let articles = parse_instapaper_response(bookmarks);
         assert_eq!(articles[0].tags, vec!["Rust", "Programming"]);
-    }
-
-    #[test]
-    fn test_format_date() {
-        let unknown = Article {
-            title: "Test".to_string(),
-            uri: "https://example.com/1".to_string(),
-            item_id: "1".to_string(),
-            description: "".to_string(),
-            time: 0.0,
-            tags: vec![],
-        };
-        assert_eq!(unknown.format_date(), "Unknown date");
-
-        let recent_time = chrono::Utc::now().timestamp() as f64;
-        let recent = Article {
-            title: "Test".to_string(),
-            uri: "https://example.com/1".to_string(),
-            item_id: "1".to_string(),
-            description: "".to_string(),
-            time: recent_time,
-            tags: vec![],
-        };
-        assert_eq!(recent.format_date(), "Today");
     }
 
     #[test]

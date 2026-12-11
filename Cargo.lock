@@ -1322,6 +1322,7 @@ dependencies = [
  "flume",
  "gettext-rs",
  "html-escape",
+ "lectern-core",
  "mockito",
  "oauth1-request",
  "open",

@@ -7,6 +7,7 @@
 mod config;
 mod app;
 mod article;
+mod date;
 mod modals;
 mod network;
 mod persistence;
