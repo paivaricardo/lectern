@@ -6,6 +6,7 @@
 name = "lectern"
 version = "0.1.0"
 authors = ["Ricardo Paiva", "Alessio Biancalana <alessio@dottorblaster.it>"]
+license = "GPL-3.0-or-later"
 edition = "2021"
 publish = false
 
