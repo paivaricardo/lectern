@@ -145,7 +145,7 @@ fn init_logging() {
     log_subscriber(filter, std::io::stderr, ansi).init();
 
     if let Some(error) = invalid {
-        tracing::warn!(%error, "RUST_LOG does not parse; using the default log filter");
+        tracing::warn!(%error, "RUST_LOG is invalid; using the default log filter");
     }
 }
 

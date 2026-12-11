@@ -10,6 +10,7 @@ data/io.github.paivaricardo.Lectern.metainfo.xml.in.in
 # Rust source files with gettext() calls
 crates/lectern-gtk/src/main.rs
 crates/lectern-gtk/src/app.rs
+crates/lectern-gtk/src/article/renderer.rs
 crates/lectern-gtk/src/modals/login.rs
 crates/lectern-gtk/src/modals/add_bookmark.rs
 crates/lectern-gtk/src/modals/about.rs

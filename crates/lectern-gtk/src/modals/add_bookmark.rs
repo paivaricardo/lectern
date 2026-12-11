@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2025-2026 Alessio Biancalana <alessio@dottorblaster.it>
+// SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
 
 use gtk::prelude::{
@@ -159,7 +160,8 @@ impl Component for AddBookmarkDialog {
 
         // Only present the dialog if we're not in a test environment
         if !cfg!(test) {
-            root.present(Some(&relm4::main_application().windows()[0]));
+            // The first window, if any: an index panics on an empty list.
+            root.present(relm4::main_application().windows().first());
         }
 
         ComponentParts { model, widgets }

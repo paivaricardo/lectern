@@ -31,12 +31,16 @@ pub enum LoginInput {
     Cancel,
 }
 
-/// Leaves the password out: relm4 records every component message's `Debug`
-/// output, and a `?message` in a log would show it too.
+/// Leaves the username (often an email address) and the password out: relm4
+/// records every component message's `Debug` output, and a `?message` in a
+/// log would show it too.
 impl fmt::Debug for LoginInput {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::SetUsername(username) => f.debug_tuple("SetUsername").field(username).finish(),
+            Self::SetUsername(_) => f
+                .debug_tuple("SetUsername")
+                .field(&format_args!("<redacted>"))
+                .finish(),
             Self::SetPassword(_) => f
                 .debug_tuple("SetPassword")
                 .field(&format_args!("<redacted>"))
@@ -170,7 +174,8 @@ impl Component for LoginDialog {
 
         // Only present the dialog if we're not in a test environment
         if !cfg!(test) {
-            root.present(Some(&relm4::main_application().windows()[0]));
+            // The first window, if any: an index panics on an empty list.
+            root.present(relm4::main_application().windows().first());
         }
 
         ComponentParts { model, widgets }
@@ -406,10 +411,17 @@ mod tests {
     }
 
     #[test]
-    fn debug_keeps_the_other_inputs() {
-        let username = format!("{:?}", LoginInput::SetUsername("reader".to_string()));
+    fn debug_leaves_the_username_out() {
+        let debug = format!(
+            "{:?}",
+            LoginInput::SetUsername("reader@example.com".to_string())
+        );
 
-        assert_eq!(username, r#"SetUsername("reader")"#);
+        assert_eq!(debug, "SetUsername(<redacted>)");
+    }
+
+    #[test]
+    fn debug_keeps_the_other_inputs() {
         assert_eq!(format!("{:?}", LoginInput::Submit), "Submit");
         assert_eq!(format!("{:?}", LoginInput::Cancel), "Cancel");
     }

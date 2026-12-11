@@ -41,7 +41,7 @@ pub(super) struct App {
     article_html: Option<String>,
     article_title: Option<String>,
     article_uri: Option<String>,
-    article_item_id: Option<String>,
+    current_article: CurrentArticle,
     toaster: Toaster,
     login_dialog: Option<Controller<LoginDialog>>,
     add_bookmark_dialog: Option<Controller<AddBookmarkDialog>>,
@@ -71,6 +71,11 @@ pub(super) enum AppMsg {
     ArchiveArticle,
     CopyArticleUrl,
     OpenArticle,
+    /// The browser did not open; `domain` is the `GLib` error domain, the
+    /// only part of the error kept (its message may hold the URL).
+    OpenArticleFailed {
+        domain: String,
+    },
     ShowAddBookmarkDialog,
     AddBookmarkCompleted(String, Vec<String>),
     AddBookmarkCancelled,
@@ -83,14 +88,19 @@ pub(super) enum AppMsg {
 #[derive(Debug)]
 pub(super) enum CommandMsg {
     RefreshedArticles(Vec<Article>),
-    ScrapedArticle(ArticleHtml),
+    /// An article's HTML; `load` says which load it answers, so that a late
+    /// answer to an earlier one is dropped.
+    ScrapedArticle {
+        load: ArticleLoad,
+        html: ArticleHtml,
+    },
     ArticleFailed {
+        load: ArticleLoad,
         /// The article's host, the only part of its URL a log line holds.
         host: String,
         error: anyhow::Error,
     },
     ArticleArchived(String),
-    OpenUrl(String),
     BookmarkAdded,
     Error(String),
 }
@@ -102,6 +112,53 @@ pub(super) struct ArticleHtml(String);
 impl fmt::Debug for ArticleHtml {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "ArticleHtml({} bytes)", self.0.len())
+    }
+}
+
+/// One load of an article's text, counted from the start of the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct ArticleLoad(u64);
+
+/// The open article and its latest load. Selecting an article starts a new
+/// load, even when it is the article already open, so that the answer to an
+/// earlier load (a late failure of A after A → B → A, say) never takes the
+/// place of the latest one.
+#[derive(Debug, Default)]
+struct CurrentArticle {
+    item_id: Option<String>,
+    loads: u64,
+}
+
+impl CurrentArticle {
+    /// Opens the article `item_id` and starts a load of it.
+    fn select(&mut self, item_id: String) -> ArticleLoad {
+        self.item_id = Some(item_id);
+        self.loads += 1;
+        ArticleLoad(self.loads)
+    }
+
+    /// Closes the open article; no load answered after this counts.
+    fn clear(&mut self) {
+        self.item_id = None;
+        self.loads += 1;
+    }
+
+    /// Closes the open article if it is `item_id`, and says whether it was.
+    fn close_if(&mut self, item_id: &str) -> bool {
+        let open = self.item_id() == Some(item_id);
+        if open {
+            self.clear();
+        }
+        open
+    }
+
+    fn item_id(&self) -> Option<&str> {
+        self.item_id.as_deref()
+    }
+
+    /// Whether `load` is the latest load of the open article.
+    fn is_latest(&self, load: ArticleLoad) -> bool {
+        self.item_id.is_some() && load == ArticleLoad(self.loads)
     }
 }
 
@@ -133,6 +190,8 @@ impl Component for App {
     view! {
         main_window = adw::ApplicationWindow::new(&main_application()) {
             set_visible: true,
+            #[watch]
+            set_title: Some(&window_title(model.article_title.as_deref())),
 
             connect_close_request[sender] => move |_| {
                 sender.input(AppMsg::Quit);
@@ -358,7 +417,7 @@ impl Component for App {
             article_html: None,
             article_title: None,
             article_uri: None,
-            article_item_id: None,
+            current_article: CurrentArticle::default(),
             loading: false,
             toaster: Toaster::default(),
             login_dialog: None,
@@ -416,7 +475,7 @@ impl Component for App {
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _: &Self::Root) {
+    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, root: &Self::Root) {
         match message {
             AppMsg::Quit => main_application().quit(),
             AppMsg::ArticleActivated(position) => {
@@ -435,7 +494,7 @@ impl Component for App {
             AppMsg::ArticleSelected(title, uri, item_id, description, time, tags) => {
                 self.article_title = Some(title.clone());
                 self.article_uri = Some(uri.clone());
-                self.article_item_id = Some(item_id);
+                let load = self.current_article.select(item_id);
 
                 self.article_renderer
                     .emit(ArticleRendererInput::SetTitle(title));
@@ -450,8 +509,12 @@ impl Component for App {
 
                 sender.oneshot_command(async move {
                     match fetch_article(&Client::new(), &uri).await {
-                        Ok(html) => CommandMsg::ScrapedArticle(ArticleHtml(html)),
+                        Ok(html) => CommandMsg::ScrapedArticle {
+                            load,
+                            html: ArticleHtml(html),
+                        },
                         Err(error) => CommandMsg::ArticleFailed {
+                            load,
                             host: ArticleRenderer::log_host(&uri),
                             error,
                         },
@@ -500,6 +563,10 @@ impl Component for App {
                         error = %format!("{error:#}"),
                         "could not clear the articles cache"
                     );
+                    self.show_toast(
+                        &gettext("Failed to remove cached articles"),
+                        ERROR_TOAST_SECONDS,
+                    );
                 }
                 self.tokens = None;
                 self.username = String::new();
@@ -508,8 +575,9 @@ impl Component for App {
                 self.selected_item_id = None;
                 self.sidebar.set_selected(gtk::INVALID_LIST_POSITION);
                 self.article_html = None;
+                self.article_title = None;
                 self.article_uri = None;
-                self.article_item_id = None;
+                self.current_article.clear();
                 self.all_articles.clear();
                 self.search_query.clear();
                 self.search_mode = false;
@@ -545,9 +613,10 @@ impl Component for App {
                 }
             }
             AppMsg::ArchiveArticle => {
-                if let (Some(tokens), Some(item_id)) =
-                    (self.tokens.clone(), self.article_item_id.clone())
-                {
+                if let (Some(tokens), Some(item_id)) = (
+                    self.tokens.clone(),
+                    self.current_article.item_id().map(str::to_owned),
+                ) {
                     sender.oneshot_command(async move {
                         let client = instapaper::client();
                         let bookmark_id: i64 = item_id.parse().unwrap_or(0);
@@ -567,24 +636,45 @@ impl Component for App {
             }
             AppMsg::CopyArticleUrl => {
                 if let Some(uri) = &self.article_uri {
-                    match crate::persistence::clipboard::copy(uri) {
+                    crate::persistence::clipboard::copy(root, uri);
+                    self.show_toast(&gettext("URL copied to clipboard"), TOAST_SECONDS);
+                }
+            }
+            AppMsg::OpenArticle => {
+                if let Some(uri) = &self.article_uri {
+                    match check_web_address(uri) {
                         Ok(()) => {
-                            self.show_toast(&gettext("URL copied to clipboard"), TOAST_SECONDS)
-                        }
-                        Err(error) => {
-                            tracing::warn!(
-                                error = %format!("{error:#}"),
-                                "could not copy the article URL"
+                            // Inside the Flatpak sandbox this goes through the
+                            // OpenURI portal.
+                            let sender = sender.clone();
+                            gtk::UriLauncher::new(uri).launch(
+                                Some(root),
+                                gio::Cancellable::NONE,
+                                move |result| {
+                                    if let Some(domain) =
+                                        result.err().as_ref().and_then(launch_failure)
+                                    {
+                                        sender.input(AppMsg::OpenArticleFailed { domain });
+                                    }
+                                },
                             );
-                            self.show_toast(&gettext("Failed to copy URL"), ERROR_TOAST_SECONDS);
+                        }
+                        Err(scheme) => {
+                            tracing::warn!(%scheme, "the article address is not a web address");
+                            self.show_toast(
+                                &gettext("Failed to open article in browser"),
+                                ERROR_TOAST_SECONDS,
+                            );
                         }
                     }
                 }
             }
-            AppMsg::OpenArticle => {
-                if let Some(uri) = self.article_uri.clone() {
-                    sender.oneshot_command(async move { CommandMsg::OpenUrl(uri.to_owned()) });
-                }
+            AppMsg::OpenArticleFailed { domain } => {
+                tracing::warn!(%domain, "could not open the article in the browser");
+                self.show_toast(
+                    &gettext("Failed to open article in browser"),
+                    ERROR_TOAST_SECONDS,
+                );
             }
             AppMsg::ShowAddBookmarkDialog => {
                 if let Some(tokens) = self.tokens.clone() {
@@ -697,43 +787,40 @@ impl Component for App {
                     tracing::warn!(error = %e, "could not save the articles cache");
                 }
             }
-            CommandMsg::ScrapedArticle(ArticleHtml(html)) => {
-                self.article_html = Some(html.clone());
-                self.article_renderer
-                    .emit(ArticleRendererInput::SetContent(html));
+            CommandMsg::ScrapedArticle {
+                load,
+                html: ArticleHtml(html),
+            } => {
+                if self.current_article.is_latest(load) {
+                    self.article_html = Some(html.clone());
+                    self.article_renderer
+                        .emit(ArticleRendererInput::SetContent(html));
+                } else {
+                    tracing::debug!("dropped an article that is no longer open");
+                }
             }
-            CommandMsg::ArticleFailed { host, error } => {
+            CommandMsg::ArticleFailed { load, host, error } => {
                 tracing::warn!(
                     %host,
                     error = %format!("{error:#}"),
                     "could not load the article"
                 );
-                // Not the previous article's text under this one's title.
-                self.article_html = None;
-                self.show_toast(&gettext("Failed to load article"), ERROR_TOAST_SECONDS);
+                if self.current_article.is_latest(load) {
+                    // Not the previous article's text under this one's title.
+                    self.article_html = None;
+                    self.show_toast(&gettext("Failed to load article"), ERROR_TOAST_SECONDS);
+                }
             }
             CommandMsg::ArticleArchived(item_id) => {
                 self.all_articles.retain(|a| a.item_id != item_id);
 
-                self.article_html = None;
-                self.article_title = None;
-                self.article_uri = None;
-                self.article_item_id = None;
-                sender.input(AppMsg::RefreshArticles);
-            }
-            CommandMsg::OpenUrl(url) => {
-                if let Err(error) = open::that(url) {
-                    // The kind only: the message names the launcher command,
-                    // URL included.
-                    tracing::warn!(
-                        kind = %error.kind(),
-                        "could not open the article in the browser"
-                    );
-                    self.show_toast(
-                        &gettext("Failed to open article in browser"),
-                        ERROR_TOAST_SECONDS,
-                    );
+                // Another article may have opened while the archive ran.
+                if self.current_article.close_if(&item_id) {
+                    self.article_html = None;
+                    self.article_title = None;
+                    self.article_uri = None;
                 }
+                sender.input(AppMsg::RefreshArticles);
             }
             CommandMsg::BookmarkAdded => {
                 self.show_toast(&gettext("Bookmark added successfully"), TOAST_SECONDS);
@@ -904,6 +991,47 @@ fn build_shortcuts_dialog() -> adw::ShortcutsDialog {
     dialog.add(general);
 
     dialog
+}
+
+/// The window's title: the open article's title and the app's name, or the
+/// app's name alone.
+fn window_title(article_title: Option<&str>) -> String {
+    match article_title
+        .map(str::trim)
+        .filter(|title| !title.is_empty())
+    {
+        // Translators: the window title while an article is open; {} is the
+        // article's title.
+        Some(title) => gettext("{} — Lectern").replacen("{}", title, 1),
+        None => gettext("Lectern"),
+    }
+}
+
+/// Checks that `uri` is a web address (`http` or `https`) before the browser
+/// gets it: Instapaper keeps whatever address was saved. The error is the
+/// scheme, or "none" when `uri` does not parse, the only part of it a log
+/// line holds.
+fn check_web_address(uri: &str) -> Result<(), String> {
+    match Url::parse(uri) {
+        Ok(url) if matches!(url.scheme(), "http" | "https") => Ok(()),
+        // Name only well-known schemes: what precedes the colon of an address
+        // saved without a scheme could be anything, a user name included.
+        Ok(url) => Err(match url.scheme() {
+            known @ ("file" | "javascript" | "data" | "ftp" | "mailto") => known.to_string(),
+            _ => "other".to_string(),
+        }),
+        Err(_) => Err("none".to_string()),
+    }
+}
+
+/// What to report of a failed launch of the browser: its error domain, or
+/// `None` when the user dismissed or cancelled it themselves. The message is
+/// left out, since it may hold the URL.
+fn launch_failure(error: &glib::Error) -> Option<String> {
+    let by_the_user = error.matches(gtk::DialogError::Dismissed)
+        || error.matches(gtk::DialogError::Cancelled)
+        || error.matches(gio::IOErrorEnum::Cancelled);
+    (!by_the_user).then(|| error.domain().as_str().to_string())
 }
 
 /// Downloads the article at `url` and extracts its readable HTML.
@@ -1134,17 +1262,128 @@ needs real-looking content to pass.</p>
     }
 
     #[test]
+    fn test_window_title_names_the_open_article() {
+        assert_eq!(window_title(None), "Lectern");
+        assert_eq!(window_title(Some("A title")), "A title — Lectern");
+        assert_eq!(
+            window_title(Some("Rust {} tricks")),
+            "Rust {} tricks — Lectern"
+        );
+        assert_eq!(window_title(Some("  ")), "Lectern");
+    }
+
+    #[test]
+    fn test_only_the_latest_load_of_the_open_article_counts() {
+        let mut current = CurrentArticle::default();
+
+        let first_a = current.select("a".to_string());
+        let b = current.select("b".to_string());
+        let second_a = current.select("a".to_string());
+
+        // A late failure of the first load of A does not hide the second.
+        assert!(!current.is_latest(first_a));
+        assert!(!current.is_latest(b));
+        assert!(current.is_latest(second_a));
+        assert_eq!(current.item_id(), Some("a"));
+
+        current.clear();
+        assert!(!current.is_latest(second_a));
+        assert_eq!(current.item_id(), None);
+    }
+
+    #[test]
+    fn test_archiving_closes_only_the_archived_article() {
+        let mut current = CurrentArticle::default();
+        current.select("a".to_string());
+        let b = current.select("b".to_string());
+
+        // A was archived, but B opened before the reply came.
+        assert!(!current.close_if("a"));
+        assert_eq!(current.item_id(), Some("b"));
+        assert!(current.is_latest(b));
+
+        assert!(current.close_if("b"));
+        assert_eq!(current.item_id(), None);
+        assert!(!current.is_latest(b));
+    }
+
+    #[test]
+    fn test_only_web_addresses_go_to_the_browser() {
+        assert_eq!(check_web_address("https://example.com/article"), Ok(()));
+        assert_eq!(check_web_address("HTTP://example.com/article"), Ok(()));
+        assert_eq!(
+            check_web_address("file:///home/user/.ssh/id_ed25519"),
+            Err("file".to_string())
+        );
+        assert_eq!(
+            check_web_address("javascript:alert(1)"),
+            Err("javascript".to_string())
+        );
+        assert_eq!(check_web_address("not a url"), Err("none".to_string()));
+        assert_eq!(
+            check_web_address("alice:secret@example.com"),
+            Err("other".to_string())
+        );
+    }
+
+    #[test]
+    fn test_a_dismissed_or_cancelled_launch_is_not_a_failure() {
+        let dismissed = glib::Error::new(gtk::DialogError::Dismissed, "dismissed");
+        let cancelled = glib::Error::new(gtk::DialogError::Cancelled, "cancelled");
+        let io_cancelled = glib::Error::new(gio::IOErrorEnum::Cancelled, "cancelled");
+
+        assert_eq!(launch_failure(&dismissed), None);
+        assert_eq!(launch_failure(&cancelled), None);
+        assert_eq!(launch_failure(&io_cancelled), None);
+    }
+
+    #[test]
+    fn test_a_failed_launch_reports_the_error_domain_only() {
+        let failed = glib::Error::new(
+            gtk::DialogError::Failed,
+            "could not open https://example.com/private/article",
+        );
+
+        assert_eq!(
+            launch_failure(&failed).as_deref(),
+            Some("gtk-dialog-error-quark")
+        );
+    }
+
+    #[test]
     fn test_scraped_article_debug_shows_only_the_length() {
-        let message = CommandMsg::ScrapedArticle(ArticleHtml("<p>Private text</p>".to_string()));
+        let message = CommandMsg::ScrapedArticle {
+            load: ArticleLoad(7),
+            html: ArticleHtml("<p>Private text</p>".to_string()),
+        };
 
         let debug = format!("{message:?}");
 
-        assert_eq!(debug, "ScrapedArticle(ArticleHtml(19 bytes))");
+        assert_eq!(
+            debug,
+            "ScrapedArticle { load: ArticleLoad(7), html: ArticleHtml(19 bytes) }"
+        );
+    }
+
+    /// Checks that `result` failed at the step `step` names, and that no
+    /// text of `hidden` (the URL and its parts) is anywhere in the error
+    /// chain.
+    fn assert_fails_at(result: anyhow::Result<String>, step: &str, hidden: &[&str]) {
+        let Err(error) = result else {
+            panic!("the article should not load");
+        };
+        assert_eq!(error.to_string(), step);
+        let chain = format!("{error:#}");
+        for text in hidden {
+            assert!(!chain.contains(text), "{chain}");
+        }
     }
 
     #[tokio::test]
     async fn test_fetch_article_fails_on_a_bad_url() {
-        assert!(fetch_article(&Client::new(), "not a url").await.is_err());
+        let result = fetch_article(&Client::new(), "not a url").await;
+
+        assert_fails_at(result, "the article URL does not parse", &["not a url"]);
     }
 
     #[tokio::test]
@@ -1162,7 +1401,12 @@ needs real-looking content to pass.</p>
         let result = fetch_article(&Client::new(), &url).await;
 
         mock.assert_async().await;
-        assert!(result.is_err());
+        let address = server.host_with_port();
+        assert_fails_at(
+            result,
+            "could not download the article",
+            &[&url, &address, "/missing"],
+        );
     }
 
     #[tokio::test]
@@ -1180,6 +1424,11 @@ needs real-looking content to pass.</p>
         let result = fetch_article(&Client::new(), &url).await;
 
         mock.assert_async().await;
-        assert!(result.is_err());
+        let address = server.host_with_port();
+        assert_fails_at(
+            result,
+            "could not extract the article",
+            &[&url, &address, "/empty"],
+        );
     }
 }
