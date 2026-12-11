@@ -72,6 +72,18 @@ subdir('data')
 subdir('po')
 subdir('crates/lectern-gtk/src')
 
+# The license texts travel with the app, as the Apache-2.0 (section 4a) and
+# the GTK Rust template's X11 license ask of every copy. Keep the list in step
+# with LICENSES/.
+install_data(
+  'COPYING',
+  'LICENSES/Apache-2.0.txt',
+  'LICENSES/CC0-1.0.txt',
+  'LICENSES/GPL-3.0-or-later.txt',
+  'LICENSES/X11.txt',
+  install_dir: datadir / 'licenses' / application_id,
+)
+
 gnome.post_install(
   gtk_update_icon_cache: true,
   glib_compile_schemas: true,
