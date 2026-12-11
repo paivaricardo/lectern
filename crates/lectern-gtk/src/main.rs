@@ -23,23 +23,60 @@ use relm4::{
     actions::{AccelsPlus, RelmAction, RelmActionGroup},
     gtk, main_application, RelmApp,
 };
+use tracing_subscriber::filter::{EnvFilter, ParseError};
 
 use app::App;
 
 relm4::new_action_group!(AppActionGroup, "app");
 relm4::new_stateless_action!(QuitAction, AppActionGroup, "quit");
 
+/// The log filter when `RUST_LOG` is unset: Lectern's own events from INFO up
+/// (the interface logs under the binary's name, `lectern`), and only warnings
+/// from the libraries.
+const DEFAULT_LOG_FILTER: &str = "lectern=info,lectern_core=info,warn";
+
+/// The log filter for a value of `RUST_LOG`: that value when it is set and not
+/// blank, else [`DEFAULT_LOG_FILTER`].
+fn log_filter(rust_log: Option<&str>) -> Result<EnvFilter, ParseError> {
+    let directives = rust_log
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or(DEFAULT_LOG_FILTER);
+    EnvFilter::try_new(directives)
+}
+
+/// Sends the `tracing` events to stderr, filtered by `RUST_LOG`. A `RUST_LOG`
+/// that does not parse falls back to the default filter, with a warning.
+fn init_logging() {
+    let rust_log = std::env::var("RUST_LOG").ok();
+    let (filter, invalid) = match log_filter(rust_log.as_deref()) {
+        Ok(filter) => (filter, None),
+        Err(error) => (EnvFilter::new(DEFAULT_LOG_FILTER), Some(error)),
+    };
+
+    tracing_subscriber::fmt()
+        .with_span_events(tracing_subscriber::fmt::format::FmtSpan::FULL)
+        .with_env_filter(filter)
+        .with_writer(std::io::stderr)
+        .init();
+
+    if let Some(error) = invalid {
+        tracing::warn!(%error, "RUST_LOG does not parse; using the default log filter");
+    }
+}
+
 fn main() {
+    init_logging();
+    tracing::info!(
+        version = config::VERSION,
+        profile = config::PROFILE,
+        "starting Lectern"
+    );
+
     // No explicit setlocale() here: GTK4's gtk::init() calls
     // setlocale(LC_ALL, "") internally, and since gettext-rs 0.8 that call
     // is `unsafe` (global state, not thread-safe).
     gtk::init().unwrap();
-
-    // Enable logging
-    tracing_subscriber::fmt()
-        .with_span_events(tracing_subscriber::fmt::format::FmtSpan::FULL)
-        .with_max_level(tracing::Level::INFO)
-        .init();
 
     gettextrs::bindtextdomain(GETTEXT_PACKAGE, LOCALEDIR).expect("Unable to bind the text domain");
     gettextrs::textdomain(GETTEXT_PACKAGE).expect("Unable to switch to the text domain");
@@ -86,5 +123,54 @@ fn main() {
         Some(window) => {
             window.present();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tracing_subscriber::filter::LevelFilter;
+
+    /// The directives of a filter, lower-cased and sorted: `EnvFilter` keeps
+    /// its own order.
+    fn directives(filter: &EnvFilter) -> Vec<String> {
+        let mut directives: Vec<String> = filter
+            .to_string()
+            .split(',')
+            .map(str::to_lowercase)
+            .collect();
+        directives.sort();
+        directives
+    }
+
+    #[test]
+    fn unset_rust_log_gives_the_default_filter() {
+        let filter = log_filter(None).unwrap();
+        assert_eq!(
+            directives(&filter),
+            ["lectern=info", "lectern_core=info", "warn"]
+        );
+        assert_eq!(filter.max_level_hint(), Some(LevelFilter::INFO));
+    }
+
+    #[test]
+    fn blank_rust_log_gives_the_default_filter() {
+        let filter = log_filter(Some(" ")).unwrap();
+        assert_eq!(
+            directives(&filter),
+            ["lectern=info", "lectern_core=info", "warn"]
+        );
+    }
+
+    #[test]
+    fn rust_log_replaces_the_default_filter() {
+        let filter = log_filter(Some("lectern=debug,lectern_core=debug")).unwrap();
+        assert_eq!(directives(&filter), ["lectern=debug", "lectern_core=debug"]);
+        assert_eq!(filter.max_level_hint(), Some(LevelFilter::DEBUG));
+    }
+
+    #[test]
+    fn invalid_rust_log_is_an_error() {
+        assert!(log_filter(Some("lectern=loud")).is_err());
     }
 }
