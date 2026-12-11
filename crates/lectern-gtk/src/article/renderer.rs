@@ -4,7 +4,7 @@
 
 use gettextrs::gettext;
 use gtk::prelude::*;
-use html_escape::encode_text;
+use html_escape::{encode_double_quoted_attribute, encode_text};
 use relm4::{adw, gtk, ComponentParts, ComponentSender, SimpleComponent};
 use scraper::{ElementRef, Html, Node, Selector};
 use std::sync::LazyLock;
@@ -666,7 +666,7 @@ impl ArticleRenderer {
                             "a" => {
                                 if let Some(href) = child_element.value().attr("href") {
                                     result.push_str("<a href=\"");
-                                    result.push_str(&encode_text(href));
+                                    result.push_str(&encode_double_quoted_attribute(href));
                                     result.push_str("\">");
                                     result.push_str(&Self::extract_text_with_formatting(
                                         child_element,
@@ -679,7 +679,8 @@ impl ArticleRenderer {
                                 }
                             }
                             _ => {
-                                result.push_str(&child_element.text().collect::<String>());
+                                let text = child_element.text().collect::<String>();
+                                result.push_str(&encode_text(&text));
                             }
                         }
                     }
@@ -775,6 +776,51 @@ mod tests {
         assert_eq!(
             ArticleRenderer::extract_text_with_formatting(paragraph),
             r#"See <a href="https://example.com/?a=1&amp;b=2">the <b>notes</b></a>."#
+        );
+    }
+
+    /// A link whose address holds double quotes, then text from elements
+    /// without markup of their own: a `<` and an escaped `<b>`.
+    const TRICKY_PARAGRAPH: &str = r#"<p>See <a href='https://example.com/?q="x"'>this</a>: <span>a < b</span>, <span>&lt;b&gt;</span>.</p>"#;
+
+    #[test]
+    fn test_paragraph_markup_escapes_addresses_and_plain_text() {
+        let html = Html::parse_fragment(TRICKY_PARAGRAPH);
+        let paragraph = html.select(&selector("p")).next().unwrap();
+        assert_eq!(
+            ArticleRenderer::extract_text_with_formatting(paragraph),
+            r#"See <a href="https://example.com/?q=&quot;x&quot;">this</a>: a &lt; b, &lt;b&gt;."#
+        );
+    }
+
+    #[test]
+    fn test_plain_text_markup_parses_with_pango() {
+        // Pango has no <a> (GtkLabel handles links itself), so this
+        // paragraph has none.
+        let html = Html::parse_fragment("<p><span>a < b</span>, <span>&lt;b&gt;</span></p>");
+        let paragraph = html.select(&selector("p")).next().unwrap();
+        let markup = ArticleRenderer::extract_text_with_formatting(paragraph);
+
+        let (attributes, text, _) = gtk::pango::parse_markup(&markup, '\0').unwrap();
+        assert_eq!(text, "a < b, <b>");
+        assert!(attributes.attributes().is_empty(), "no text is bold");
+    }
+
+    #[gtk::test]
+    fn test_paragraph_with_quotes_and_angle_brackets_shows_its_text() {
+        let tester = ComponentTester::<ArticleRenderer>::launch(());
+
+        tester.send_input(ArticleRendererInput::SetContent(
+            TRICKY_PARAGRAPH.to_string(),
+        ));
+        tester.process_events();
+
+        // A label whose markup does not parse shows no text at all.
+        assert!(
+            tester
+                .find_label_with_text("See this: a < b, <b>.")
+                .is_some(),
+            "the paragraph should show its text literally"
         );
     }
 
