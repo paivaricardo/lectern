@@ -524,17 +524,22 @@ impl Component for App {
                     });
                 }
             }
-            AppMsg::CopyArticleUrl => match self.article_uri.clone() {
-                Some(uri) => {
-                    let _ = crate::persistence::clipboard::copy(&uri);
-                    let toast = adw::Toast::builder()
-                        .title(&gettext("URL copied to clipboard"))
-                        .timeout(3000)
-                        .build();
-                    self.toaster.add_toast(toast);
+            AppMsg::CopyArticleUrl => {
+                if let Some(uri) = &self.article_uri {
+                    match crate::persistence::clipboard::copy(uri) {
+                        Ok(()) => {
+                            self.show_toast(&gettext("URL copied to clipboard"), TOAST_SECONDS)
+                        }
+                        Err(error) => {
+                            tracing::warn!(
+                                error = %format!("{error:#}"),
+                                "could not copy the article URL"
+                            );
+                            self.show_toast(&gettext("Failed to copy URL"), ERROR_TOAST_SECONDS);
+                        }
+                    }
                 }
-                None => {}
-            },
+            }
             AppMsg::OpenArticle => {
                 if let Some(uri) = self.article_uri.clone() {
                     sender.oneshot_command(async move { CommandMsg::OpenUrl(uri.to_owned()) });
@@ -672,7 +677,10 @@ impl Component for App {
                 if let Err(error) = open::that(url) {
                     // The kind only: the message names the launcher command,
                     // URL included.
-                    tracing::warn!(kind = %error.kind(), "could not open the article in the browser");
+                    tracing::warn!(
+                        kind = %error.kind(),
+                        "could not open the article in the browser"
+                    );
                     self.show_toast(
                         &gettext("Failed to open article in browser"),
                         ERROR_TOAST_SECONDS,
