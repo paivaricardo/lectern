@@ -132,18 +132,18 @@ impl Article {
 
 pub fn parse_instapaper_response(bookmarks: Vec<InstapaperBookmark>) -> Vec<Article> {
     let mut parsed_articles: Vec<Article> = bookmarks
-        .iter()
+        .into_iter()
         .map(|bookmark| Article {
             item_id: bookmark.bookmark_id.to_string(),
             title: if bookmark.title.is_empty() {
                 bookmark.url.clone()
             } else {
-                bookmark.title.clone()
+                bookmark.title
             },
-            uri: bookmark.url.clone(),
-            description: bookmark.description.clone(),
+            uri: bookmark.url,
+            description: bookmark.description,
             time: bookmark.time,
-            tags: bookmark.tags.iter().map(|t| t.name.clone()).collect(),
+            tags: bookmark.tags.into_iter().map(|t| t.name).collect(),
         })
         .collect();
 
