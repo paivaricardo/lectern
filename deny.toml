@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: 2026 Ricardo Paiva
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# cargo-deny (0.22) settings, checked by `make lint` with `cargo deny check`:
+# security advisories, licenses, banned crates and sources. Reference:
+# https://embarkstudios.github.io/cargo-deny/checks/cfg.html
+
+[graph]
+# Lectern only ships for Linux, as a Flatpak; crates that only build for other
+# systems are left out of every check.
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+
+[advisories]
+# The RustSec database (the default). A vulnerability always fails the check;
+# so does an unsound or unmaintained crate anywhere in the tree, and a yanked
+# version in Cargo.lock. An advisory goes in `ignore` only when it cannot hurt
+# Lectern and no fixed version exists, with the reason; cargo-deny warns when
+# an ignored advisory no longer matches, and then the entry goes.
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = [
+  # chrono, a direct dependency of both crates, is unmaintained (no fixed
+  # version, no known vulnerability). Moving to jiff or time is a task of its
+  # own.
+  { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained, with no known vulnerability; its replacement is a separate task" },
+  # proc-macro-error only runs at compile time, inside the oauth1-request-derive
+  # proc-macro; none of its code reaches the binary. oauth1-request 0.6.1 is
+  # the latest release.
+  { id = "RUSTSEC-2024-0370", reason = "proc-macro-error only runs at compile time, through oauth1-request-derive" },
+  # The unic crates are the Unicode tables article_scraper uses to tell emoji
+  # apart (unic_emoji_char::is_emoji); 4.0.0 is its latest release.
+  { id = "RUSTSEC-2025-0075", reason = "unic-char-range: unmaintained Unicode tables of article_scraper, no known vulnerability" },
+  { id = "RUSTSEC-2025-0080", reason = "unic-common: unmaintained Unicode tables of article_scraper, no known vulnerability" },
+  { id = "RUSTSEC-2025-0081", reason = "unic-char-property: unmaintained Unicode tables of article_scraper, no known vulnerability" },
+  { id = "RUSTSEC-2025-0090", reason = "unic-emoji-char: unmaintained Unicode tables of article_scraper, no known vulnerability" },
+  { id = "RUSTSEC-2025-0098", reason = "unic-ucd-version: unmaintained Unicode tables of article_scraper, no known vulnerability" },
+]
+
+[licenses]
+# Lectern is GPL-3.0-or-later: every crate built into it must carry a license
+# compatible with the GPLv3. Add a license here only when a dependency needs
+# it, and never one the GPLv3 cannot absorb (GPL-2.0-only, proprietary, or the
+# old OpenSSL license, which aws-lc-sys carried before 0.39).
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-3-Clause",
+  "GPL-3.0-or-later",
+  "ISC",
+  "MIT",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Unicode-DFS-2016",
+  "Zlib",
+]
+confidence-threshold = 0.8
+
+# The workspace's own crates are checked too, so a crate without a valid
+# license field fails.
+[licenses.private]
+ignore = false
+
+[bans]
+# Duplicates come from the dependencies (`cargo tree -d`); they are reported,
+# not refused.
+multiple-versions = "warn"
+# A `*` version requirement is refused, except for the path dependencies
+# between the workspace's own unpublished crates.
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+# crates.io only: no other registry and no git dependency.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
