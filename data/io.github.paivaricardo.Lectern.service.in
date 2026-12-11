@@ -1,4 +1,4 @@
 [D-BUS Service]
 Name=@application_id@
-Exec=@bindir@/cauldron --gapplication-service
+Exec=@bindir@/lectern --gapplication-service
 

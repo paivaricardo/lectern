@@ -52,7 +52,7 @@ jobs:
     - uses: actions/checkout@v7
     - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
       with:
-        bundle: cauldron.flatpak
+        bundle: lectern.flatpak
         manifest-path: build-aux/io.github.paivaricardo.Lectern.Devel.json
         run-tests: true
         cache-key: flatpak-builder-${{ github.sha }}
