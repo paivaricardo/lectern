@@ -53,7 +53,18 @@
             "sources": [
                 {
                     "type": "dir",
-                    "path": "../"
+                    "path": "../",
+                    "skip": [
+                        ".git",
+                        "target",
+                        "_build",
+                        "build",
+                        "builddir",
+                        ".flatpak",
+                        ".flatpak-builder",
+                        "build-aux/app",
+                        "build-aux/.flatpak-builder"
+                    ]
                 }
             ]
         }
