@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
 
+use gettextrs::gettext;
 use gtk::prelude::*;
 use html_escape::encode_text;
 use relm4::{adw, gtk, ComponentParts, ComponentSender, SimpleComponent};
@@ -315,11 +316,11 @@ impl ArticleRenderer {
 
         if child_count == 0 {
             tracing::warn!("the article rendered no content");
-            let debug_label = gtk::Label::new(Some(
-                "Debug: No content rendered. Check terminal for HTML output.",
-            ));
-            debug_label.set_wrap(true);
-            self.content_box.append(&debug_label);
+            let empty_label =
+                gtk::Label::new(Some(&gettext("This article has no readable content")));
+            empty_label.set_wrap(true);
+            empty_label.add_css_class("dim-label");
+            self.content_box.append(&empty_label);
         }
     }
 
@@ -487,7 +488,7 @@ impl ArticleRenderer {
 
         if !img_url.is_empty() {
             let button = gtk::Button::builder()
-                .label("Load Image")
+                .label(gettext("Load Image"))
                 .halign(gtk::Align::Center)
                 .margin_top(20)
                 .margin_bottom(20)
@@ -498,7 +499,7 @@ impl ArticleRenderer {
 
             button.connect_clicked(move |btn| {
                 btn.set_sensitive(false);
-                btn.set_label("Loading...");
+                btn.set_label(&gettext("Loading…"));
 
                 let container_clone2 = container_clone.clone();
                 let url_for_load = url_owned.clone();
@@ -818,11 +819,13 @@ mod tests {
     fn test_set_content_empty() {
         let tester = ComponentTester::<ArticleRenderer>::launch(());
 
-        // Send empty HTML content - testing that it doesn't panic
         tester.send_input(ArticleRendererInput::SetContent("".to_string()));
         tester.process_events();
 
-        // If we get here without panicking, the test passed
+        assert!(tester
+            .find_label_with_text("This article has no readable content")
+            .is_some());
+        assert!(tester.find_label_containing_text("Debug").is_none());
     }
 
     #[gtk::test]
