@@ -34,7 +34,6 @@ pub struct ArticleRenderer {
     vadjustment: gtk::Adjustment,
 }
 
-#[derive(Debug)]
 pub enum ArticleRendererInput {
     SetTitle(String),
     SetContent(String),
@@ -44,6 +43,29 @@ pub enum ArticleRendererInput {
         time: f64,
         tags: Vec<String>,
     },
+}
+
+/// The HTML of `SetContent` shows as its length only: it is the article's
+/// text.
+impl std::fmt::Debug for ArticleRendererInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SetTitle(title) => f.debug_tuple("SetTitle").field(title).finish(),
+            Self::SetContent(html) => write!(f, "SetContent({} bytes)", html.len()),
+            Self::SetMetadata {
+                url,
+                description,
+                time,
+                tags,
+            } => f
+                .debug_struct("SetMetadata")
+                .field("url", url)
+                .field("description", description)
+                .field("time", time)
+                .field("tags", tags)
+                .finish(),
+        }
+    }
 }
 
 impl SimpleComponent for ArticleRenderer {
@@ -272,7 +294,7 @@ impl ArticleRenderer {
 
     /// What a log line says about a URL: its host and nothing else, since the
     /// path or the query of an image URL may carry a token.
-    fn log_host(url: &str) -> String {
+    pub(crate) fn log_host(url: &str) -> String {
         Self::extract_domain(url).unwrap_or_else(|| "unknown".to_owned())
     }
 
@@ -742,6 +764,15 @@ mod tests {
         // Test URL with subdomain
         let domain = ArticleRenderer::extract_domain("https://blog.example.com/post");
         assert_eq!(domain, Some("blog.example.com".to_string()));
+    }
+
+    #[test]
+    fn test_set_content_debug_shows_only_the_length() {
+        let input = ArticleRendererInput::SetContent("<p>Private text</p>".to_string());
+
+        let debug = format!("{input:?}");
+
+        assert_eq!(debug, "SetContent(19 bytes)");
     }
 
     #[test]

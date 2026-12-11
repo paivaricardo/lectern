@@ -31,6 +31,7 @@ use anyhow::Context;
 use article_scraper::{FtrConfigEntry, FullTextParser, Readability};
 use reqwest::Client;
 use std::collections::HashSet;
+use std::fmt;
 use url::Url;
 
 pub(super) struct App {
@@ -82,12 +83,26 @@ pub(super) enum AppMsg {
 #[derive(Debug)]
 pub(super) enum CommandMsg {
     RefreshedArticles(Vec<Article>),
-    ScrapedArticle(String),
-    ArticleFailed(anyhow::Error),
+    ScrapedArticle(ArticleHtml),
+    ArticleFailed {
+        /// The article's host, the only part of its URL a log line holds.
+        host: String,
+        error: anyhow::Error,
+    },
     ArticleArchived(String),
     OpenUrl(String),
     BookmarkAdded,
     Error(String),
+}
+
+/// An article's readable HTML. Its `Debug` output is the length only: the
+/// text is the user's reading, and messages are `Debug`.
+pub(super) struct ArticleHtml(String);
+
+impl fmt::Debug for ArticleHtml {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "ArticleHtml({} bytes)", self.0.len())
+    }
 }
 
 relm4::new_action_group!(pub(super) WindowActionGroup, "win");
@@ -435,8 +450,11 @@ impl Component for App {
 
                 sender.oneshot_command(async move {
                     match fetch_article(&Client::new(), &uri).await {
-                        Ok(html) => CommandMsg::ScrapedArticle(html),
-                        Err(error) => CommandMsg::ArticleFailed(error),
+                        Ok(html) => CommandMsg::ScrapedArticle(ArticleHtml(html)),
+                        Err(error) => CommandMsg::ArticleFailed {
+                            host: ArticleRenderer::log_host(&uri),
+                            error,
+                        },
                     }
                 });
             }
@@ -679,13 +697,17 @@ impl Component for App {
                     tracing::warn!(error = %e, "could not save the articles cache");
                 }
             }
-            CommandMsg::ScrapedArticle(html) => {
+            CommandMsg::ScrapedArticle(ArticleHtml(html)) => {
                 self.article_html = Some(html.clone());
                 self.article_renderer
                     .emit(ArticleRendererInput::SetContent(html));
             }
-            CommandMsg::ArticleFailed(error) => {
-                tracing::warn!(error = %format!("{error:#}"), "could not load the article");
+            CommandMsg::ArticleFailed { host, error } => {
+                tracing::warn!(
+                    %host,
+                    error = %format!("{error:#}"),
+                    "could not load the article"
+                );
                 // Not the previous article's text under this one's title.
                 self.article_html = None;
                 self.show_toast(&gettext("Failed to load article"), ERROR_TOAST_SECONDS);
@@ -1109,6 +1131,15 @@ needs real-looking content to pass.</p>
 
         mock.assert_async().await;
         assert!(html.contains("The first paragraph"), "{html}");
+    }
+
+    #[test]
+    fn test_scraped_article_debug_shows_only_the_length() {
+        let message = CommandMsg::ScrapedArticle(ArticleHtml("<p>Private text</p>".to_string()));
+
+        let debug = format!("{message:?}");
+
+        assert_eq!(debug, "ScrapedArticle(ArticleHtml(19 bytes))");
     }
 
     #[tokio::test]
