@@ -8,7 +8,7 @@
 //! error prints its URL, and its sources sometimes name the host (a TLS
 //! certificate issued for another name, say), so only its kind is kept.
 
-use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
+use encoding_rs::{Encoding, UTF_8, WINDOWS_1252, X_USER_DEFINED};
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE};
 use reqwest::{Client, ClientBuilder, StatusCode};
 use std::error::Error as _;
@@ -39,9 +39,14 @@ const TOTAL_TIMEOUT: Duration = Duration::from_secs(60);
 /// set when it downloaded the pages.
 pub const MAX_PAGE_BYTES: usize = 16 * 1024 * 1024;
 
-/// How far into a page a `<meta>` charset counts: the first 1024 bytes,
-/// where the HTML standard has browsers look for it.
+/// How far into a page a `<meta>` charset counts first: the first 1024
+/// bytes, where the HTML standard has browsers look for it.
 const META_CHARSET_BYTES: usize = 1024;
+
+/// How far into a page that is not valid UTF-8 a later `<meta>` charset
+/// still counts, up to the end of the `<head>`: legacy pages (Shift JIS,
+/// GBK, KOI8-R) sometimes declare theirs after a long head.
+const LATE_META_CHARSET_BYTES: usize = 64 * 1024;
 
 /// The client of every page download, built on first use and shared after.
 /// Its connections live on the runtime that opened them, and relm4 runs
@@ -303,20 +308,17 @@ fn is_media_type(text: &str) -> bool {
 /// Decodes a page to text, and says in which encoding, choosing it as a
 /// browser does: a byte order mark wins; then the charset of the
 /// Content-Type; then a `<meta>` charset in the first 1024 bytes; then UTF-8
-/// when the bytes are valid UTF-8, else windows-1252, the web's legacy
+/// when the bytes are valid UTF-8; then a `<meta>` charset later in the
+/// `<head>`, within its first 64 KiB; else windows-1252, the web's legacy
 /// default. As in reqwest's `Response::text`, a malformed sequence becomes
 /// U+FFFD.
 fn decode(body: &[u8], content_type: Option<&str>) -> (String, &'static Encoding) {
     let encoding = content_type
         .and_then(header_charset)
-        .or_else(|| meta_charset(body))
-        .unwrap_or_else(|| {
-            if std::str::from_utf8(body).is_ok() {
-                UTF_8
-            } else {
-                WINDOWS_1252
-            }
-        });
+        .or_else(|| meta_charset(body, META_CHARSET_BYTES))
+        .or_else(|| std::str::from_utf8(body).is_ok().then_some(UTF_8))
+        .or_else(|| meta_charset(body, LATE_META_CHARSET_BYTES))
+        .unwrap_or(WINDOWS_1252);
     // `decode` looks for a byte order mark first.
     let (text, used, _) = encoding.decode(body);
     (text.into_owned(), used)
@@ -335,13 +337,17 @@ fn header_charset(content_type: &str) -> Option<&'static Encoding> {
 }
 
 /// The known encoding that a `<meta charset>`, or a `<meta http-equiv>` with
-/// a `charset=` in its content, names in the first 1024 bytes of `body`.
+/// a `charset=` in its content, names in the first `max_bytes` of `body`,
+/// before the end of its `<head>` and outside its comments.
 ///
-/// UTF-16 there means UTF-8, as in browsers: markup that reads as ASCII is
-/// not UTF-16.
-fn meta_charset(body: &[u8]) -> Option<&'static Encoding> {
-    let head = body.get(..META_CHARSET_BYTES).unwrap_or(body);
-    let head = String::from_utf8_lossy(head).to_ascii_lowercase();
+/// As in browsers, UTF-16 there means UTF-8 (markup that reads as ASCII is
+/// not UTF-16), and x-user-defined means windows-1252.
+fn meta_charset(body: &[u8], max_bytes: usize) -> Option<&'static Encoding> {
+    let start = body.get(..max_bytes).unwrap_or(body);
+    let start = without_comments(&String::from_utf8_lossy(start).to_ascii_lowercase());
+    let head = start
+        .split_once("</head")
+        .map_or(start.as_str(), |(head, _)| head);
     head.split("<meta").skip(1).find_map(|tag| {
         let tag = tag.split_once('>').map_or(tag, |(tag, _)| tag);
         let (_, value) = tag.split_once("charset")?;
@@ -353,8 +359,26 @@ fn meta_charset(body: &[u8]) -> Option<&'static Encoding> {
         let end = value
             .find(|c: char| matches!(c, '"' | '\'' | ';' | '/') || c.is_ascii_whitespace())
             .unwrap_or(value.len());
-        Encoding::for_label(value.get(..end)?.as_bytes()).map(Encoding::output_encoding)
+        Encoding::for_label(value.get(..end)?.as_bytes()).map(|encoding| {
+            if encoding == X_USER_DEFINED {
+                WINDOWS_1252
+            } else {
+                encoding.output_encoding()
+            }
+        })
     })
+}
+
+/// `html` without its comments (`<!-- … -->`); one left open runs to the end.
+fn without_comments(html: &str) -> String {
+    let mut kept = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some((before, comment)) = rest.split_once("<!--") {
+        kept.push_str(before);
+        rest = comment.split_once("-->").map_or("", |(_, after)| after);
+    }
+    kept.push_str(rest);
+    kept
 }
 
 #[cfg(test)]
@@ -680,6 +704,38 @@ mod tests {
         assert_eq!(page, "<p>Olá, coração</p>");
     }
 
+    /// A page whose head declares its charset after 1024 bytes of other
+    /// markup, `meta` coming before `rest`.
+    fn page_with_a_late_meta(filler: usize, meta: &[u8], rest: &[u8]) -> Vec<u8> {
+        let mut page = b"<html><head><title>".to_vec();
+        page.extend(std::iter::repeat_n(b'x', filler));
+        page.extend_from_slice(b"</title>");
+        page.extend_from_slice(meta);
+        page.extend_from_slice(rest);
+        page
+    }
+
+    #[test]
+    fn test_decode_finds_a_late_meta_charset_in_a_legacy_page() {
+        // "日本" in Shift_JIS: not valid UTF-8.
+        let japanese = b"<body><p>\x93\xfa\x96\x7b</p></body>";
+        let shift_jis = b"<meta charset=\"Shift_JIS\"></head>";
+
+        let (text, encoding) = decode(&page_with_a_late_meta(2000, shift_jis, japanese), None);
+        assert_eq!(encoding.name(), "Shift_JIS");
+        assert!(text.ends_with("<p>日本</p></body>"), "{text}");
+
+        // After the head, or past the first 64 KiB, it does not count.
+        let in_the_body = page_with_a_late_meta(
+            2000,
+            b"</head>",
+            b"<body><meta charset=shift_jis><p>\x93\xfa</p></body>",
+        );
+        assert_eq!(decode(&in_the_body, None).1.name(), "windows-1252");
+        let too_late = page_with_a_late_meta(64 * 1024, shift_jis, japanese);
+        assert_eq!(decode(&too_late, None).1.name(), "windows-1252");
+    }
+
     #[test]
     fn test_only_html_passes_the_content_type_check() {
         let check = |value: &str| check_html(Some(&HeaderValue::from_str(value).unwrap()));
@@ -763,9 +819,24 @@ mod tests {
             ),
             (String::from("<meta charset=iso-8859-2><p>ą</p>"), "UTF-8")
         );
-        // A <meta> UTF-16 means UTF-8.
+        // A <meta> UTF-16 means UTF-8, and x-user-defined windows-1252.
         assert_eq!(decoded(b"<meta charset=utf-16><p>A</p>", None).1, "UTF-8");
-        // A <meta> past the first 1024 bytes does not count.
+        assert_eq!(
+            decoded("<meta charset=x-user-defined><p>ą</p>".as_bytes(), None).1,
+            "windows-1252"
+        );
+        // A <meta> in a comment does not count.
+        assert_eq!(
+            decoded(
+                b"<!-- <meta charset=koi8-r> --><meta charset=iso-8859-2><p>\xb1</p>",
+                None
+            ),
+            (
+                String::from("<!-- <meta charset=koi8-r> --><meta charset=iso-8859-2><p>ą</p>"),
+                "ISO-8859-2"
+            )
+        );
+        // A <meta> past the first 1024 bytes does not count for valid UTF-8.
         let mut late = vec![b' '; 1024];
         late.extend_from_slice(b"<meta charset=iso-8859-2><p>A</p>");
         assert_eq!(decoded(&late, None).1, "UTF-8");
