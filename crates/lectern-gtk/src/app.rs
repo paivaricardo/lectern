@@ -502,6 +502,10 @@ impl Component for App {
                         error = %format!("{error:#}"),
                         "could not clear the articles cache"
                     );
+                    self.show_toast(
+                        &gettext("Failed to remove cached articles"),
+                        ERROR_TOAST_SECONDS,
+                    );
                 }
                 self.tokens = None;
                 self.username = String::new();
