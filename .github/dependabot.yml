@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
 # SPDX-FileCopyrightText: 2026 Ricardo Paiva
 # SPDX-License-Identifier: X11 AND GPL-3.0-or-later
+#
+# Dependabot reads this file only from the default branch, so its pull
+# requests target main. They are never merged directly, because main takes
+# only whole stages: the manager ports each bump into the current stage-N
+# branch, then closes the pull request.
 
 version: 2
 updates:
