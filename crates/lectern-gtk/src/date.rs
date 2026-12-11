@@ -1,5 +1,6 @@
+// SPDX-FileCopyrightText: 2025-2026 Alessio Biancalana <alessio@dottorblaster.it>
 // SPDX-FileCopyrightText: 2026 Ricardo Paiva
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
 
 //! The translated words for the core's relative dates, shared by the sidebar
 //! cards and the article header.
