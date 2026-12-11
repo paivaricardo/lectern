@@ -84,8 +84,14 @@ pub(super) enum AppMsg {
 #[derive(Debug)]
 pub(super) enum CommandMsg {
     RefreshedArticles(Vec<Article>),
-    ScrapedArticle(ArticleHtml),
+    /// An article's HTML; `item_id` says which article, so that a late
+    /// answer for one no longer open is dropped.
+    ScrapedArticle {
+        item_id: String,
+        html: ArticleHtml,
+    },
     ArticleFailed {
+        item_id: String,
         /// The article's host, the only part of its URL a log line holds.
         host: String,
         error: anyhow::Error,
@@ -437,7 +443,7 @@ impl Component for App {
             AppMsg::ArticleSelected(title, uri, item_id, description, time, tags) => {
                 self.article_title = Some(title.clone());
                 self.article_uri = Some(uri.clone());
-                self.article_item_id = Some(item_id);
+                self.article_item_id = Some(item_id.clone());
 
                 self.article_renderer
                     .emit(ArticleRendererInput::SetTitle(title));
@@ -452,8 +458,12 @@ impl Component for App {
 
                 sender.oneshot_command(async move {
                     match fetch_article(&Client::new(), &uri).await {
-                        Ok(html) => CommandMsg::ScrapedArticle(ArticleHtml(html)),
+                        Ok(html) => CommandMsg::ScrapedArticle {
+                            item_id,
+                            html: ArticleHtml(html),
+                        },
                         Err(error) => CommandMsg::ArticleFailed {
+                            item_id,
                             host: ArticleRenderer::log_host(&uri),
                             error,
                         },
@@ -718,20 +728,33 @@ impl Component for App {
                     tracing::warn!(error = %e, "could not save the articles cache");
                 }
             }
-            CommandMsg::ScrapedArticle(ArticleHtml(html)) => {
-                self.article_html = Some(html.clone());
-                self.article_renderer
-                    .emit(ArticleRendererInput::SetContent(html));
+            CommandMsg::ScrapedArticle {
+                item_id,
+                html: ArticleHtml(html),
+            } => {
+                if self.is_open(&item_id) {
+                    self.article_html = Some(html.clone());
+                    self.article_renderer
+                        .emit(ArticleRendererInput::SetContent(html));
+                } else {
+                    tracing::debug!("dropped an article that is no longer open");
+                }
             }
-            CommandMsg::ArticleFailed { host, error } => {
+            CommandMsg::ArticleFailed {
+                item_id,
+                host,
+                error,
+            } => {
                 tracing::warn!(
                     %host,
                     error = %format!("{error:#}"),
                     "could not load the article"
                 );
-                // Not the previous article's text under this one's title.
-                self.article_html = None;
-                self.show_toast(&gettext("Failed to load article"), ERROR_TOAST_SECONDS);
+                if self.is_open(&item_id) {
+                    // Not the previous article's text under this one's title.
+                    self.article_html = None;
+                    self.show_toast(&gettext("Failed to load article"), ERROR_TOAST_SECONDS);
+                }
             }
             CommandMsg::ArticleArchived(item_id) => {
                 self.all_articles.retain(|a| a.item_id != item_id);
@@ -790,6 +813,11 @@ impl App {
             .timeout(seconds)
             .build();
         self.toaster.add_toast(toast);
+    }
+
+    /// Whether the article `item_id` is the one open now.
+    fn is_open(&self, item_id: &str) -> bool {
+        self.article_item_id.as_deref() == Some(item_id)
     }
 
     fn filter_articles(&self) -> Vec<Article> {
@@ -1188,11 +1216,17 @@ needs real-looking content to pass.</p>
 
     #[test]
     fn test_scraped_article_debug_shows_only_the_length() {
-        let message = CommandMsg::ScrapedArticle(ArticleHtml("<p>Private text</p>".to_string()));
+        let message = CommandMsg::ScrapedArticle {
+            item_id: "42".to_string(),
+            html: ArticleHtml("<p>Private text</p>".to_string()),
+        };
 
         let debug = format!("{message:?}");
 
-        assert_eq!(debug, "ScrapedArticle(ArticleHtml(19 bytes))");
+        assert_eq!(
+            debug,
+            r#"ScrapedArticle { item_id: "42", html: ArticleHtml(19 bytes) }"#
+        );
     }
 
     /// Checks that `result` failed at the step `step` names, and that no
