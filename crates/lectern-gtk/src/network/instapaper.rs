@@ -388,14 +388,14 @@ pub async fn add_bookmark(
 ) -> Result<InstapaperBookmark, InstapaperError> {
     let api_url = format!("{BASE_URL}/api/1/bookmarks/add");
 
-    let tags_str = if !tags.is_empty() {
+    let tags_str = if tags.is_empty() {
+        String::new()
+    } else {
         let tags_json: Vec<serde_json::Value> = tags
             .iter()
             .map(|t| serde_json::json!({"name": t}))
             .collect();
         serde_json::to_string(&tags_json).unwrap()
-    } else {
-        String::new()
     };
 
     let request = BookmarkAddRequest {
@@ -1018,14 +1018,14 @@ mod tests {
     ) -> Result<InstapaperBookmark, InstapaperError> {
         let api_url = format!("{base_url}/api/1/bookmarks/add");
 
-        let tags_str = if !tags.is_empty() {
+        let tags_str = if tags.is_empty() {
+            String::new()
+        } else {
             let tags_json: Vec<serde_json::Value> = tags
                 .iter()
                 .map(|t| serde_json::json!({"name": t}))
                 .collect();
             serde_json::to_string(&tags_json).unwrap()
-        } else {
-            String::new()
         };
 
         let request = BookmarkAddRequest {

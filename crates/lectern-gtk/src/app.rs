@@ -362,10 +362,7 @@ impl Component for App {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let tokens = match token::read_tokens() {
-            Ok(t) => Some(t),
-            Err(_) => None,
-        };
+        let tokens = token::read_tokens().ok();
 
         let username = String::new();
 
@@ -621,7 +618,7 @@ impl Component for App {
                         let client = instapaper::client();
                         let bookmark_id: i64 = item_id.parse().unwrap_or(0);
                         match instapaper::archive_bookmark(&client, &tokens, bookmark_id).await {
-                            Ok(_) => CommandMsg::ArticleArchived(item_id),
+                            Ok(()) => CommandMsg::ArticleArchived(item_id),
                             Err(e) => {
                                 tracing::warn!(error = %e, "could not archive the article");
                                 CommandMsg::Error(format!(
