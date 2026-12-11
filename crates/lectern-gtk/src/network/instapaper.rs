@@ -2,6 +2,15 @@
 // SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
 
+// The v1 Instapaper client leaves in Stage 3; until then its panics stay as
+// they are. They cannot fire: the OAuth header is ASCII, and a list of JSON
+// objects always serializes.
+#![expect(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "the v1 Instapaper client leaves in Stage 3"
+)]
+
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};

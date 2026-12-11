@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2024-2025 Alessio Biancalana <alessio@dottorblaster.it>
+// SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
 
 use crate::config::APP_ID;
@@ -18,7 +19,7 @@ pub struct TokenPair {
 pub fn save_tokens(tokens: &TokenPair) -> Result<()> {
     let mut path = glib::user_data_dir();
     path.push(APP_ID);
-    std::fs::create_dir_all(&path).expect("Could not create directory.");
+    std::fs::create_dir_all(&path)?;
     path.push("tokens.json");
 
     let json = serde_json::to_string(tokens)?;
