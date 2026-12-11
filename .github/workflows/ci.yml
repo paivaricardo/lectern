@@ -87,13 +87,14 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: cargo fmt --all -- --check
 
-      # Rule 8 of AGENTS.md. cargo tree only reads the metadata, and --locked
-      # also fails on an out-of-date Cargo.lock. The names are matched from
-      # their start: gtk4, glib-sys and cairo-rs are caught, region is not.
+      # Rule 8 of AGENTS.md. cargo tree only reads the metadata; --target all
+      # includes the dependencies of every platform, and --locked also fails
+      # on an out-of-date Cargo.lock. The names are matched from their start:
+      # gtk4, glib-sys and cairo-rs are caught, region is not.
       - name: Check that the core does not depend on the GUI stack
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
-          deps=$(cargo tree --locked -p lectern-core -e normal,build --prefix none --format '{p}' | awk '{print $1}' | sort -u)
+          deps=$(cargo tree --locked -p lectern-core -e normal,build --target all --prefix none --format '{p}' | awk '{print $1}' | sort -u)
           gui='^(adw|cairo|gdk|gio|glib|gobject|graphene|gsk|gtk|javascriptcore|libadwaita|pango|relm4|webkit)'
           if offenders=$(printf '%s\n' "$deps" | grep -E "$gui"); then
             echo "::error title=Core independence::lectern-core must not depend on GTK, GLib, GIO, relm4, WebKit or the rest of the GUI stack, but its tree has: ${offenders//$'\n'/, }"
