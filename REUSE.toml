@@ -16,14 +16,15 @@ SPDX-FileCopyrightText = [
 ]
 SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
 
-# JSON has no comments.
+# JSON has no comments. The manifest started from the GTK Rust template.
 [[annotations]]
 path = "build-aux/io.github.paivaricardo.Lectern.Devel.json"
 SPDX-FileCopyrightText = [
+  "2019 Bilal Elmoussaoui",
   "2024-2026 Alessio Biancalana <alessio@dottorblaster.it>",
   "2026 Ricardo Paiva",
 ]
-SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
+SPDX-License-Identifier = "X11 AND Apache-2.0 AND GPL-3.0-or-later"
 
 # Screenshots inherited from Cauldron.
 [[annotations]]

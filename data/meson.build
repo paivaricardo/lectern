@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
 # SPDX-FileCopyrightText: 2024 Alessio Biancalana <alessio@dottorblaster.it>
-# SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
+# SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
 
 subdir('icons')
 subdir('resources')
