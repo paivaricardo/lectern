@@ -454,7 +454,10 @@ impl Component for App {
                 self.login_dialog = Some(login_dialog);
             }
             AppMsg::LoginCompleted(tokens, username) => {
-                let _ = token::save_tokens(&tokens);
+                if let Err(error) = token::save_tokens(&tokens) {
+                    tracing::warn!(error = %format!("{error:#}"), "could not save the login");
+                    self.show_toast(&gettext("Failed to save login"), ERROR_TOAST_SECONDS);
+                }
                 self.tokens = Some(tokens);
                 self.username = username;
                 self.login_dialog = None;
@@ -464,8 +467,22 @@ impl Component for App {
                 self.login_dialog = None;
             }
             AppMsg::Logout => {
-                let _ = token::clear_tokens();
-                let _ = articles::clear_articles();
+                if let Err(error) = token::clear_tokens() {
+                    tracing::warn!(
+                        error = %format!("{error:#}"),
+                        "could not remove the saved login"
+                    );
+                    self.show_toast(
+                        &gettext("Failed to remove saved login"),
+                        ERROR_TOAST_SECONDS,
+                    );
+                }
+                if let Err(error) = articles::clear_articles() {
+                    tracing::warn!(
+                        error = %format!("{error:#}"),
+                        "could not clear the articles cache"
+                    );
+                }
                 self.tokens = None;
                 self.username = String::new();
                 self.sidebar_section.remove_all();
@@ -497,11 +514,14 @@ impl Component for App {
                                     crate::article::parse_instapaper_response(bookmarks);
                                 CommandMsg::RefreshedArticles(parsed_entries)
                             }
-                            Err(e) => CommandMsg::Error(format!(
-                                "{}: {}",
-                                gettext("Failed to refresh articles"),
-                                e
-                            )),
+                            Err(e) => {
+                                tracing::warn!(error = %e, "could not refresh the articles");
+                                CommandMsg::Error(format!(
+                                    "{}: {}",
+                                    gettext("Failed to refresh articles"),
+                                    e
+                                ))
+                            }
                         }
                     });
                 }
@@ -515,11 +535,14 @@ impl Component for App {
                         let bookmark_id: i64 = item_id.parse().unwrap_or(0);
                         match instapaper::archive_bookmark(&client, &tokens, bookmark_id).await {
                             Ok(_) => CommandMsg::ArticleArchived(item_id),
-                            Err(e) => CommandMsg::Error(format!(
-                                "{}: {}",
-                                gettext("Failed to archive article"),
-                                e
-                            )),
+                            Err(e) => {
+                                tracing::warn!(error = %e, "could not archive the article");
+                                CommandMsg::Error(format!(
+                                    "{}: {}",
+                                    gettext("Failed to archive article"),
+                                    e
+                                ))
+                            }
                         }
                     });
                 }
@@ -565,11 +588,14 @@ impl Component for App {
                         let client = instapaper::client();
                         match instapaper::add_bookmark(&client, &tokens, &url, &tags).await {
                             Ok(_) => CommandMsg::BookmarkAdded,
-                            Err(e) => CommandMsg::Error(format!(
-                                "{}: {}",
-                                gettext("Failed to add bookmark"),
-                                e
-                            )),
+                            Err(e) => {
+                                tracing::warn!(error = %e, "could not add the bookmark");
+                                CommandMsg::Error(format!(
+                                    "{}: {}",
+                                    gettext("Failed to add bookmark"),
+                                    e
+                                ))
+                            }
                         }
                     });
                 }
@@ -711,7 +737,9 @@ impl Component for App {
                 tags: a.tags.clone(),
             })
             .collect();
-        let _ = articles::save_articles(&current_articles);
+        if let Err(error) = articles::save_articles(&current_articles) {
+            tracing::warn!(error = %format!("{error:#}"), "could not save the articles cache");
+        }
 
         widgets.save_window_size().unwrap();
     }
