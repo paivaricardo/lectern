@@ -29,7 +29,6 @@ SPDX-License-Identifier = "X11 AND Apache-2.0 AND GPL-3.0-or-later"
 # Screenshots inherited from Cauldron.
 [[annotations]]
 path = [
-  "data/resources/screenshots/screenshot1.png",
   "data/resources/screenshots/screenshot2.png",
   "data/resources/screenshots/screenshot3.png",
 ]
