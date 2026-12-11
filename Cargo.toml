@@ -16,14 +16,36 @@ license = "GPL-3.0-or-later"
 edition = "2021"
 publish = false
 
-# Warnings only for now; the lint tasks of Stage 1 widen the list and turn
-# them into errors.
+# Every crate opts in with `[lints] workspace = true`. Clippy's warnings do not
+# fail `make lint` yet: TAR-015 to TAR-018 fix them, and TAR-018 turns the
+# panic and print lints below into errors. clippy.toml allows unwrap, expect,
+# panic, print and dbg in tests.
 [workspace.lints.rust]
-unsafe_code = "warn"
+unsafe_code = "forbid"
 
 [workspace.lints.clippy]
-dbg_macro = "warn"
+# The groups go first (priority -1), so the single lints below override them.
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# No panic in shipped code: errors are values, handled or shown to the user.
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
 todo = "warn"
+# Output goes through tracing, never straight to stdout or stderr.
+print_stdout = "warn"
+print_stderr = "warn"
+dbg_macro = "warn"
+# Pedantic lints left out, on purpose:
+# - Lectern publishes no API documentation, so the `# Errors` and `# Panics`
+#   sections would only repeat the code; the core's errors are typed enums
+#   whose variants say what went wrong, and panics are linted above.
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+# Lectern is an application: the only callers of its functions live in this
+# workspace, and `#[must_use]` on every pure function and getter is noise.
+# Results and the types that matter are must_use already.
+must_use_candidate = "allow"
 
 # Cargo only reads profiles from the workspace root.
 [profile.release]
