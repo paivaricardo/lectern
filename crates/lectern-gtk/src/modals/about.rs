@@ -69,7 +69,8 @@ impl SimpleComponent for AboutDialog {
         let widgets = root.clone();
         // Only present the dialog if we're not in a test environment
         if !cfg!(test) {
-            widgets.present(Some(&relm4::main_application().windows()[0]));
+            // The first window, if any: an index panics on an empty list.
+            widgets.present(relm4::main_application().windows().first());
         }
 
         ComponentParts { model, widgets }

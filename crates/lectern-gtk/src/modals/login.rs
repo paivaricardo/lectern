@@ -174,7 +174,8 @@ impl Component for LoginDialog {
 
         // Only present the dialog if we're not in a test environment
         if !cfg!(test) {
-            root.present(Some(&relm4::main_application().windows()[0]));
+            // The first window, if any: an index panics on an empty list.
+            root.present(relm4::main_application().windows().first());
         }
 
         ComponentParts { model, widgets }
