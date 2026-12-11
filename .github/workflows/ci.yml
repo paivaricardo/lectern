@@ -187,14 +187,19 @@ jobs:
           restore-keys: clippy-and-tests-rust-${{ steps.rust.outputs.version }}-
 
       - name: Build
+        id: build
         run: make build
 
-      # The clippy line of `make lint`. Its warnings do not fail the job yet:
-      # TAR-018 adds -D warnings there.
+      # Clippy and the tests both run after a good build, so that a clippy
+      # error (a deny lint) does not hide the tests' result. This is the
+      # clippy line of `make lint`; its warnings do not fail the job yet
+      # (TAR-018 adds -D warnings there).
       - name: Run clippy
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: make cargo ARGS='clippy --workspace --all-targets'
 
       - name: Run the tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: make test
 
   flatpak:
