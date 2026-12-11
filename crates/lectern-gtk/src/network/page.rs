@@ -695,19 +695,29 @@ mod tests {
         }
     }
 
+    /// Reads what `stream` receives until its peer closes it or goes quiet
+    /// for a moment.
+    fn drain(stream: &mut std::net::TcpStream) {
+        let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
+        let mut buffer = [0; 4096];
+        while matches!(std::io::Read::read(stream, &mut buffer), Ok(read) if read > 0) {}
+    }
+
     #[tokio::test]
     async fn test_download_says_when_the_secure_connection_fails() {
-        // A server that answers a TLS handshake in plain HTTP.
+        // A server that answers a TLS handshake in plain HTTP. It reads all
+        // the client sends (the ClientHello, then any alert, until the
+        // close): closing with unread data would send a reset instead.
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         std::thread::spawn(move || {
             for mut stream in listener.incoming().take(3).flatten() {
-                let mut hello = [0; 512];
-                let _ = std::io::Read::read(&mut stream, &mut hello);
+                drain(&mut stream);
                 let _ = std::io::Write::write_all(
                     &mut stream,
                     b"HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\n\r\n",
                 );
+                drain(&mut stream);
             }
         });
         let url = Url::parse(&format!("https://{address}/private/page")).unwrap();
