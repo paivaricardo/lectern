@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-10 22:32-0300\n"
-"PO-Revision-Date: 2026-12-10 22:33-0300\n"
+"PO-Revision-Date: 2026-12-10 22:34-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
 "Language: pt_BR\n"
@@ -113,7 +113,7 @@ msgstr "_Sobre o Lectern"
 
 #: src/app.rs:106
 msgid "_Logout"
-msgstr "_Sair"
+msgstr "Sair da _conta"
 
 #: src/app.rs:135
 msgid "Search articles..."
@@ -141,7 +141,7 @@ msgstr "Selecione um artigo"
 
 #: src/app.rs:324 src/app.rs:476 src/app.rs:624
 msgid "All"
-msgstr "Todos"
+msgstr "Todas"
 
 #: src/app.rs:494
 msgid "Failed to refresh articles"
@@ -221,7 +221,7 @@ msgstr "Falha ao entrar"
 
 #: src/modals/add_bookmark.rs:52 src/modals/add_bookmark.rs:61
 msgid "Add Bookmark"
-msgstr "Adicionar Marcador"
+msgstr "Adicionar marcador"
 
 #: src/modals/add_bookmark.rs:72
 msgid "URL"
