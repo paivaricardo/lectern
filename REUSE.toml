@@ -84,3 +84,10 @@ SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
 path = ["design/**/*.png"]
 SPDX-FileCopyrightText = "2026 Ricardo Paiva"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The insta snapshots of the core's tests: insta writes each one whole, so it
+# cannot keep a header.
+[[annotations]]
+path = ["crates/lectern-core/src/**/snapshots/*.snap"]
+SPDX-FileCopyrightText = "2026 Ricardo Paiva"
+SPDX-License-Identifier = "GPL-3.0-or-later"

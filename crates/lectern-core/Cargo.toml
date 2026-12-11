@@ -4,6 +4,9 @@
 # Everything in Lectern that is not a screen. It never depends on GTK, GLib,
 # GIO, relm4 or WebKit, and holds no text for the user, so that any interface
 # can reuse it.
+#
+# Every dependency of Stage 3 is declared here at once, by the contract
+# (TAR-036), so that the parallel tasks never edit this file.
 [package]
 name = "lectern-core"
 version.workspace = true
@@ -16,10 +19,72 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# HTML cleaned (ammonia) and turned into Markdown (htmd), TAR-040.
+ammonia = "4.2.6"
+htmd = "0.7.0"
+# Local extraction of an article (TAR-041), and the charset of a downloaded
+# page, at the versions lectern-gtk already uses.
+article_scraper = "4.0.0"
+encoding_rs = "0.8.34"
 chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+# The XDG folders of the database and the image cache (the facade, TAR-060).
+directories = "6.0.0"
+# Instants and dates (DEC-049); `serde` reads the API's Unix seconds.
+jiff = { version = "1.1.1", features = ["serde"] }
+# The keyring (TAR-045): the Secret portal's file inside the Flatpak sandbox,
+# the Secret Service outside it. Pure-Rust crypto, no OpenSSL.
+oo7 = { version = "0.7.3", default-features = false, features = ["tokio", "native_crypto"] }
+# The API v2 client and the downloads: JSON bodies, the upload's multipart
+# form and query strings. The default features are lectern-gtk's too (rustls
+# on aws-lc-rs, no OpenSSL), so the lock keeps one TLS stack.
+reqwest = { version = "0.13.5", features = ["json", "multipart", "query"], default-features = true }
+# The library: SQLite built in, with FTS5, and its migrations. rusqlite stays
+# at 0.43 until rusqlite_migration (2.9.0 is the latest) accepts 0.44: two
+# versions cannot both link SQLite.
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+rusqlite_migration = "2.9.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+# The file names of the image cache (TAR-042).
+sha2 = "0.11.3"
 # The typed errors of the core.
 thiserror = "2.0.11"
+# Only what the core uses: channels (`sync`), waits and intervals (`time`),
+# and the tasks the facade and the prefetch spawn (`rt`). The runtime itself
+# belongs to the interface.
+tokio = { version = "1.54.1", default-features = false, features = ["rt", "sync", "time"] }
+tracing = "0.1.44"
+url = "2.5.9"
+# The language of an article's text (TAR-043).
+whatlang = "0.18.0"
+# Clears a secret's value from memory when it is dropped.
+zeroize = "1.9.2"
 
-# Declared ahead of the first typed error.
+[dev-dependencies]
+# Snapshots of HTML turned into Markdown (TAR-040).
+insta = "1.49.0"
+# A fake HTTP server for the API client and the downloads.
+mockito = "1.7.2"
+tempfile = "3.27.0"
+# `#[tokio::test]`, on one thread or several, and a paused clock for the
+# retries (`test-util`).
+tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "test-util"] }
+
+# Declared by the Stage 3 contract (TAR-036); the manager removes each entry
+# when the task that uses it is integrated.
 [package.metadata.cargo-machete]
-ignored = ["thiserror"]
+ignored = [
+  "ammonia",
+  "article_scraper",
+  "directories",
+  "encoding_rs",
+  "htmd",
+  "insta",
+  "mockito",
+  "oo7",
+  "sha2",
+  "tempfile",
+  "tracing",
+  "url",
+  "whatlang",
+]
