@@ -328,7 +328,7 @@ impl ArticleRenderer {
         let mut found_elements = false;
 
         for element in document.select(&BODY_CHILDREN) {
-            if let Some(widget) = self.element_to_widget(element) {
+            if let Some(widget) = Self::element_to_widget(element) {
                 self.content_box.append(&widget);
                 found_elements = true;
             }
@@ -336,7 +336,7 @@ impl ArticleRenderer {
 
         if !found_elements {
             for element in document.select(&ROOT_CHILDREN) {
-                if let Some(widget) = self.element_to_widget(element) {
+                if let Some(widget) = Self::element_to_widget(element) {
                     self.content_box.append(&widget);
                     found_elements = true;
                 }
@@ -345,33 +345,33 @@ impl ArticleRenderer {
 
         if !found_elements {
             for element in document.select(&BLOCKS) {
-                if let Some(widget) = self.element_to_widget(element) {
+                if let Some(widget) = Self::element_to_widget(element) {
                     self.content_box.append(&widget);
                 }
             }
         }
     }
 
-    fn element_to_widget(&self, element: ElementRef) -> Option<gtk::Widget> {
+    fn element_to_widget(element: ElementRef) -> Option<gtk::Widget> {
         match element.value().name() {
-            "h1" => Some(self.create_heading(element, 1).upcast()),
-            "h2" => Some(self.create_heading(element, 2).upcast()),
-            "h3" => Some(self.create_heading(element, 3).upcast()),
-            "h4" => Some(self.create_heading(element, 4).upcast()),
-            "h5" => Some(self.create_heading(element, 5).upcast()),
-            "h6" => Some(self.create_heading(element, 6).upcast()),
-            "p" => Some(self.create_paragraph(element).upcast()),
-            "pre" => Some(self.create_code_block(element).upcast()),
-            "blockquote" => Some(self.create_blockquote(element).upcast()),
-            "ul" => Some(self.create_list(element, false).upcast()),
-            "ol" => Some(self.create_list(element, true).upcast()),
-            "img" => Some(self.create_image(element).upcast()),
+            "h1" => Some(Self::create_heading(element, 1).upcast()),
+            "h2" => Some(Self::create_heading(element, 2).upcast()),
+            "h3" => Some(Self::create_heading(element, 3).upcast()),
+            "h4" => Some(Self::create_heading(element, 4).upcast()),
+            "h5" => Some(Self::create_heading(element, 5).upcast()),
+            "h6" => Some(Self::create_heading(element, 6).upcast()),
+            "p" => Some(Self::create_paragraph(element).upcast()),
+            "pre" => Some(Self::create_code_block(element).upcast()),
+            "blockquote" => Some(Self::create_blockquote(element).upcast()),
+            "ul" => Some(Self::create_list(element, false).upcast()),
+            "ol" => Some(Self::create_list(element, true).upcast()),
+            "img" => Some(Self::create_image(element).upcast()),
             _ => None,
         }
     }
 
-    fn create_heading(&self, element: ElementRef, level: u8) -> gtk::Label {
-        let text = self.extract_text_with_formatting(element);
+    fn create_heading(element: ElementRef, level: u8) -> gtk::Label {
+        let text = Self::extract_text_with_formatting(element);
         let label = gtk::Label::builder()
             .label(&text)
             .use_markup(true)
@@ -384,8 +384,8 @@ impl ArticleRenderer {
         label
     }
 
-    fn create_paragraph(&self, element: ElementRef) -> gtk::Label {
-        let text = self.extract_text_with_formatting(element);
+    fn create_paragraph(element: ElementRef) -> gtk::Label {
+        let text = Self::extract_text_with_formatting(element);
         let label = gtk::Label::builder()
             .label(&text)
             .use_markup(true)
@@ -398,7 +398,7 @@ impl ArticleRenderer {
         label
     }
 
-    fn create_code_block(&self, element: ElementRef) -> gtk::Box {
+    fn create_code_block(element: ElementRef) -> gtk::Box {
         let code_text = element.text().collect::<String>();
 
         let buffer = gtk::TextBuffer::builder().text(&code_text).build();
@@ -418,7 +418,7 @@ impl ArticleRenderer {
         container
     }
 
-    fn create_blockquote(&self, element: ElementRef) -> gtk::Box {
+    fn create_blockquote(element: ElementRef) -> gtk::Box {
         let container = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .spacing(8)
@@ -428,7 +428,7 @@ impl ArticleRenderer {
 
         for child in element.children() {
             if let Some(child_element) = ElementRef::wrap(child) {
-                if let Some(widget) = self.element_to_widget(child_element) {
+                if let Some(widget) = Self::element_to_widget(child_element) {
                     container.append(&widget);
                 }
             }
@@ -437,7 +437,7 @@ impl ArticleRenderer {
         container
     }
 
-    fn create_list(&self, element: ElementRef, ordered: bool) -> gtk::Box {
+    fn create_list(element: ElementRef, ordered: bool) -> gtk::Box {
         let container = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .spacing(4)
@@ -461,7 +461,7 @@ impl ArticleRenderer {
             bullet.add_css_class("article-text");
             item_box.append(&bullet);
 
-            let text = self.extract_text_with_formatting(li);
+            let text = Self::extract_text_with_formatting(li);
             let content = gtk::Label::builder()
                 .label(&text)
                 .use_markup(true)
@@ -480,7 +480,7 @@ impl ArticleRenderer {
         container
     }
 
-    fn create_image(&self, element: ElementRef) -> gtk::Box {
+    fn create_image(element: ElementRef) -> gtk::Box {
         let img_url = element.value().attr("src").unwrap_or("").to_string();
 
         let container = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -631,7 +631,7 @@ impl ArticleRenderer {
         Ok(texture)
     }
 
-    fn extract_text_with_formatting(&self, element: ElementRef) -> String {
+    fn extract_text_with_formatting(element: ElementRef) -> String {
         let mut result = String::new();
 
         for child in element.children() {
@@ -645,12 +645,12 @@ impl ArticleRenderer {
                         match tag_name {
                             "strong" | "b" => {
                                 result.push_str("<b>");
-                                result.push_str(&self.extract_text_with_formatting(child_element));
+                                result.push_str(&Self::extract_text_with_formatting(child_element));
                                 result.push_str("</b>");
                             }
                             "em" | "i" => {
                                 result.push_str("<i>");
-                                result.push_str(&self.extract_text_with_formatting(child_element));
+                                result.push_str(&Self::extract_text_with_formatting(child_element));
                                 result.push_str("</i>");
                             }
                             "code" => {
@@ -664,14 +664,14 @@ impl ArticleRenderer {
                                     result.push_str("<a href=\"");
                                     result.push_str(&encode_text(href));
                                     result.push_str("\">");
-                                    result.push_str(
-                                        &self.extract_text_with_formatting(child_element),
-                                    );
+                                    result.push_str(&Self::extract_text_with_formatting(
+                                        child_element,
+                                    ));
                                     result.push_str("</a>");
                                 } else {
-                                    result.push_str(
-                                        &self.extract_text_with_formatting(child_element),
-                                    );
+                                    result.push_str(&Self::extract_text_with_formatting(
+                                        child_element,
+                                    ));
                                 }
                             }
                             _ => {
@@ -759,6 +759,18 @@ mod tests {
         assert_eq!(
             desc_label.unwrap().text().as_str(),
             "A sample article description"
+        );
+    }
+
+    #[test]
+    fn test_link_markup_keeps_the_text_and_escapes_the_address() {
+        let html = Html::parse_fragment(
+            r#"<p>See <a href="https://example.com/?a=1&b=2">the <b>notes</b></a>.</p>"#,
+        );
+        let paragraph = html.select(&selector("p")).next().unwrap();
+        assert_eq!(
+            ArticleRenderer::extract_text_with_formatting(paragraph),
+            r#"See <a href="https://example.com/?a=1&amp;b=2">the <b>notes</b></a>."#
         );
     }
 
