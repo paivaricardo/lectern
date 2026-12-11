@@ -1,6 +1,6 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2024 Alessio Biancalana <alessio@dottorblaster.it>
-# SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2018-2021 Fractal Contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Source: https://gitlab.gnome.org/GNOME/fractal/blob/master/hooks/pre-commit.hook
 
