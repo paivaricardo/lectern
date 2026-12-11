@@ -43,21 +43,74 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  rustfmt:
-    name: Rustfmt
-    runs-on: ubuntu-latest
+  # The checks of `make lint` that need no GTK: none of them compiles.
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rs/toolchain@v1
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          profile: minimal
-          toolchain: stable
-          override: true
+          persist-credentials: false
+
+      # The Rust of the SDK's rust-stable extension, which `make` uses, so
+      # that rustfmt formats as it does on the desktop. When Flathub moves
+      # that extension to a new Rust, move this line with it.
+      - name: Install Rust 1.98.0 with rustfmt
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.98.0
           components: rustfmt
-      - name: Create blank versions of configured file
-        run: echo -e "" >> crates/lectern-gtk/src/config.rs
-      - name: Run cargo fmt
+
+      # The versions `make lint` uses. install-action checks their SHA-256
+      # and, with no fallback, never builds them from source.
+      - name: Install cargo-deny and cargo-machete
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: cargo-deny@0.22.3,cargo-machete@0.10.1
+          fallback: none
+
+      # Meson generates config.rs (`make build` does it); rustfmt only needs
+      # the module file to exist. Git ignores the file, and so does reuse.
+      - name: Create an empty config.rs
+        id: setup
+        run: touch crates/lectern-gtk/src/config.rs
+
+      # Each check below runs even when an earlier one fails, so that one run
+      # reports every problem.
+      - name: Check the formatting
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: cargo fmt --all -- --check
+
+      # Rule 8 of AGENTS.md. cargo tree only reads the metadata, and --locked
+      # also fails on an out-of-date Cargo.lock. The names are matched from
+      # their start: gtk4, glib-sys and cairo-rs are caught, region is not.
+      - name: Check that the core does not depend on the GUI stack
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          deps=$(cargo tree --locked -p lectern-core -e normal,build --prefix none --format '{p}' | awk '{print $1}' | sort -u)
+          gui='^(adw|cairo|gdk|gio|glib|gobject|graphene|gsk|gtk|javascriptcore|libadwaita|pango|relm4|webkit)'
+          if offenders=$(printf '%s\n' "$deps" | grep -E "$gui"); then
+            echo "::error title=Core independence::lectern-core must not depend on GTK, GLib, GIO, relm4, WebKit or the rest of the GUI stack, but its tree has: ${offenders//$'\n'/, }"
+            exit 1
+          fi
+          printf 'lectern-core depends on no GUI crate. Its normal and build dependencies:\n%s\n' "$deps"
+
+      # The advisories come from the RustSec database at run time, so this
+      # check can fail without any change to the code (see deny.toml).
+      - name: Check advisories, licenses, bans and sources
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: cargo deny check
+
+      - name: Check for unused dependencies
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: cargo machete --with-metadata
+
+      # reuse 6.3.0, as in `make lint`, in a throwaway virtualenv.
+      - name: Check REUSE compliance
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pipx run --spec reuse==6.3.0 reuse lint
 
   test:
     name: Tests
