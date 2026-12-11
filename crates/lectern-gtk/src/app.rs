@@ -71,7 +71,11 @@ pub(super) enum AppMsg {
     ArchiveArticle,
     CopyArticleUrl,
     OpenArticle,
-    OpenArticleFailed(glib::Error),
+    /// The browser did not open; `domain` is the GLib error domain, the
+    /// only part of the error kept (its message may hold the URL).
+    OpenArticleFailed {
+        domain: String,
+    },
     ShowAddBookmarkDialog,
     AddBookmarkCompleted(String, Vec<String>),
     AddBookmarkCancelled,
@@ -645,25 +649,19 @@ impl Component for App {
                         Some(root),
                         gio::Cancellable::NONE,
                         move |result| {
-                            if let Err(error) = result {
-                                sender.input(AppMsg::OpenArticleFailed(error));
+                            if let Some(domain) = result.err().as_ref().and_then(launch_failure) {
+                                sender.input(AppMsg::OpenArticleFailed { domain });
                             }
                         },
                     );
                 }
             }
-            AppMsg::OpenArticleFailed(error) => {
-                if launch_failed(&error) {
-                    // The domain only: the message may hold the URL.
-                    tracing::warn!(
-                        domain = %error.domain().as_str(),
-                        "could not open the article in the browser"
-                    );
-                    self.show_toast(
-                        &gettext("Failed to open article in browser"),
-                        ERROR_TOAST_SECONDS,
-                    );
-                }
+            AppMsg::OpenArticleFailed { domain } => {
+                tracing::warn!(%domain, "could not open the article in the browser");
+                self.show_toast(
+                    &gettext("Failed to open article in browser"),
+                    ERROR_TOAST_SECONDS,
+                );
             }
             AppMsg::ShowAddBookmarkDialog => {
                 if let Some(tokens) = self.tokens.clone() {
@@ -996,12 +994,14 @@ fn window_title(article_title: Option<&str>) -> String {
     }
 }
 
-/// Whether a failed launch of the browser is worth telling the user: not
-/// when they dismissed or cancelled it themselves.
-fn launch_failed(error: &glib::Error) -> bool {
-    !(error.matches(gtk::DialogError::Dismissed)
+/// What to report of a failed launch of the browser: its error domain, or
+/// `None` when the user dismissed or cancelled it themselves. The message is
+/// left out, since it may hold the URL.
+fn launch_failure(error: &glib::Error) -> Option<String> {
+    let by_the_user = error.matches(gtk::DialogError::Dismissed)
         || error.matches(gtk::DialogError::Cancelled)
-        || error.matches(gio::IOErrorEnum::Cancelled))
+        || error.matches(gio::IOErrorEnum::Cancelled);
+    (!by_the_user).then(|| error.domain().as_str().to_string())
 }
 
 /// Downloads the article at `url` and extracts its readable HTML.
@@ -1282,12 +1282,23 @@ needs real-looking content to pass.</p>
         let dismissed = glib::Error::new(gtk::DialogError::Dismissed, "dismissed");
         let cancelled = glib::Error::new(gtk::DialogError::Cancelled, "cancelled");
         let io_cancelled = glib::Error::new(gio::IOErrorEnum::Cancelled, "cancelled");
-        let failed = glib::Error::new(gtk::DialogError::Failed, "failed");
 
-        assert!(!launch_failed(&dismissed));
-        assert!(!launch_failed(&cancelled));
-        assert!(!launch_failed(&io_cancelled));
-        assert!(launch_failed(&failed));
+        assert_eq!(launch_failure(&dismissed), None);
+        assert_eq!(launch_failure(&cancelled), None);
+        assert_eq!(launch_failure(&io_cancelled), None);
+    }
+
+    #[test]
+    fn test_a_failed_launch_reports_the_error_domain_only() {
+        let failed = glib::Error::new(
+            gtk::DialogError::Failed,
+            "could not open https://example.com/private/article",
+        );
+
+        assert_eq!(
+            launch_failure(&failed).as_deref(),
+            Some("gtk-dialog-error-quark")
+        );
     }
 
     #[test]
