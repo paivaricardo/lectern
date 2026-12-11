@@ -22,6 +22,10 @@ workspace = true
 
 [dependencies]
 article_scraper = "4.0.0"
+# Decodes a downloaded article by its charset. reqwest's own decoding
+# (Response::text) reads the whole body, with no size limit; the crate is
+# already in the tree, through reqwest and article_scraper.
+encoding_rs = "0.8.34"
 gettext-rs = { version = "0.9", features = ["gettext-system"] }
 relm4 = { version = "0.11.0", features = ["libadwaita", "gnome_50"] }
 # relm4 0.11 stops at GNOME 50 (gnome_50). Declaring its gtk4 and libadwaita
