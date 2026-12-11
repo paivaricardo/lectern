@@ -424,7 +424,8 @@ pub async fn add_bookmark(
 
     let mut body = format!("url={}", urlencoding::encode(url));
     if !tags_str.is_empty() {
-        body.push_str(&format!("&tags={}", urlencoding::encode(&tags_str)));
+        body.push_str("&tags=");
+        body.push_str(&urlencoding::encode(&tags_str));
     }
 
     let response = client
@@ -1050,7 +1051,8 @@ mod tests {
 
         let mut body = format!("url={}", urlencoding::encode(url));
         if !tags_str.is_empty() {
-            body.push_str(&format!("&tags={}", urlencoding::encode(&tags_str)));
+            body.push_str("&tags=");
+            body.push_str(&urlencoding::encode(&tags_str));
         }
         let response = client
             .post(&api_url)

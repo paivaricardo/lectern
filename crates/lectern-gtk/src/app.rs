@@ -742,7 +742,7 @@ impl Component for App {
             CommandMsg::RefreshedArticles(entries) => {
                 self.loading = false;
 
-                self.all_articles = entries.clone();
+                self.all_articles.clone_from(&entries);
 
                 let mut tags: Vec<String> = entries
                     .iter()

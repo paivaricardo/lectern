@@ -661,11 +661,13 @@ impl ArticleRenderer {
                             }
                             "a" => {
                                 if let Some(href) = child_element.value().attr("href") {
-                                    result.push_str(&format!(
-                                        "<a href=\"{}\">{}</a>",
-                                        encode_text(href),
-                                        self.extract_text_with_formatting(child_element)
-                                    ));
+                                    result.push_str("<a href=\"");
+                                    result.push_str(&encode_text(href));
+                                    result.push_str("\">");
+                                    result.push_str(
+                                        &self.extract_text_with_formatting(child_element),
+                                    );
+                                    result.push_str("</a>");
                                 } else {
                                     result.push_str(
                                         &self.extract_text_with_formatting(child_element),
