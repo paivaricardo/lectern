@@ -319,7 +319,7 @@ impl ArticleRenderer {
             let empty_label =
                 gtk::Label::new(Some(&gettext("This article has no readable content")));
             empty_label.set_wrap(true);
-            empty_label.add_css_class("dim-label");
+            empty_label.add_css_class("dimmed");
             self.content_box.append(&empty_label);
         }
     }
