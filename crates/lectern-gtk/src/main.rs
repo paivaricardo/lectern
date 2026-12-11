@@ -39,9 +39,10 @@ relm4::new_stateless_action!(QuitAction, AppActionGroup, "quit");
 const STYLE_RESOURCE: &str = "/io/github/paivaricardo/Lectern/style.css";
 
 /// The log filter when `RUST_LOG` is unset: Lectern's own events from INFO up
-/// (the interface logs under the binary's name, `lectern`), and only warnings
-/// from the libraries.
-const DEFAULT_LOG_FILTER: &str = "lectern=info,lectern_core=info,warn";
+/// (the interface logs under the binary's name, `lectern`), only warnings
+/// from the libraries, and nothing from `article_scraper`, whose warnings and
+/// errors carry full article and image URLs.
+const DEFAULT_LOG_FILTER: &str = "lectern=info,lectern_core=info,article_scraper=off,warn";
 
 /// The log filter for a value of `RUST_LOG`: that value when it is set and not
 /// blank, else [`DEFAULT_LOG_FILTER`].
@@ -210,23 +211,25 @@ mod tests {
         directives
     }
 
+    /// The directives of [`DEFAULT_LOG_FILTER`], as [`directives`] gives them.
+    const DEFAULT_DIRECTIVES: [&str; 4] = [
+        "article_scraper=off",
+        "lectern=info",
+        "lectern_core=info",
+        "warn",
+    ];
+
     #[test]
     fn unset_rust_log_gives_the_default_filter() {
         let filter = log_filter(None).unwrap();
-        assert_eq!(
-            directives(&filter),
-            ["lectern=info", "lectern_core=info", "warn"]
-        );
+        assert_eq!(directives(&filter), DEFAULT_DIRECTIVES);
         assert_eq!(filter.max_level_hint(), Some(LevelFilter::INFO));
     }
 
     #[test]
     fn blank_rust_log_gives_the_default_filter() {
         let filter = log_filter(Some(" ")).unwrap();
-        assert_eq!(
-            directives(&filter),
-            ["lectern=info", "lectern_core=info", "warn"]
-        );
+        assert_eq!(directives(&filter), DEFAULT_DIRECTIVES);
     }
 
     #[test]
@@ -262,13 +265,60 @@ mod tests {
         }
     }
 
-    /// Runs `log` with the app's subscriber at the most verbose filter.
-    fn log_everything(log: impl FnOnce()) -> String {
+    /// Runs `log` with the app's subscriber and `filter`, and returns what it
+    /// wrote.
+    fn log_with(filter: EnvFilter, log: impl FnOnce()) -> String {
         let output = Output::default();
         let writer = output.clone();
-        let subscriber = log_subscriber(EnvFilter::new("trace"), move || writer.clone(), false);
+        let subscriber = log_subscriber(filter, move || writer.clone(), false);
         tracing::subscriber::with_default(subscriber, log);
         output.text()
+    }
+
+    /// Runs `log` with the app's subscriber at the most verbose filter.
+    fn log_everything(log: impl FnOnce()) -> String {
+        log_with(EnvFilter::new("trace"), log)
+    }
+
+    /// Runs `log` with the app's subscriber and the default filter.
+    fn log_by_default(log: impl FnOnce()) -> String {
+        log_with(log_filter(None).unwrap(), log)
+    }
+
+    #[test]
+    fn the_default_filter_keeps_article_scraper_out() {
+        // article_scraper logs the full URL of a page it fails to download at
+        // ERROR, and image URLs at WARN.
+        let output = log_by_default(|| {
+            tracing::error!(
+                target: "article_scraper::full_text_parser",
+                url = "https://example.com/private?token=not-a-token",
+                "Downloading HTML failed: GET"
+            );
+            tracing::warn!(
+                target: "article_scraper::images",
+                url = "https://example.com/image.png?token=not-a-token",
+                "Image is too large"
+            );
+        });
+
+        assert!(!output.contains("not-a-token"), "{output}");
+        assert!(output.is_empty(), "{output}");
+    }
+
+    #[test]
+    fn the_default_filter_keeps_lectern_info_and_library_warnings() {
+        let output = log_by_default(|| {
+            tracing::info!(target: "lectern::app", "a Lectern info");
+            tracing::debug!(target: "lectern::app", "a Lectern debug");
+            tracing::warn!(target: "reqwest::connect", "a library warning");
+            tracing::info!(target: "reqwest::connect", "a library info");
+        });
+
+        assert!(output.contains("a Lectern info"), "{output}");
+        assert!(!output.contains("a Lectern debug"), "{output}");
+        assert!(output.contains("a library warning"), "{output}");
+        assert!(!output.contains("a library info"), "{output}");
     }
 
     #[test]
