@@ -1191,9 +1191,26 @@ needs real-looking content to pass.</p>
         assert_eq!(debug, "ScrapedArticle(ArticleHtml(19 bytes))");
     }
 
+    /// Checks that `result` failed at the step `step` names, and that no
+    /// text of `hidden` (the URL and its parts) is anywhere in the error
+    /// chain.
+    fn assert_fails_at(result: anyhow::Result<String>, step: &str, hidden: &[&str]) {
+        let error = match result {
+            Ok(_) => panic!("the article should not load"),
+            Err(error) => error,
+        };
+        assert_eq!(error.to_string(), step);
+        let chain = format!("{error:#}");
+        for text in hidden {
+            assert!(!chain.contains(text), "{chain}");
+        }
+    }
+
     #[tokio::test]
     async fn test_fetch_article_fails_on_a_bad_url() {
-        assert!(fetch_article(&Client::new(), "not a url").await.is_err());
+        let result = fetch_article(&Client::new(), "not a url").await;
+
+        assert_fails_at(result, "the article URL does not parse", &["not a url"]);
     }
 
     #[tokio::test]
@@ -1211,7 +1228,12 @@ needs real-looking content to pass.</p>
         let result = fetch_article(&Client::new(), &url).await;
 
         mock.assert_async().await;
-        assert!(result.is_err());
+        let address = server.host_with_port();
+        assert_fails_at(
+            result,
+            "could not download the article",
+            &[&url, &address, "/missing"],
+        );
     }
 
     #[tokio::test]
@@ -1229,6 +1251,11 @@ needs real-looking content to pass.</p>
         let result = fetch_article(&Client::new(), &url).await;
 
         mock.assert_async().await;
-        assert!(result.is_err());
+        let address = server.host_with_port();
+        assert_fails_at(
+            result,
+            "could not extract the article",
+            &[&url, &address, "/empty"],
+        );
     }
 }
