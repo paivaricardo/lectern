@@ -26,6 +26,13 @@ SPDX-FileCopyrightText = [
 ]
 SPDX-License-Identifier = "X11 AND Apache-2.0 AND GPL-3.0-or-later"
 
+# Claude Code reads CLAUDE.md, which holds only the line that imports
+# AGENTS.md, so it has no room for a header.
+[[annotations]]
+path = "CLAUDE.md"
+SPDX-FileCopyrightText = "2026 Ricardo Paiva"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
 # Screenshots inherited from Cauldron.
 [[annotations]]
 path = [
