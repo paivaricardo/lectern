@@ -8,3 +8,7 @@ allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-print-in-tests = true
 allow-dbg-in-tests = true
+
+# Library names that doc comments write as prose, not as code; ".." keeps
+# clippy's own list (GitHub, JavaScript and the like).
+doc-valid-idents = ["GLib", "WebKit", ".."]

@@ -919,7 +919,7 @@ impl App {
     }
 }
 
-/// AdwSidebar renders every item as `[icon][title box][suffix]` in a
+/// `AdwSidebar` renders every item as `[icon][title box][suffix]` in a
 /// horizontal box, with the built-in title box set to expand.
 ///
 /// Lectern draws the whole article card through the item's `suffix`, so hide
