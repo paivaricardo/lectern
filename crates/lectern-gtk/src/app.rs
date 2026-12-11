@@ -741,7 +741,9 @@ impl Component for App {
             tracing::warn!(error = %format!("{error:#}"), "could not save the articles cache");
         }
 
-        widgets.save_window_size().unwrap();
+        if let Err(error) = widgets.save_window_size() {
+            tracing::warn!(%error, "could not save the window size");
+        }
     }
 }
 
