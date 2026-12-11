@@ -567,18 +567,8 @@ impl Component for App {
             }
             AppMsg::CopyArticleUrl => {
                 if let Some(uri) = &self.article_uri {
-                    match crate::persistence::clipboard::copy(uri) {
-                        Ok(()) => {
-                            self.show_toast(&gettext("URL copied to clipboard"), TOAST_SECONDS)
-                        }
-                        Err(error) => {
-                            tracing::warn!(
-                                error = %format!("{error:#}"),
-                                "could not copy the article URL"
-                            );
-                            self.show_toast(&gettext("Failed to copy URL"), ERROR_TOAST_SECONDS);
-                        }
-                    }
+                    crate::persistence::clipboard::copy(root, uri);
+                    self.show_toast(&gettext("URL copied to clipboard"), TOAST_SECONDS);
                 }
             }
             AppMsg::OpenArticle => {
