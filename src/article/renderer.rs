@@ -136,7 +136,7 @@ impl ArticleRenderer {
         gio::resources_register(&res);
 
         let data = match res.lookup_data(
-            "/it/dottorblaster/cauldron/article_view/native_style.css",
+            "/io/github/paivaricardo/Lectern/article_view/native_style.css",
             gio::ResourceLookupFlags::NONE,
         ) {
             Ok(d) => d,

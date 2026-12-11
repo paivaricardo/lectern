@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="stand">
+    <rect x="28" y="100" width="72" height="16" rx="4"/>
+    <rect x="56" y="76" width="16" height="28"/>
+    <path d="M 8 70 H 120 V 76 Q 120 80 116 80 H 12 Q 8 80 8 76 Z"/>
+    </clipPath>
+  </defs>
+  <!-- base -->
+  <rect x="28" y="104" width="72" height="12" rx="4" fill="#63452c"/>
+  <rect x="28" y="100" width="72" height="10" rx="4" fill="#986a44"/>
+  <!-- column -->
+  <rect x="56" y="76" width="16" height="28" fill="#865e3c"/>
+  <rect x="56" y="76" width="6" height="28" fill="#986a44"/>
+  <!-- slanted desk -->
+  <path d="M 20 34 L 108 34 L 118 70 L 10 70 Z" fill="#b5835a" stroke="#b5835a" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 8 70 H 120 V 76 Q 120 80 116 80 H 12 Q 8 80 8 76 Z" fill="#865e3c"/>
+  <!-- open book: cover, page edges, pages -->
+  <path d="M 22 36 Q 44 30 64 38 Q 84 30 106 36 L 114 68 Q 88 63 64 71 Q 40 63 14 68 Z" fill="#1a5fb4"/>
+  <path d="M 25 34 Q 45 28 64 36 Q 83 28 103 34 L 110 64 Q 87 59 64 67 Q 41 59 18 64 Z" fill="#deddda"/>
+  <path d="M 25 32 Q 45 26 64 34 Q 83 26 103 32 L 110 62 Q 87 57 64 65 Q 41 57 18 62 Z" fill="#ffffff"/>
+  <path d="M 64 34 V 65" fill="none" stroke="#c0bfbc" stroke-width="1.5"/>
+  <path d="M 28.6 37.4 Q 45.2 32.2 59 39.6 M 99.4 37.4 Q 82.8 32.2 69 39.6 M 27.62 41.6 Q 44.64 36.54 59 43.94 M 100.38 41.6 Q 83.36 36.54 69 43.94 M 26.64 45.8 Q 44.08 40.88 59 48.28 M 101.36 45.8 Q 83.92 40.88 69 48.28 M 25.66 50 Q 43.52 45.22 59 52.62 M 102.34 50 Q 84.48 45.22 69 52.62 M 24.68 54.2 Q 42.96 49.56 59 56.96 M 103.32 54.2 Q 85.04 49.56 69 56.96" fill="none" stroke="#9a9996" stroke-width="2" stroke-linecap="round"/>
+  <!-- development build: stripes over the stand -->
+  <g clip-path="url(#stand)">
+    <rect x="0" y="70" width="128" height="58" fill="#f6d32d"/>
+    <path d="M -40 128 L -32 128 L 26 70 L 18 70 Z M -24 128 L -16 128 L 42 70 L 34 70 Z M -8 128 L 0 128 L 58 70 L 50 70 Z M 8 128 L 16 128 L 74 70 L 66 70 Z M 24 128 L 32 128 L 90 70 L 82 70 Z M 40 128 L 48 128 L 106 70 L 98 70 Z M 56 128 L 64 128 L 122 70 L 114 70 Z M 72 128 L 80 128 L 138 70 L 130 70 Z M 88 128 L 96 128 L 154 70 L 146 70 Z M 104 128 L 112 128 L 170 70 L 162 70 Z M 120 128 L 128 128 L 186 70 L 178 70 Z M 136 128 L 144 128 L 202 70 L 194 70 Z" fill="#241f31" fill-opacity="0.85"/>
+  </g>
+  <!-- ribbon bookmark -->
+  <path d="M 61 63 H 67 V 89 L 64 85.5 L 61 89 Z" fill="#e01b24"/>
+</svg>

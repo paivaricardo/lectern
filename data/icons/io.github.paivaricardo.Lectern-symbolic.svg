@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <g fill="#222222">
+    <path d="M 1 2 L 7 3 V 9 L 1 8 Z"/>
+    <path d="M 9 3 L 15 2 V 8 L 9 9 Z"/>
+    <path d="M 7 10 H 9 V 14 H 7 Z"/>
+    <rect x="3.5" y="14" width="9" height="2" rx="1"/>
+  </g>
+</svg>

@@ -38,7 +38,7 @@ fn main() {
     gettextrs::bindtextdomain(GETTEXT_PACKAGE, LOCALEDIR).expect("Unable to bind the text domain");
     gettextrs::textdomain(GETTEXT_PACKAGE).expect("Unable to switch to the text domain");
 
-    glib::set_application_name(&gettext("Cauldron"));
+    glib::set_application_name(&gettext("Lectern"));
 
     let res = gio::Resource::load(RESOURCES_FILE).expect("Could not load gresource file");
     gio::resources_register(&res);
@@ -46,7 +46,7 @@ fn main() {
     gtk::Window::set_default_icon_name(APP_ID);
 
     let app = main_application();
-    app.set_resource_base_path(Some("/it/dottorblaster/cauldron/"));
+    app.set_resource_base_path(Some("/io/github/paivaricardo/Lectern/"));
     app.set_application_id(Some(APP_ID));
     app.set_flags(gio::ApplicationFlags::HANDLES_OPEN);
 
@@ -67,7 +67,7 @@ fn main() {
 
     let data = res
         .lookup_data(
-            "/it/dottorblaster/cauldron/style.css",
+            "/io/github/paivaricardo/Lectern/style.css",
             gio::ResourceLookupFlags::NONE,
         )
         .unwrap();

@@ -7,6 +7,9 @@ use gettextrs::gettext;
 
 use crate::config::{APP_ID, VERSION};
 
+/// Cauldron's author, with a link to Cauldron, the app Lectern is based on.
+const CAULDRON_AUTHOR: &str = "Alessio Biancalana https://github.com/dottorblaster/cauldron";
+
 pub struct AboutDialog {}
 
 impl SimpleComponent for AboutDialog {
@@ -17,24 +20,24 @@ impl SimpleComponent for AboutDialog {
     type Root = adw::AboutDialog;
 
     fn init_root() -> Self::Root {
-        adw::AboutDialog::builder()
+        let dialog = adw::AboutDialog::builder()
             .application_icon(APP_ID)
             // Insert your license of choice here
             .license_type(gtk::License::Apache20)
-            // Insert your website here
-            .website("https://github.com/dottorblaster/cauldron")
-            // Insert your Issues page
-            .issue_url("https://github.com/dottorblaster/cauldron/issues")
-            // Insert your application name here
-            .application_name(&gettext("Cauldron"))
+            .website("https://github.com/paivaricardo/lectern")
+            .issue_url("https://github.com/paivaricardo/lectern/issues")
+            .application_name(&gettext("Lectern"))
+            .developer_name("Ricardo Paiva")
             .version(VERSION)
             .translator_credits(&gettext("translator-credits"))
             .copyright("© 2024 Alessio Biancalana")
-            .developers(vec!["Alessio Biancalana"])
-            .designers(vec!["Alessio Biancalana"])
-            .artists(vec!["Brage Fuglseth https://bragefuglseth.dev"])
+            .developers(vec!["Ricardo Paiva"])
             .can_close(true)
-            .build()
+            .build();
+        // Translators: heading of a credits section, followed by the name of
+        // Cauldron's author
+        dialog.add_credit_section(Some(&gettext("Based on Cauldron by")), &[CAULDRON_AUTHOR]);
+        dialog
     }
 
     fn init(
@@ -59,6 +62,7 @@ impl SimpleComponent for AboutDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::widget_inspection::find_label_with_text;
     use crate::testing::ComponentTester;
 
     #[gtk::test]
@@ -81,12 +85,13 @@ mod tests {
 
         // Verify the about dialog properties
         assert_eq!(root.application_icon(), APP_ID);
-        assert_eq!(root.application_name(), gettext("Cauldron"));
+        assert_eq!(root.application_name(), gettext("Lectern"));
+        assert_eq!(root.developer_name(), "Ricardo Paiva");
         assert_eq!(root.version(), VERSION);
-        assert_eq!(root.website(), "https://github.com/dottorblaster/cauldron");
+        assert_eq!(root.website(), "https://github.com/paivaricardo/lectern");
         assert_eq!(
             root.issue_url(),
-            "https://github.com/dottorblaster/cauldron/issues"
+            "https://github.com/paivaricardo/lectern/issues"
         );
         assert_eq!(root.copyright(), "© 2024 Alessio Biancalana");
     }
@@ -110,19 +115,28 @@ mod tests {
         // Verify developers list
         let developers = root.developers();
         assert_eq!(developers.len(), 1);
-        assert_eq!(developers[0].as_str(), "Alessio Biancalana");
+        assert_eq!(developers[0].as_str(), "Ricardo Paiva");
 
-        // Verify designers list
-        let designers = root.designers();
-        assert_eq!(designers.len(), 1);
-        assert_eq!(designers[0].as_str(), "Alessio Biancalana");
+        // Cauldron's author has a credit section of his own (next test)
+        assert!(root.designers().is_empty());
+        assert!(root.artists().is_empty());
+    }
 
-        // Verify artists list
-        let artists = root.artists();
-        assert_eq!(artists.len(), 1);
-        assert_eq!(
-            artists[0].as_str(),
-            "Brage Fuglseth https://bragefuglseth.dev"
+    #[gtk::test]
+    fn test_dialog_credits_cauldron() {
+        let tester = ComponentTester::<AboutDialog>::launch(());
+        tester.process_events();
+
+        // AdwAboutDialog has no getter for credit sections, but it renders
+        // them as labels in its content widget (the Credits page)
+        let content = tester.widget().child().expect("The dialog has content");
+        assert!(
+            find_label_with_text(&content, &gettext("Based on Cauldron by")).is_some(),
+            "The credits should say Lectern is based on Cauldron"
+        );
+        assert!(
+            find_label_with_text(&content, "Alessio Biancalana").is_some(),
+            "The credits should name Cauldron's author"
         );
     }
 

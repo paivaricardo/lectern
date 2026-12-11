@@ -1,5 +1,5 @@
 {
-    "id": "it.dottorblaster.cauldron.Devel",
+    "id": "io.github.paivaricardo.Lectern.Devel",
     "runtime": "org.gnome.Platform",
     "runtime-version": "50",
     "sdk": "org.gnome.Sdk",
@@ -7,14 +7,14 @@
         "org.freedesktop.Sdk.Extension.rust-stable",
         "org.freedesktop.Sdk.Extension.llvm20"
     ],
-    "command": "cauldron",
+    "command": "lectern",
     "finish-args": [
         "--share=ipc",
         "--share=network",
         "--socket=fallback-x11",
         "--socket=wayland",
         "--device=dri",
-        "--env=RUST_LOG=cauldron=debug",
+        "--env=RUST_LOG=lectern=debug",
         "--env=G_MESSAGES_DEBUG=none",
         "--env=RUST_BACKTRACE=1"
     ],
@@ -37,7 +37,7 @@
     },
     "modules": [
         {
-            "name": "cauldron",
+            "name": "lectern",
             "buildsystem": "meson",
             "run-tests": true,
             "no-debuginfo": true,

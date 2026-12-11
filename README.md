@@ -1,8 +1,8 @@
-# Cauldron
+# Lectern
 
-[![CI](https://github.com/dottorblaster/cauldron/actions/workflows/ci.yml/badge.svg)](https://github.com/dottorblaster/cauldron/actions/workflows/ci.yml)
+Lectern is a reading app for GNOME, written in Rust with GTK 4 and libadwaita. For now it is a native client for [Instapaper](https://www.instapaper.com/): it lets you read the articles saved in your Instapaper account.
 
-Cauldron is a GNOME desktop application written in Rust that allows you to read articles stored in your Instapaper account. It is built using the GTK toolkit as the graphical library.
+Lectern is based on [Cauldron](https://github.com/dottorblaster/cauldron) by Alessio Biancalana.
 
 
 <div align="center">
@@ -12,27 +12,23 @@ Cauldron is a GNOME desktop application written in Rust that allows you to read 
 
 ## Features
 
-- **Instapaper Integration**: Cauldron seamlessly integrates with your Instapaper account, allowing you to access and read the articles you have saved.
+- **Instapaper Integration**: Lectern seamlessly integrates with your Instapaper account, allowing you to access and read the articles you have saved.
 - **Native Article View**: Read your saved content directly in the app with a clean, distraction-free reading experience.
-- **Add Bookmarks**: Save new articles to your Instapaper account directly from Cauldron without leaving the app.
+- **Add Bookmarks**: Save new articles to your Instapaper account directly from Lectern without leaving the app.
 - **Article Filtering**: Quickly find specific articles with built-in search and filtering capabilities.
 - **Article Metadata**: View useful information like author, word count, and estimated reading time for each article.
 - **Persistent Storage**: Your articles are cached locally and persist across app restarts for quick access.
 - **GNOME-Friendly UI**: The application's user interface is designed to blend in with the GNOME desktop environment, providing a native and intuitive experience.
-- **Responsive Design**: Cauldron's layout adapts to different screen sizes and resolutions, ensuring a great experience on a variety of devices.
+- **Responsive Design**: Lectern's layout adapts to different screen sizes and resolutions, ensuring a great experience on a variety of devices.
 - **Dark Mode**: Full support for both light and dark themes that adapt to your system preferences.
 
 ## Installation
 
-<a href='https://flathub.org/apps/it.dottorblaster.cauldron' target="_blank">
-    <img width='240' alt='Get it on Flathub' src='https://flathub.org/api/badge?locale=en'/>
-</a>
-
-Cauldron is available as a Flatpak package, making it easy to install and run on your GNOME-based system. You can find the latest release on Flathub.
+Lectern is not on Flathub yet. Build and install it as a Flatpak from this repository, as described in [Building the project](#building-the-project).
 
 ## Getting Started
 
-- Install the Cauldron Flatpak package from the GNOME Flathub.
+- Build and install the Lectern Flatpak.
 - Launch the application from your GNOME application menu.
 - Sign in to your Instapaper account when prompted.
 - Start reading your saved articles!
@@ -43,7 +39,7 @@ Make sure you have `flatpak` and `flatpak-builder` installed. Then run the comma
 
 ```shell
 flatpak install --user org.gnome.Sdk//50 org.gnome.Platform//50 org.freedesktop.Sdk.Extension.rust-stable//25.08 org.freedesktop.Sdk.Extension.llvm20//25.08
-flatpak-builder --user flatpak_app build-aux/it.dottorblaster.cauldron.Devel.json
+flatpak-builder --user flatpak_app build-aux/io.github.paivaricardo.Lectern.Devel.json
 ```
 
 ## Running the project
@@ -51,7 +47,7 @@ flatpak-builder --user flatpak_app build-aux/it.dottorblaster.cauldron.Devel.jso
 Once the project is build, run the command below. Please note that these commands are just for demonstration purposes. Normally this would be handled by your IDE, such as GNOME Builder or VS Code with the Flatpak extension.
 
 ```shell
-flatpak-builder --run flatpak_app build-aux/it.dottorblaster.cauldron.Devel.json cauldron
+flatpak-builder --run flatpak_app build-aux/io.github.paivaricardo.Lectern.Devel.json lectern
 ```
 
 ## Release Process
@@ -59,9 +55,9 @@ flatpak-builder --run flatpak_app build-aux/it.dottorblaster.cauldron.Devel.json
 When preparing a new release, follow this checklist to ensure all version references are updated:
 
 1. **Update `Cargo.toml`**: Bump the version number in the `[package]` section
-2. **Update `Cargo.lock`**: Run `cargo build` or `cargo update -p cauldron` to update the lock file with the new version
+2. **Update `Cargo.lock`**: Run `cargo build` or `cargo update -p lectern` to update the lock file with the new version
 3. **Update `meson.build`**: Bump the version number in the `project()` function
-4. **Update `data/it.dottorblaster.cauldron.metainfo.xml.in.in`**: Add a new `<release>` entry at the top of the releases section with:
+4. **Update `data/io.github.paivaricardo.Lectern.metainfo.xml.in.in`**: Add a new `<release>` entry at the top of the releases section with:
    - Version number
    - Release date
    - Changelog describing new features, improvements, and bug fixes
@@ -78,5 +74,6 @@ Join the GNOME and gtk-rs community!
 
 ## Credits
 
+- [Cauldron](https://github.com/dottorblaster/cauldron) by Alessio Biancalana, the app Lectern is based on
 - [Podcasts](https://gitlab.gnome.org/World/podcasts)
 - [Shortwave](https://gitlab.gnome.org/World/Shortwave)

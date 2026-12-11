@@ -102,7 +102,7 @@ impl Component for App {
             section! {
                 &gettext("_Preferences") => PreferencesAction,
                 &gettext("_Keyboard") => ShortcutsAction,
-                &gettext("_About Cauldron") => AboutAction,
+                &gettext("_About Lectern") => AboutAction,
                 &gettext("_Logout") => LogoutAction,
             }
         }
@@ -249,7 +249,7 @@ impl Component for App {
 
                                 #[wrap(Some)]
                                 set_title_widget = &adw::WindowTitle {
-                                    set_title: "Cauldron",
+                                    set_title: "Lectern",
                                 }
                             },
 
@@ -749,7 +749,7 @@ impl App {
 /// AdwSidebar renders every item as `[icon][title box][suffix]` in a
 /// horizontal box, with the built-in title box set to expand.
 ///
-/// Cauldron draws the whole article card through the item's `suffix`, so hide
+/// Lectern draws the whole article card through the item's `suffix`, so hide
 /// the built-in icon/title box to keep the card left-aligned and let it use the
 /// full row width.
 fn hide_sidebar_item_chrome(widget: &impl IsA<gtk::Widget>) {

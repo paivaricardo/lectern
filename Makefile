@@ -13,6 +13,7 @@
 #   make lint                       rustfmt check and clippy
 #   make fmt                        format the code
 #   make cargo ARGS='tree'          run any cargo command inside the SDK
+#   make po                         regenerate po/lectern.pot and merge the translations
 #   make install [MANIFEST=file]    build and install the Flatpak (user installation)
 #   make run [MANIFEST=file]        install, then launch the app
 #
@@ -24,13 +25,13 @@
 ifneq ($(abspath $(dir $(lastword $(MAKEFILE_LIST)))),$(CURDIR))
 $(error Run make from the repository root, or use make -C <root>)
 endif
-.PHONY: help dirs build test lint fmt cargo install run
+.PHONY: help dirs build test lint fmt cargo po install run
 
 # --- Settings (override on the command line) ---------------------------------
 
 SDK           ?= org.gnome.Sdk//51
 BUILDER       ?= org.flatpak.Builder
-MANIFEST      ?= build-aux/it.dottorblaster.cauldron.Devel.json
+MANIFEST      ?= build-aux/io.github.paivaricardo.Lectern.Devel.json
 JOBS          ?= 3
 DEV_TOOLS     ?= $(HOME)/.local/share/lectern-dev/bin
 CARGO_DIR     ?= $(HOME)/.cache/lectern-dev/cargo
@@ -121,6 +122,12 @@ fmt: $(CONFIG_RS)
 
 cargo: $(CONFIG_RS)
 	$(Q)$(CARGO) $(ARGS)
+
+# Meson's gettext targets: xgettext writes the template from po/POTFILES.in,
+# then msgmerge brings every language in po/LINGUAS up to date with it.
+po: $(CONFIG_RS)
+	$(Q)$(MESON) compile -C $(BUILD_DIR)/meson lectern-pot
+	$(Q)$(MESON) compile -C $(BUILD_DIR)/meson lectern-update-po
 
 install:
 	$(Q)flatpak run $(BUILDER) --user --install --force-clean \

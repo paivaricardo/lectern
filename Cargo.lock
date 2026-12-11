@@ -155,31 +155,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cauldron"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "article_scraper",
- "chrono",
- "flume",
- "gettext-rs",
- "html-escape",
- "mockito",
- "oauth1-request",
- "open",
- "relm4",
- "reqwest",
- "scraper",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "url",
- "urlencoding",
-]
-
-[[package]]
 name = "cc"
 version = "1.2.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1329,6 +1304,31 @@ name = "lazy_static"
 version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2abad23fbc42b3700f2f279844dc832adb2b2eb069b2df918f455c4e18cc646"
+
+[[package]]
+name = "lectern"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "article_scraper",
+ "chrono",
+ "flume",
+ "gettext-rs",
+ "html-escape",
+ "mockito",
+ "oauth1-request",
+ "open",
+ "relm4",
+ "reqwest",
+ "scraper",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "urlencoding",
+]
 
 [[package]]
 name = "libadwaita"

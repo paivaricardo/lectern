@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Alessio Biancalana 2019 <alessio@dottorblaster.it> -->
+<component type="desktop-application">
+  <id>@app-id@</id>
+  <metadata_license>CC0</metadata_license>
+  <!-- Insert your license of choice here -->
+  <project_license>Apache-2.0</project_license>
+  <name>Lectern</name>
+  <summary>Read your saved Instapaper articles</summary>
+  <description>
+    <p>Lectern is a reading app for GNOME. For now it is a native client for Instapaper, the online service that saves web articles to read later.</p>
+    <ul>
+      <li>Browse the articles saved in your Instapaper account</li>
+      <li>Read them in a clean, native article view</li>
+      <li>Save new links and archive what you have read</li>
+      <li>Search your articles and filter them by tag</li>
+    </ul>
+    <p>An Instapaper account is required.</p>
+  </description>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/main_view.png</image>
+      <caption>Main window</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/dark_mode.png</image>
+      <caption>Dark mode</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/filtered_view.png</image>
+      <caption>Filtered view</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/add_bookmark.png</image>
+      <caption>Add bookmarks directly from the app</caption>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://github.com/paivaricardo/lectern</url>
+  <url type="bugtracker">https://github.com/paivaricardo/lectern/issues</url>
+  <url type="vcs-browser">https://github.com/paivaricardo/lectern</url>
+  <url type="contribute">https://github.com/paivaricardo/lectern#building-the-project</url>
+  <url type="translate">https://github.com/paivaricardo/lectern/tree/main/po</url>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.1.0" date="2026-12-10">
+      <description translate="no">
+        <p>First release of Lectern: the Instapaper client it is forked from, under a new name, app ID and provisional icon.</p>
+      </description>
+    </release>
+  </releases>
+  <developer id="io.github.paivaricardo">
+    <name translate="no">Ricardo Paiva</name>
+  </developer>
+  <translation type="gettext">@gettext-package@</translation>
+  <launchable type="desktop-id">@app-id@.desktop</launchable>
+  <branding>
+    <color type="primary" scheme_preference="light">#99c1f1</color>
+    <color type="primary" scheme_preference="dark">#1a5fb4</color>
+  </branding>
+  <supports>
+    <control>keyboard</control>
+    <control>touch</control>
+    <control>pointing</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">600</display_length>
+  </requires>
+</component>
