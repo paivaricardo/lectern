@@ -37,6 +37,13 @@ relm4::new_stateless_action!(QuitAction, AppActionGroup, "quit");
 /// (the interface logs under the binary's name, `lectern`), only warnings
 /// from the libraries, and nothing from `article_scraper`, whose warnings and
 /// errors carry full article and image URLs.
+///
+/// A `RUST_LOG` replaces this whole filter. A blanket `RUST_LOG=debug` or
+/// `trace` turns every dependency up as well: html5ever logs the article's
+/// tokens, its text, at `debug` (through the `log` bridge), `article_scraper`
+/// logs page URLs and titles at `debug` and the whole page HTML at `trace`,
+/// and the HTTP stack logs hosts and connections. Such a log is never shared.
+/// To debug Lectern, use `RUST_LOG=lectern=debug,lectern_core=debug`.
 const DEFAULT_LOG_FILTER: &str = "lectern=info,lectern_core=info,article_scraper=off,warn";
 
 /// The log filter for a value of `RUST_LOG`: that value when it is set and not
