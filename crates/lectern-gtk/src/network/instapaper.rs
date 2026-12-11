@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2025-2026 Alessio Biancalana <alessio@dottorblaster.it>
+// SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
 
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
@@ -158,10 +159,6 @@ pub async fn authenticate(
         x_auth_mode: "client_auth",
     };
 
-    println!(
-        "consumer key: {:?}, consumer secret: {:?}, user: {:?}, pass: {:?}",
-        CONSUMER_KEY, CONSUMER_SECRET, username, password
-    );
     // For xAuth, we use empty token credentials (only consumer credentials)
     let token = oauth1_request::Token::from_parts(CONSUMER_KEY, CONSUMER_SECRET, "", "");
 
