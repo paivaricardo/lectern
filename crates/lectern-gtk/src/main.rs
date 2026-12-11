@@ -24,7 +24,9 @@ use relm4::{
     gtk, main_application, RelmApp,
 };
 use std::io::IsTerminal;
-use tracing_subscriber::filter::{EnvFilter, ParseError};
+use tracing_subscriber::filter::{filter_fn, EnvFilter, ParseError};
+use tracing_subscriber::fmt::{format::FmtSpan, MakeWriter};
+use tracing_subscriber::prelude::*;
 
 use app::App;
 
@@ -46,6 +48,35 @@ fn log_filter(rust_log: Option<&str>) -> Result<EnvFilter, ParseError> {
     EnvFilter::try_new(directives)
 }
 
+/// The subscriber the logs go through: `filter` picks the events and spans,
+/// and the lines go to `writer`.
+///
+/// relm4 opens an INFO span for every component message and records the
+/// message's `Debug` output in it: a password typed in the login dialog, the
+/// OAuth token pair, the article HTML. Its spans are dropped whatever the
+/// filter says; its events still pass.
+fn log_subscriber<W>(
+    filter: EnvFilter,
+    writer: W,
+    ansi: bool,
+) -> impl tracing::Subscriber + Send + Sync + 'static
+where
+    W: for<'writer> MakeWriter<'writer> + Send + Sync + 'static,
+{
+    let no_relm4_spans =
+        filter_fn(|metadata| !(metadata.is_span() && metadata.target().starts_with("relm4")));
+
+    tracing_subscriber::registry()
+        .with(no_relm4_spans)
+        .with(filter)
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_span_events(FmtSpan::FULL)
+                .with_writer(writer)
+                .with_ansi(ansi),
+        )
+}
+
 /// Sends the `tracing` events to stderr, filtered by `RUST_LOG`. A `RUST_LOG`
 /// that does not parse falls back to the default filter, with a warning.
 fn init_logging() {
@@ -55,13 +86,9 @@ fn init_logging() {
         Err(error) => (EnvFilter::new(DEFAULT_LOG_FILTER), Some(error)),
     };
 
-    tracing_subscriber::fmt()
-        .with_span_events(tracing_subscriber::fmt::format::FmtSpan::FULL)
-        .with_env_filter(filter)
-        .with_writer(std::io::stderr)
-        // ANSI colors only on a terminal, not in the journal.
-        .with_ansi(std::io::stderr().is_terminal())
-        .init();
+    // ANSI colors only on a terminal, not in the journal.
+    let ansi = std::io::stderr().is_terminal();
+    log_subscriber(filter, std::io::stderr, ansi).init();
 
     if let Some(error) = invalid {
         tracing::warn!(%error, "RUST_LOG does not parse; using the default log filter");
@@ -132,6 +159,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Arc, Mutex};
     use tracing_subscriber::filter::LevelFilter;
 
     /// The directives of a filter, lower-cased and sorted: `EnvFilter` keeps
@@ -175,5 +203,76 @@ mod tests {
     #[test]
     fn invalid_rust_log_is_an_error() {
         assert!(log_filter(Some("lectern=loud")).is_err());
+    }
+
+    /// Everything the log subscriber writes, kept in memory.
+    #[derive(Clone, Default)]
+    struct Output(Arc<Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Output {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Output {
+        fn text(&self) -> String {
+            String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+        }
+    }
+
+    /// Runs `log` with the app's subscriber at the most verbose filter.
+    fn log_everything(log: impl FnOnce()) -> String {
+        let output = Output::default();
+        let writer = output.clone();
+        let subscriber = log_subscriber(EnvFilter::new("trace"), move || writer.clone(), false);
+        tracing::subscriber::with_default(subscriber, log);
+        output.text()
+    }
+
+    #[test]
+    fn relm4_spans_never_reach_the_log() {
+        // relm4 opens a span like this one for every component message, with
+        // the message's Debug output as a field: a password, a token pair, the
+        // article HTML.
+        let output = log_everything(|| {
+            let span = tracing::info_span!(
+                target: "relm4::component::sync::builder",
+                "update_with_view",
+                input = ?"SetPassword(\"not-a-password\")",
+            );
+            let _entered = span.enter();
+            tracing::info!(target: "lectern::app", "an event inside a relm4 span");
+        });
+
+        assert!(output.contains("an event inside a relm4 span"), "{output}");
+        assert!(!output.contains("not-a-password"), "{output}");
+        assert!(!output.contains("update_with_view"), "{output}");
+    }
+
+    #[test]
+    fn relm4_events_still_reach_the_log() {
+        let output = log_everything(|| {
+            tracing::error!(target: "relm4::app", "a relm4 error");
+        });
+
+        assert!(output.contains("a relm4 error"), "{output}");
+    }
+
+    #[test]
+    fn lectern_spans_reach_the_log() {
+        let output = log_everything(|| {
+            let span = tracing::info_span!(target: "lectern::app", "refresh", articles = 3);
+            let _entered = span.enter();
+            tracing::info!(target: "lectern::app", "an event inside a Lectern span");
+        });
+
+        assert!(output.contains("refresh"), "{output}");
+        assert!(output.contains("articles=3"), "{output}");
     }
 }
