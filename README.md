@@ -42,19 +42,28 @@ Lectern is not on Flathub yet. Build and install it as a Flatpak from this repos
 
 ## Building the project
 
-Make sure you have `flatpak` and `flatpak-builder` installed. Then run the commands below. Please note that these commands are just for demonstration purposes. Normally this would be handled by your IDE, such as GNOME Builder or VS Code with the Flatpak extension.
+Lectern builds inside the GNOME 51 Flatpak SDK, with the Rust and LLVM extensions of the freedesktop 26.08 base, so the host only needs `flatpak` and `make`. Install the SDK, the runtime, the extensions and the Flatpak builder once:
 
 ```shell
-flatpak install --user org.gnome.Sdk//50 org.gnome.Platform//50 org.freedesktop.Sdk.Extension.rust-stable//25.08 org.freedesktop.Sdk.Extension.llvm20//25.08
-flatpak-builder --user flatpak_app build-aux/io.github.paivaricardo.Lectern.Devel.json
+flatpak install --user flathub org.gnome.Sdk//51 org.gnome.Platform//51 org.freedesktop.Sdk.Extension.rust-stable//26.08 org.freedesktop.Sdk.Extension.llvm23//26.08 org.flatpak.Builder
 ```
+
+Then, from the repository root (`make help` lists every target):
+
+```shell
+make build     # compile (debug)
+make test      # run the tests
+make install   # build and install the development app, io.github.paivaricardo.Lectern.Devel
+make install MANIFEST=build-aux/io.github.paivaricardo.Lectern.json   # the release app, io.github.paivaricardo.Lectern
+```
+
+Both apps install alongside Cauldron from Flathub, under their own IDs. The release manifest does not carry Instapaper API keys yet, so for now only the development app can sign in.
 
 ## Running the project
 
-Once the project is build, run the command below. Please note that these commands are just for demonstration purposes. Normally this would be handled by your IDE, such as GNOME Builder or VS Code with the Flatpak extension.
-
 ```shell
-flatpak-builder --run flatpak_app build-aux/io.github.paivaricardo.Lectern.Devel.json lectern
+make run       # install, then launch the development app
+flatpak run io.github.paivaricardo.Lectern.Devel
 ```
 
 ## Release Process
