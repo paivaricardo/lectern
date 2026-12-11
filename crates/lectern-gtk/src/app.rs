@@ -669,7 +669,15 @@ impl Component for App {
                 sender.input(AppMsg::RefreshArticles);
             }
             CommandMsg::OpenUrl(url) => {
-                open::that(url).expect("Could not open the browser");
+                if let Err(error) = open::that(url) {
+                    // The kind only: the message names the launcher command,
+                    // URL included.
+                    tracing::warn!(kind = %error.kind(), "could not open the article in the browser");
+                    self.show_toast(
+                        &gettext("Failed to open article in browser"),
+                        ERROR_TOAST_SECONDS,
+                    );
+                }
             }
             CommandMsg::BookmarkAdded => {
                 self.show_toast(&gettext("Bookmark added successfully"), TOAST_SECONDS);
