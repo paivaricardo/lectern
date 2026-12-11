@@ -113,13 +113,13 @@ test: $(CONFIG_RS)
 	$(Q)$(CARGO) test --no-run
 	$(Q)$(HEADLESS) cargo test --offline $(TEST_ARGS)
 
-# Clippy's warnings do not fail the target yet; TAR-018 makes them errors.
+# clippy fails on any warning (-D warnings), the pedantic ones included.
 # cargo deny needs the network for the RustSec database. machete reads cargo
 # metadata (--with-metadata) to know a crate's library name, such as gettextrs
 # for gettext-rs. reuse runs on the host: it lives in a Python virtualenv.
 lint: $(CONFIG_RS)
 	$(Q)$(CARGO) fmt --all -- --check
-	$(Q)$(CARGO) clippy --workspace --all-targets
+	$(Q)$(CARGO) clippy --workspace --all-targets -- -D warnings
 	$(Q)$(CARGO) deny check
 	$(Q)$(CARGO) machete --with-metadata
 	$(Q)$(DEV_TOOLS)/reuse lint
