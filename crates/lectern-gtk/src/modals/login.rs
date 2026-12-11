@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2025-2026 Alessio Biancalana <alessio@dottorblaster.it>
+// SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
 
 use gtk::prelude::{
@@ -11,6 +12,7 @@ use relm4::{
 };
 
 use gettextrs::gettext;
+use std::fmt;
 
 use crate::network::instapaper;
 use crate::persistence::token::TokenPair;
@@ -22,13 +24,30 @@ pub struct LoginDialog {
     is_loading: bool,
 }
 
-#[derive(Debug)]
 pub enum LoginInput {
     SetUsername(String),
     SetPassword(String),
     Submit,
     Cancel,
 }
+
+/// Leaves the password out: relm4 records every component message's `Debug`
+/// output, and a `?message` in a log would show it too.
+impl fmt::Debug for LoginInput {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SetUsername(username) => f.debug_tuple("SetUsername").field(username).finish(),
+            Self::SetPassword(_) => f
+                .debug_tuple("SetPassword")
+                .field(&format_args!("<redacted>"))
+                .finish(),
+            Self::Submit => f.write_str("Submit"),
+            Self::Cancel => f.write_str("Cancel"),
+        }
+    }
+}
+
+// The token pairs below hide their values in `Debug` (see `TokenPair`).
 
 #[derive(Debug, Clone)]
 pub enum LoginOutput {
@@ -369,6 +388,48 @@ mod tests {
         tester.send_input(LoginInput::SetPassword("password123".to_string()));
         tester.process_events();
         assert_eq!(tester.model().error_message, None);
+    }
+
+    fn fake_tokens() -> TokenPair {
+        TokenPair {
+            oauth_token: "fake-token-value".to_string(),
+            oauth_token_secret: "fake-secret-value".to_string(),
+        }
+    }
+
+    #[test]
+    fn debug_leaves_the_password_out() {
+        let debug = format!("{:?}", LoginInput::SetPassword("fake-password".to_string()));
+
+        assert!(!debug.contains("fake-password"), "{debug}");
+        assert!(debug.contains("SetPassword"), "{debug}");
+    }
+
+    #[test]
+    fn debug_keeps_the_other_inputs() {
+        let username = format!("{:?}", LoginInput::SetUsername("reader".to_string()));
+
+        assert_eq!(username, r#"SetUsername("reader")"#);
+        assert_eq!(format!("{:?}", LoginInput::Submit), "Submit");
+        assert_eq!(format!("{:?}", LoginInput::Cancel), "Cancel");
+    }
+
+    #[test]
+    fn debug_of_a_login_hides_the_tokens() {
+        let output = format!(
+            "{:?}",
+            LoginOutput::LoggedIn(fake_tokens(), "reader".to_string())
+        );
+        let command = format!(
+            "{:?}",
+            LoginCommandOutput::LoginSuccess(fake_tokens(), "reader".to_string())
+        );
+
+        for debug in [output, command] {
+            assert!(!debug.contains("fake-token-value"), "{debug}");
+            assert!(!debug.contains("fake-secret-value"), "{debug}");
+            assert!(debug.contains("reader"), "{debug}");
+        }
     }
 
     // Note: Testing update_cmd with async operations requires actually running the async code
