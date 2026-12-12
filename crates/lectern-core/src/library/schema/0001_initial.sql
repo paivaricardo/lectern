@@ -40,7 +40,7 @@ CREATE TABLE tags (
     name      TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (name <> '')
 ) STRICT;
 
--- Para ler: everything the user set aside, from any origin.
+-- To Read: everything the user set aside, from any origin.
 CREATE TABLE items (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     -- Where it came from.
@@ -65,8 +65,12 @@ CREATE TABLE items (
     description  TEXT,
     -- The thumbnail.
     image_url    TEXT,
-    -- NULL outside a folder. A deleted folder sends its items back to Para
-    -- ler, as on Instapaper.
+    -- NULL outside a folder. A deleted folder sends its items back to
+    -- Inbox, as on Instapaper.
+    --
+    -- An item is in a folder, in the Archive or in Inbox, which is neither
+    -- (DEC-060), and `library/items.rs` sees to it. No CHECK does, as what
+    -- Instapaper sends is stored as it comes, even archived and in a folder.
     folder_id    INTEGER REFERENCES folders (id) ON DELETE SET NULL,
     archived     INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
     liked        INTEGER NOT NULL DEFAULT 0 CHECK (liked IN (0, 1)),
@@ -81,6 +85,9 @@ CREATE TABLE items (
 ) STRICT;
 
 CREATE INDEX items_by_saved_at ON items (saved_at);
+-- Inbox, for its list and its count (DEC-058).
+CREATE INDEX items_by_place ON items (folder_id, archived, saved_at);
+-- A folder, which shows its archived items too, in the order of their times.
 CREATE INDEX items_by_folder ON items (folder_id, saved_at);
 CREATE INDEX items_by_url ON items (url);
 
@@ -98,6 +105,10 @@ CREATE INDEX item_tags_by_tag ON item_tags (tag_id);
 CREATE TABLE content (
     item_id    INTEGER PRIMARY KEY REFERENCES items (id) ON DELETE CASCADE,
     state      TEXT NOT NULL CHECK (state IN ('ready', 'unavailable')),
+    -- The URLs of the images the Markdown cites, in order: a JSON array. It
+    -- comes before the texts because SQLite reads a long row from its start:
+    -- after them, listing the images of the library would read every text.
+    images     TEXT NOT NULL DEFAULT '[]' CHECK (json_type(images) = 'array'),
     markdown   TEXT,
     -- The Markdown's text without its syntax, which the search indexes, so
     -- that the URLs of links and images match nothing. TAR-043 strips it and
@@ -111,13 +122,72 @@ CREATE TABLE content (
     -- language subtag, the ISO 639-1 code where one exists ('pt'), otherwise
     -- the ISO 639-3 one.
     language   TEXT,
-    -- The URLs of the images the Markdown cites, in order: a JSON array.
-    images     TEXT NOT NULL DEFAULT '[]' CHECK (json_type(images) = 'array'),
     -- Instapaper's parse, or Lectern's own extraction.
     source     TEXT NOT NULL CHECK (source IN ('instapaper', 'local')),
     fetched_at INTEGER NOT NULL,
     CHECK ((state = 'ready') = (markdown IS NOT NULL))
 ) STRICT;
+
+-- Which items have a row in `content`, apart from the texts, for the prefetch:
+-- it asks about every item, and the rows of twenty thousand texts are some
+-- thousands of pages. SQLite would rather look an id up in the table itself,
+-- so the query names this index.
+CREATE INDEX content_items ON content (item_id);
+
+-- What is still to be fetched of each item, for the prefetch (TAR-059), which
+-- says when to try again and when to give up; here are only the attempts that
+-- failed and the time of the next one. The triggers keep the table.
+CREATE TABLE fetches (
+    item_id    INTEGER NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+    -- 'text': the attempts at a text. A text is still to be fetched when the
+    -- item has no row in `content`, so one never tried has no row here, and a
+    -- row in `content` takes this one away.
+    -- 'images': the cover and the images that the text cites are not all
+    -- downloaded, as far as the library knows. No row: there is nothing to
+    -- do.
+    kind       TEXT NOT NULL CHECK (kind IN ('text', 'images')),
+    attempts   INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    -- The earliest time of the next attempt. NULL: at once.
+    not_before INTEGER,
+    PRIMARY KEY (item_id, kind)
+) STRICT, WITHOUT ROWID;
+
+-- A cover that is new, or another one: the images of the item are to be
+-- fetched, whatever was tried before. Writing the same cover changes nothing,
+-- as the pull does on every cycle.
+CREATE TRIGGER fetches_after_item_insert AFTER INSERT ON items
+WHEN NEW.image_url IS NOT NULL BEGIN
+    INSERT INTO fetches (item_id, kind) VALUES (NEW.id, 'images');
+END;
+
+CREATE TRIGGER fetches_after_cover_update AFTER UPDATE OF image_url ON items
+WHEN NEW.image_url IS NOT NULL AND NEW.image_url IS NOT OLD.image_url BEGIN
+    INSERT INTO fetches (item_id, kind) VALUES (NEW.id, 'images')
+    ON CONFLICT DO UPDATE SET attempts = 0, not_before = NULL;
+END;
+
+-- A text, or the mark that there is none: it is no longer to be fetched, and
+-- its images are, even those of a text stored again.
+CREATE TRIGGER fetches_after_content_insert AFTER INSERT ON content BEGIN
+    DELETE FROM fetches WHERE item_id = NEW.item_id AND kind = 'text';
+    INSERT INTO fetches (item_id, kind) SELECT NEW.item_id, 'images' WHERE NEW.images <> '[]'
+    ON CONFLICT DO UPDATE SET attempts = 0, not_before = NULL;
+END;
+
+CREATE TRIGGER fetches_after_content_update AFTER UPDATE OF item_id, images ON content BEGIN
+    DELETE FROM fetches WHERE item_id = NEW.item_id AND kind = 'text';
+    INSERT INTO fetches (item_id, kind) SELECT NEW.item_id, 'images' WHERE NEW.images <> '[]'
+    ON CONFLICT DO UPDATE SET attempts = 0, not_before = NULL;
+END;
+
+-- Another URL or another bookmark is another place to fetch the text from: the
+-- attempts at the old one say nothing of it, and a text that failed three
+-- times through a save's URL would start Instapaper's parse nearly spent. The
+-- same value written again, as the pull does on every cycle, changes nothing.
+CREATE TRIGGER fetches_after_new_home AFTER UPDATE OF url, remote_id ON items
+WHEN NEW.url IS NOT OLD.url OR NEW.remote_id IS NOT OLD.remote_id BEGIN
+    DELETE FROM fetches WHERE item_id = NEW.id AND kind = 'text';
+END;
 
 -- The app's settings, by key. The keys and the encoding of the values belong
 -- to `library/settings.rs`. Never a secret: those live in the keyring.

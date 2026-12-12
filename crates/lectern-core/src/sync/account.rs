@@ -67,6 +67,7 @@ use crate::library::connection::Library;
 use crate::library::settings::{
     InstapaperLink, INSTAPAPER_LINK, INSTAPAPER_SYNC, INSTAPAPER_USERNAME,
 };
+use crate::library::types::Instant;
 use crate::library::{folders, items, tags, LibraryError};
 use crate::secrets::{Secret, SecretError, SecretKey, SecretStore};
 
@@ -130,7 +131,7 @@ pub fn status(connection: &Connection) -> Result<Status, LibraryError> {
         let waiting = count(connection, "SELECT count(*) FROM outbox")?;
         return Ok(Status::Disconnected { username, waiting });
     }
-    let last_sync: Option<i64> = connection.query_row(
+    let last_sync: Option<Instant> = connection.query_row(
         "SELECT pulled_at FROM sync_state WHERE service = 'instapaper'",
         [],
         |row| row.get(0),
@@ -138,10 +139,7 @@ pub fn status(connection: &Connection) -> Result<Status, LibraryError> {
     Ok(Status::Connected {
         username,
         sync: INSTAPAPER_SYNC.read(connection)?,
-        last_sync: last_sync
-            .map(Timestamp::from_second)
-            .transpose()
-            .map_err(|_| LibraryError::InvalidData)?,
+        last_sync: last_sync.map(|Instant(pulled_at)| pulled_at),
     })
 }
 
@@ -704,24 +702,21 @@ where
 #[cfg(test)]
 mod tests {
     use std::error::Error;
-    use std::fmt::Write;
     use std::future::{ready, Future};
     use std::io;
     use std::pin::pin;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Mutex;
     use std::time::Duration;
 
     use rusqlite::types::Value;
     use tokio::sync::Notify;
     use tokio::time::timeout;
-    use tracing::field::Field;
-    use tracing::subscriber::NoSubscriber;
-    use tracing::{span, subscriber, Dispatch, Event, Metadata, Subscriber};
 
     use super::*;
     use crate::instapaper::fake::{Endpoint, FakeInstapaper};
     use crate::net::RequestFailure;
     use crate::secrets::MemorySecretStore;
+    use crate::testing::LogCapture;
 
     type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -2287,43 +2282,9 @@ mod tests {
         Ok(())
     }
 
-    /// The events of this module, as text.
-    #[derive(Clone, Default)]
-    struct Log(Arc<Mutex<String>>);
-
-    impl Subscriber for Log {
-        fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-            metadata.target() == "lectern_core::sync::account"
-        }
-
-        fn new_span(&self, _: &span::Attributes<'_>) -> span::Id {
-            span::Id::from_u64(1)
-        }
-
-        fn record(&self, _: &span::Id, _: &span::Record<'_>) {}
-
-        fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
-
-        fn event(&self, event: &Event<'_>) {
-            let mut log = self.0.lock().unwrap();
-            event.record(&mut |field: &Field, value: &dyn fmt::Debug| {
-                writeln!(log, "{field}: {value:?}").unwrap();
-            });
-        }
-
-        fn enter(&self, _: &span::Id) {}
-
-        fn exit(&self, _: &span::Id) {}
-    }
-
     #[tokio::test]
     async fn the_log_tells_of_a_wrong_token_without_what_is_private() -> TestResult {
-        // With a second dispatcher registered, tracing asks this one about
-        // each event whatever the thread that met it first
-        // (`instapaper/client.rs` has the same).
-        let _second = Dispatch::new(NoSubscriber::default());
-        let log = Log::default();
-        let _guard = subscriber::set_default(log.clone());
+        let log = LogCapture::start();
 
         let app = App::connected().await?;
         app.keyring.put(OTHER_ENTRY).await;
@@ -2331,12 +2292,12 @@ mod tests {
             .fault("delete", Fault::Refuse(SecretError::Denied));
         assert!(app.open().await.is_err());
         // It does not say what did not happen.
-        assert_eq!(*log.0.lock().unwrap(), "");
+        assert_eq!(log.text(), "");
 
         app.open().await?;
         assert_eq!(
-            *log.0.lock().unwrap(),
-            "message: a token that was not of the connected account was deleted\n"
+            log.text(),
+            "message=a token that was not of the connected account was deleted\n"
         );
 
         // Nothing else has a word to say.
@@ -2349,7 +2310,7 @@ mod tests {
         app.replace(&app.ask().await?).await?;
         disconnect(&app.library).await?;
         app.discard_token().await?;
-        assert_eq!(log.0.lock().unwrap().lines().count(), 1);
+        assert_eq!(log.text().lines().count(), 1);
         Ok(())
     }
 

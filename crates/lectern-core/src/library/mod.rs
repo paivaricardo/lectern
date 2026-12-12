@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Para ler: the local library of everything the user set aside, in SQLite,
+//! To Read: the local library of everything the user set aside, in SQLite,
 //! with FTS5 and the text in Markdown (DEC-020 and DEC-021).
 //!
 //! One thread owns the connection (`connection.rs`, TAR-038), and the rest
@@ -14,11 +14,14 @@
 pub mod connection;
 pub mod content;
 pub mod folders;
+pub mod images;
 pub mod items;
 pub mod schema;
 pub mod search;
 pub mod settings;
 pub mod tags;
+#[cfg(test)]
+mod testing;
 pub mod types;
 
 /// Why the library failed. No variant holds a value of the database (a URL,

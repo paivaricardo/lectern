@@ -723,6 +723,7 @@ mod tests {
     use tokio::time::{timeout, Instant};
 
     use super::*;
+    use crate::testing::LogCapture;
 
     /// The name of the file of the image at `address`.
     fn name(address: &str) -> Option<String> {
@@ -2215,58 +2216,11 @@ mod tests {
 
     // --- The log ------------------------------------------------------------
 
-    /// The fields of every event and span of this crate, as text.
-    #[derive(Clone, Default)]
-    struct LogCapture(Arc<Mutex<String>>);
-
-    impl LogCapture {
-        fn text(&self) -> MutexGuard<'_, String> {
-            self.0.lock().unwrap_or_else(PoisonError::into_inner)
-        }
-    }
-
-    struct Fields<'a>(&'a mut String);
-
-    impl tracing::field::Visit for Fields<'_> {
-        fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn fmt::Debug) {
-            let _ = write!(self.0, "{}={value:?} ", field.name());
-        }
-    }
-
-    impl tracing::Subscriber for LogCapture {
-        fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
-            metadata.target().starts_with("lectern_core")
-        }
-
-        fn new_span(&self, span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-            span.record(&mut Fields(&mut self.text()));
-            tracing::span::Id::from_u64(1)
-        }
-
-        fn record(&self, _: &tracing::span::Id, values: &tracing::span::Record<'_>) {
-            values.record(&mut Fields(&mut self.text()));
-        }
-
-        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
-
-        fn event(&self, event: &tracing::Event<'_>) {
-            event.record(&mut Fields(&mut self.text()));
-        }
-
-        fn enter(&self, _: &tracing::span::Id) {}
-
-        fn exit(&self, _: &tracing::span::Id) {}
-    }
-
     /// The disk work logs nothing: it runs on other threads, where this
     /// capture would not see it.
     #[tokio::test]
     async fn the_log_shows_nothing_private() -> TestResult {
-        // A second dispatcher makes tracing ask this one about each event,
-        // whatever a test running in parallel answered first (LIC-007).
-        let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
-        let capture = LogCapture::default();
-        let _guard = tracing::subscriber::set_default(capture.clone());
+        let log = LogCapture::start();
         let mut server = Server::new_async().await;
         server
             .mock("GET", PHOTO)
@@ -2294,7 +2248,7 @@ mod tests {
         cache.size().await?;
         cache.retain(Vec::new()).await?;
 
-        let log = capture.text().clone();
+        let log = log.text();
         assert!(log.contains("media_type=\"image/png\""), "{log}");
         assert_private(&log, &cache, &address);
         Ok(())

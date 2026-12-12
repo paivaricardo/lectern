@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The items of Para ler: upsert by Instapaper id without duplicates, read,
+//! The items of To Read: upsert by Instapaper id without duplicates, read,
 //! list by view, change, merge and delete. Written by TAR-050.
 //!
 //! Each function takes the connection that a closure of
@@ -32,11 +32,10 @@
 //! or not at all even outside a transaction.
 
 use jiff::Timestamp;
-use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
 use rusqlite::{params, Connection, OptionalExtension, Row, Transaction};
 use url::Url;
 
-use super::types::{FolderId, Item, ItemId, Origin, Progress, Residence, TagId, View};
+use super::types::{FolderId, Instant, Item, ItemId, Origin, Progress, Residence, TagId, View};
 use super::LibraryError;
 use crate::instapaper::types::BookmarkId;
 
@@ -133,18 +132,6 @@ pub(super) fn from_row(row: &Row<'_>) -> rusqlite::Result<Item> {
     })
 }
 
-/// An instant read from its Unix seconds.
-struct Instant(Timestamp);
-
-impl FromSql for Instant {
-    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        let second = i64::column_result(value)?;
-        Timestamp::from_second(second)
-            .map(Self)
-            .map_err(|_| FromSqlError::OutOfRange(second))
-    }
-}
-
 /// The columns an upsert may change in an item already stored...
 const UPDATED: &str = "
     url, domain, title, author, description, image_url, published_at,
@@ -215,9 +202,9 @@ pub fn upsert(connection: &Connection, item: &NewItem) -> Result<(ItemId, Upsert
             item.archived,
             item.liked,
             item.progress.map(|progress| progress.percentage),
-            item.progress.map(|progress| progress.timestamp.as_second()),
-            item.saved_at.as_second(),
-            item.published_at.map(Timestamp::as_second),
+            item.progress.map(|progress| Instant(progress.timestamp)),
+            Instant(item.saved_at),
+            item.published_at.map(Instant),
         ])?;
     Ok(match (stored, changed) {
         (None, _) => (ItemId(connection.last_insert_rowid()), Upserted::Inserted),
@@ -269,9 +256,9 @@ pub fn find_by_remote_id(
 }
 
 /// The item saved from `url`, if there is one, to know whether it is already
-/// in Para ler. The URL is compared as it was stored.
+/// in To Read. The URL is compared as it was stored.
 ///
-/// A document is never the answer: the copy that "Salvar em Meus documentos"
+/// A document is never the answer: the copy that "Save to My Documents"
 /// makes is independent of the bookmark with the same URL (DEC-054). When
 /// several items have the URL, the one with a bookmark id comes first, then
 /// the oldest: the save that waits in the outbox finds the bookmark that the
@@ -316,8 +303,8 @@ impl From<&Item> for Cursor {
 /// is saved, archived or deleted between two pages neither repeats nor hides
 /// another one; nor does it matter whether the last item is still there.
 ///
-/// Para ler has the items that are not archived, those in folders too. A
-/// folder and a tag have all of theirs, archived or not.
+/// Inbox has the items that are neither archived nor in a folder (DEC-058).
+/// Favorites, a folder and a tag have all of theirs, archived or not.
 pub fn list(
     connection: &Connection,
     view: View,
@@ -336,9 +323,9 @@ pub fn list(
 
 /// How many items `view` has, for the counts of the sidebar.
 ///
-/// A folder and a tag are counted in their indexes. Para ler, Favoritos and
-/// Arquivo have none of their own, so each reads every item once: a couple of
-/// milliseconds for twenty thousand.
+/// Inbox, a folder and a tag are counted in their indexes. The Archive reads
+/// an index whole, and Favorites every item once: under ten milliseconds for
+/// twenty thousand, even in a debug build.
 pub fn count(connection: &Connection, view: View) -> Result<u64, LibraryError> {
     let (filter, argument) = filter(view);
     let items: i64 = connection
@@ -357,7 +344,7 @@ fn total(filter: &str) -> String {
 /// and its value.
 pub(super) fn filter(view: View) -> (&'static str, i64) {
     match view {
-        View::ToRead => ("items.archived = ?1", 0),
+        View::ToRead => ("items.archived = ?1 AND items.folder_id IS NULL", 0),
         View::Archive => ("items.archived = ?1", 1),
         View::Liked => ("items.liked = ?1", 1),
         View::Folder(FolderId(id)) => ("items.folder_id = ?1", id),
@@ -389,46 +376,77 @@ pub struct Details {
     pub published_at: Option<Timestamp>,
 }
 
-/// Puts the item `id` in Arquivo, or takes it out. Its folder stays, so an
-/// item back from Arquivo is where it was; on Instapaper a move puts a
-/// bookmark in one place (home, the archive or a folder), and whoever mirrors
-/// one changes both.
+/// Where an item is: in Inbox, in a folder or in the Archive.
+///
+/// Lectern puts an item in one of them only (DEC-060). Instapaper could still
+/// send a bookmark that is archived and in a folder: [`upsert`] stores it as it
+/// came, and it is in both lists until it moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Place {
+    pub archived: bool,
+    pub folder_id: Option<FolderId>,
+}
+
+impl From<&Item> for Place {
+    fn from(item: &Item) -> Self {
+        Self {
+            archived: item.archived,
+            folder_id: item.folder_id,
+        }
+    }
+}
+
+/// Puts the item `id` in the Archive, and so out of its folder; or takes it
+/// out, to Inbox. Returns the place it had, to undo the move with
+/// [`set_place`].
 pub fn set_archived(
     connection: &Connection,
     id: ItemId,
     archived: bool,
-) -> Result<(), LibraryError> {
-    found(connection.execute(
-        "UPDATE items SET archived = ?2 WHERE id = ?1",
-        params![id, archived],
-    )?)
+) -> Result<Place, LibraryError> {
+    let place = Place {
+        archived,
+        folder_id: None,
+    };
+    set_place(connection, id, place)
 }
 
-/// Puts the item `id` in Favoritos, or takes it out.
+/// Puts the item `id` in a folder, and so out of the Archive; or takes it out
+/// of its folder, to Inbox. Returns the place it had, to undo the move with
+/// [`set_place`], which refuses the same folders as this.
+pub fn set_folder(
+    connection: &Connection,
+    id: ItemId,
+    folder_id: Option<FolderId>,
+) -> Result<Place, LibraryError> {
+    let place = Place {
+        archived: false,
+        folder_id,
+    };
+    set_place(connection, id, place)
+}
+
+/// Puts the item `id` in `place`, whole, and returns the one it had: to undo
+/// a move, or to copy the place of another item.
+///
+/// An item on Instapaper only goes into a folder that is there too
+/// (DEC-052); any other one is refused, as is a folder that does not exist,
+/// such as one deleted since the move to undo.
+pub fn set_place(connection: &Connection, id: ItemId, place: Place) -> Result<Place, LibraryError> {
+    let item = get(connection, id)?;
+    check_folder(connection, item.residence, place.folder_id)?;
+    found(connection.execute(
+        "UPDATE items SET archived = ?2, folder_id = ?3 WHERE id = ?1",
+        params![id, place.archived, place.folder_id],
+    )?)?;
+    Ok(Place::from(&item))
+}
+
+/// Puts the item `id` in Favorites, or takes it out.
 pub fn set_liked(connection: &Connection, id: ItemId, liked: bool) -> Result<(), LibraryError> {
     found(connection.execute(
         "UPDATE items SET liked = ?2 WHERE id = ?1",
         params![id, liked],
-    )?)
-}
-
-/// Moves the item `id` into a folder, or out of the one it is in.
-///
-/// An item on Instapaper only goes into a folder that is there too
-/// (DEC-052); any other one is refused, as is a folder that does not exist.
-pub fn set_folder(
-    connection: &Connection,
-    id: ItemId,
-    folder: Option<FolderId>,
-) -> Result<(), LibraryError> {
-    let residence =
-        connection.query_row("SELECT residence FROM items WHERE id = ?1", [id], |row| {
-            row.get(0)
-        })?;
-    check_folder(connection, residence, folder)?;
-    found(connection.execute(
-        "UPDATE items SET folder_id = ?2 WHERE id = ?1",
-        params![id, folder],
     )?)
 }
 
@@ -444,7 +462,7 @@ pub fn set_progress(
 ) -> Result<(), LibraryError> {
     found(connection.execute(
         "UPDATE items SET progress = ?2, progress_at = ?3 WHERE id = ?1",
-        params![id, progress.percentage, progress.timestamp.as_second()],
+        params![id, progress.percentage, Instant(progress.timestamp)],
     )?)
 }
 
@@ -469,7 +487,7 @@ pub fn set_details(
             details.author,
             details.description,
             details.image_url,
-            details.published_at.map(Timestamp::as_second),
+            details.published_at.map(Instant),
         ],
     )?)
 }
@@ -573,15 +591,14 @@ fn found(changed: usize) -> Result<(), LibraryError> {
 /// the local id that an action keeps in its data belongs to the outbox, which
 /// changes it.
 ///
-/// Where the item is follows `duplicate`, because it is the later save:
-/// archived only if it is, as saving an article again brings it back to Para
-/// ler, and in its folder if it has one. This holds only when the save has
-/// just been answered with a bookmark that the library already had. When a
-/// pull brought the bookmark, after a save whose answer never came, the newer
-/// place is the one of `kept`, and nothing would correct it later: the caller
-/// first copies `archived` and the folder from `kept` to `duplicate`, with
-/// [`set_archived`] and [`set_folder`], except a field that an action on
-/// `duplicate` still in the outbox changes.
+/// Where the item is follows `duplicate`, because it is the later save: in
+/// Inbox, out of the Archive and of any folder, unless the save named another
+/// place, as on Instapaper. This holds only when the save has just been
+/// answered with a bookmark that the library already had. When a pull brought
+/// the bookmark, after a save whose answer never came, the newer place is the
+/// one of `kept`, and nothing would correct it later: the caller first copies
+/// it to `duplicate`, with [`set_place`] and the [`Place`] of `kept`, except
+/// when an action on `duplicate` still in the outbox moves it.
 ///
 /// The merge is whole or not at all, even if the caller goes on after an
 /// error and commits its transaction.
@@ -611,7 +628,7 @@ pub fn merge(
              image_url = COALESCE(items.image_url, duplicate.image_url),
              published_at = COALESCE(items.published_at, duplicate.published_at),
              archived = duplicate.archived,
-             folder_id = COALESCE(duplicate.folder_id, items.folder_id),
+             folder_id = duplicate.folder_id,
              liked = MAX(items.liked, duplicate.liked),
              saved_at = MAX(items.saved_at, duplicate.saved_at),
              progress = CASE WHEN items.progress_at >= duplicate.progress_at THEN items.progress
@@ -666,7 +683,7 @@ mod tests {
 
     use super::*;
     use crate::library::connection::Library;
-    use crate::library::schema::migrations;
+    use crate::library::testing::{at, check_index, empty_library, plan, rows, search};
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -680,12 +697,9 @@ mod tests {
     const RUST: TagId = TagId(1);
     const GNOME: TagId = TagId(2);
 
-    /// A library in memory at the latest schema, with the foreign keys on,
-    /// as the connection opens one; with four folders and two tags.
+    /// A library with four folders and two tags.
     fn library() -> Result<Connection, Box<dyn std::error::Error>> {
-        let mut connection = Connection::open_in_memory()?;
-        connection.pragma_update(None, "foreign_keys", true)?;
-        migrations().to_latest(&mut connection)?;
+        let connection = empty_library()?;
         connection.execute_batch(
             "INSERT INTO folders (id, residence, remote_id, title, position)
              VALUES (1, 'instapaper', 71, 'Someday', 1), (2, 'local', NULL, 'Only here', 2),
@@ -693,10 +707,6 @@ mod tests {
              INSERT INTO tags (id, name) VALUES (1, 'rust'), (2, 'gnome');",
         )?;
         Ok(connection)
-    }
-
-    fn at(second: i64) -> Timestamp {
-        Timestamp::from_second(second).unwrap()
     }
 
     #[expect(clippy::unnecessary_wraps, reason = "as the fields take it")]
@@ -767,20 +777,13 @@ mod tests {
         )
     }
 
-    /// Every row `query` returns, with every column.
-    fn rows(connection: &Connection, query: &str) -> rusqlite::Result<Vec<Vec<Value>>> {
-        let mut statement = connection.prepare(query)?;
-        let columns = statement.column_count();
-        let rows = statement.query_map([], |row| (0..columns).map(|i| row.get(i)).collect())?;
-        rows.collect()
-    }
-
     /// Everything the library holds, to compare before and after.
     fn snapshot(connection: &Connection) -> rusqlite::Result<Vec<Vec<Vec<Value>>>> {
         [
             "SELECT * FROM items ORDER BY id",
             "SELECT * FROM item_tags ORDER BY item_id, tag_id",
             "SELECT * FROM content ORDER BY item_id",
+            "SELECT * FROM fetches ORDER BY item_id, kind",
             "SELECT * FROM outbox ORDER BY id",
             "SELECT * FROM folders ORDER BY id",
             "SELECT * FROM tags ORDER BY id",
@@ -788,45 +791,6 @@ mod tests {
         .iter()
         .map(|query| rows(connection, query))
         .collect()
-    }
-
-    /// Fails unless the full-text index holds exactly what an index built now
-    /// from the tables would: every term, with its item, column and place.
-    fn check_index(connection: &Connection) -> TestResult {
-        connection.execute_batch(
-            "CREATE VIRTUAL TABLE temp.rebuilt USING fts5 (
-                 title, author, description, domain, body, tags,
-                 content = '', contentless_delete = 1,
-                 tokenize = 'unicode61 remove_diacritics 2'
-             );
-             INSERT INTO temp.rebuilt (rowid, title, author, description, domain, body, tags)
-             SELECT item_id, title, author, description, domain, body, tags
-             FROM items_fts_source;
-             CREATE VIRTUAL TABLE temp.terms_rebuilt USING fts5vocab (temp, rebuilt, instance);
-             CREATE VIRTUAL TABLE temp.terms_stored USING fts5vocab (main, items_fts, instance);",
-        )?;
-        let terms = |table: &str| {
-            rows(
-                connection,
-                &format!("SELECT doc, col, offset, term FROM temp.{table} ORDER BY 1, 2, 3"),
-            )
-        };
-        let (stored, rebuilt) = (terms("terms_stored")?, terms("terms_rebuilt")?);
-        connection.execute_batch(
-            "DROP TABLE temp.terms_stored;
-             DROP TABLE temp.terms_rebuilt;
-             DROP TABLE temp.rebuilt;",
-        )?;
-        assert_eq!(stored, rebuilt, "the full-text index is out of step");
-        Ok(())
-    }
-
-    /// The ids of the items whose text matches `query`, in order.
-    fn search(connection: &Connection, query: &str) -> rusqlite::Result<Vec<ItemId>> {
-        let mut statement = connection
-            .prepare("SELECT rowid FROM items_fts WHERE items_fts MATCH ?1 ORDER BY rowid")?;
-        let ids = statement.query_map([query], |row| row.get(0))?;
-        ids.collect()
     }
 
     // --- Store and read ------------------------------------------------------
@@ -859,7 +823,7 @@ mod tests {
         assert_eq!(get(&connection, id)?, item);
         assert_eq!(find_by_remote_id(&connection, BookmarkId(500))?, Some(item));
         assert_eq!(search(&connection, "walnut")?, [id]);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     #[test]
@@ -945,7 +909,7 @@ mod tests {
         // No row is even rewritten with the same values: that would index the
         // item's text again.
         assert_eq!(connection.total_changes(), written);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     #[test]
@@ -1033,7 +997,7 @@ mod tests {
         assert_eq!(upsert(&connection, &moved)?, (id, Upserted::Updated));
         let item = get(&connection, id)?;
         assert_eq!((item.url, item.domain), (moved.url, None));
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     #[test]
@@ -1057,7 +1021,7 @@ mod tests {
         // The tags, the content and the outbox.
         assert_eq!(snapshot(&connection)?[1..], before[1..]);
         assert_eq!(search(&connection, "sanded AND rust AND cherry")?, [id]);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     #[test]
@@ -1244,17 +1208,6 @@ mod tests {
 
     // --- Find by URL ---------------------------------------------------------
 
-    /// How SQLite runs `query`, one line per step.
-    fn plan(
-        connection: &Connection,
-        query: &str,
-        params: impl rusqlite::Params,
-    ) -> rusqlite::Result<String> {
-        let mut statement = connection.prepare(&format!("EXPLAIN QUERY PLAN {query}"))?;
-        let steps = statement.query_map(params, |row| row.get::<_, String>(3))?;
-        Ok(steps.collect::<rusqlite::Result<Vec<_>>>()?.join("\n"))
-    }
-
     #[test]
     fn finding_a_url_uses_its_index() -> TestResult {
         let plan = plan(&library()?, &by_url(), ["https://example.org/"])?;
@@ -1386,9 +1339,12 @@ mod tests {
         };
         // Stored out of order, so that the ids say nothing.
         let middle = store(&connection, &item(1, 20, false, true, None))?;
+        // As Instapaper may send one: archived, and still in a folder.
         let newest = store(&connection, &item(2, 30, true, false, Some(REMOTE_FOLDER)))?;
         let oldest = store(&connection, &item(3, 10, false, false, Some(REMOTE_FOLDER)))?;
         let liked = store(&connection, &item(4, 15, true, true, None))?;
+        let filed = store(&connection, &item(5, 25, false, true, Some(REMOTE_FOLDER)))?;
+        let plain = store(&connection, &item(6, 12, false, false, None))?;
         for (item, tag) in [
             (oldest, RUST),
             (liked, RUST),
@@ -1399,10 +1355,10 @@ mod tests {
         }
 
         for (view, expected) in [
-            (View::ToRead, vec![middle, oldest]),
-            (View::Liked, vec![middle, liked]),
+            (View::ToRead, vec![middle, plain]),
+            (View::Liked, vec![filed, middle, liked]),
             (View::Archive, vec![newest, liked]),
-            (View::Folder(REMOTE_FOLDER), vec![newest, oldest]),
+            (View::Folder(REMOTE_FOLDER), vec![newest, filed, oldest]),
             (View::Folder(LOCAL_FOLDER), vec![]),
             (View::Tag(RUST), vec![liked, oldest]),
             (View::Tag(GNOME), vec![newest, liked]),
@@ -1416,24 +1372,33 @@ mod tests {
         Ok(())
     }
 
-    /// Seven items that are in every view at some point, five of them saved
-    /// in the same second; those of `Archive` are archived.
+    /// Stores an item of `view`, a favorite with the tag whatever the view.
+    fn put_in(
+        connection: &Connection,
+        view: View,
+        remote_id: i64,
+        second: i64,
+    ) -> Result<ItemId, LibraryError> {
+        let item = NewItem {
+            saved_at: at(second),
+            archived: view == View::Archive,
+            folder_id: match view {
+                View::Folder(folder) => Some(folder),
+                _ => None,
+            },
+            ..bookmark(remote_id)
+        };
+        let id = store(connection, &item)?;
+        put_tag(connection, id, RUST)?;
+        Ok(id)
+    }
+
+    /// Seven items of `view`, five of them saved in the same second.
     fn same_second(connection: &Connection, view: View) -> Result<Vec<ItemId>, LibraryError> {
         [40, 20, 20, 20, 20, 20, 10]
             .into_iter()
             .zip(1..)
-            .map(|(second, remote_id)| {
-                let id = store(
-                    connection,
-                    &NewItem {
-                        saved_at: at(second),
-                        archived: view == View::Archive,
-                        ..bookmark(remote_id)
-                    },
-                )?;
-                put_tag(connection, id, RUST)?;
-                Ok(id)
-            })
+            .map(|(second, remote_id)| put_in(connection, view, remote_id, second))
             .collect()
     }
 
@@ -1470,15 +1435,7 @@ mod tests {
             for id in [stored[0], stored[4]] {
                 connection.execute("DELETE FROM items WHERE id = ?1", [id])?;
             }
-            let newer = store(
-                &connection,
-                &NewItem {
-                    saved_at: at(50),
-                    archived: view == View::Archive,
-                    ..bookmark(8)
-                },
-            )?;
-            put_tag(&connection, newer, RUST)?;
+            put_in(&connection, view, 8, 50)?;
 
             let after = first.last().map(Cursor::from);
             let second = list(&connection, view, after, 10)?;
@@ -1496,6 +1453,8 @@ mod tests {
         let connection = library()?;
         // A page begins at its place in the index (`saved_at<?`) and reads
         // it in the order of the list. Only a tag sorts, its own items alone.
+        let by_place =
+            "SEARCH items USING INDEX items_by_place (folder_id=? AND archived=? AND saved_at<?)";
         let by_saved_at = "SEARCH items USING INDEX items_by_saved_at (saved_at<?)";
         let by_folder = "SEARCH items USING INDEX items_by_folder (folder_id=? AND saved_at<?)";
         let by_tag = "SEARCH items USING INTEGER PRIMARY KEY (rowid=?)
@@ -1503,7 +1462,7 @@ LIST SUBQUERY 1
 SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)
 USE TEMP B-TREE FOR ORDER BY";
         for (view, expected) in [
-            (View::ToRead, by_saved_at),
+            (View::ToRead, by_place),
             (View::Liked, by_saved_at),
             (View::Archive, by_saved_at),
             (View::Folder(REMOTE_FOLDER), by_folder),
@@ -1535,19 +1494,22 @@ USE TEMP B-TREE FOR ORDER BY";
             }
             Ok::<_, LibraryError>(id)
         };
-        // A different number in each view.
+        // A different number in each view; the fifth is in two places, as
+        // Instapaper may send one.
         store(false, true, Some(REMOTE_FOLDER), &[RUST, GNOME], 1)?;
         store(false, true, Some(REMOTE_FOLDER), &[RUST], 2)?;
         store(false, true, Some(REMOTE_FOLDER), &[RUST], 3)?;
         store(false, true, Some(REMOTE_FOLDER), &[RUST], 4)?;
-        store(false, true, Some(REMOTE_FOLDER), &[], 5)?;
-        store(false, false, None, &[], 6)?;
-        store(true, true, None, &[], 7)?;
-        let last = store(true, true, None, &[], 8)?;
+        store(true, true, Some(REMOTE_FOLDER), &[], 5)?;
+        store(true, true, None, &[], 6)?;
+        let last = store(true, true, None, &[], 7)?;
+        for remote_id in 8..14 {
+            store(false, false, None, &[], remote_id)?;
+        }
         for (view, expected) in [
             (View::ToRead, 6),
             (View::Liked, 7),
-            (View::Archive, 2),
+            (View::Archive, 3),
             (View::Folder(REMOTE_FOLDER), 5),
             (View::Folder(LOCAL_FOLDER), 0),
             (View::Tag(RUST), 4),
@@ -1559,23 +1521,27 @@ USE TEMP B-TREE FOR ORDER BY";
             assert_eq!(expected, u64::try_from(listed)?, "{view:?}");
         }
         delete(&connection, last)?;
-        assert_eq!(count(&connection, View::Archive)?, 1);
+        assert_eq!(count(&connection, View::Archive)?, 2);
         Ok(())
     }
 
     #[test]
     fn a_count_reads_no_more_than_it_needs() -> TestResult {
         let connection = library()?;
-        // Nothing indexes these three: they read the items once, unsorted.
+        let by_place =
+            "SEARCH items USING COVERING INDEX items_by_place (folder_id=? AND archived=?)";
+        // Nothing begins with these two: the one reads every place, in the
+        // index, and the other every item, once and unsorted.
+        let every_place = "SCAN items USING COVERING INDEX items_by_place";
         let every_item = "SCAN items";
         let by_folder = "SEARCH items USING COVERING INDEX items_by_folder (folder_id=?)";
         let by_tag = "SEARCH items USING INTEGER PRIMARY KEY (rowid=?)
 LIST SUBQUERY 1
 SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
         for (view, expected) in [
-            (View::ToRead, every_item),
+            (View::ToRead, by_place),
             (View::Liked, every_item),
-            (View::Archive, every_item),
+            (View::Archive, every_place),
             (View::Folder(REMOTE_FOLDER), by_folder),
             (View::Tag(RUST), by_tag),
         ] {
@@ -1603,22 +1569,12 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
         expect(&mut expected);
         assert_eq!(get(&connection, id)?, expected);
         assert_eq!(get(&connection, other)?, untouched);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     #[test]
-    fn archiving_and_liking_go_both_ways() -> TestResult {
+    fn liking_goes_both_ways() -> TestResult {
         for (before, after) in [(false, true), (true, false), (true, true), (false, false)] {
-            // In a folder, and with everything else filled in.
-            let archived = NewItem {
-                archived: before,
-                ..bookmark(500)
-            };
-            check_change(
-                &archived,
-                |connection, id| set_archived(connection, id, after),
-                |item| item.archived = after,
-            )?;
             let liked = NewItem {
                 liked: before,
                 ..bookmark(500)
@@ -1632,21 +1588,82 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
         Ok(())
     }
 
+    const INBOX: Place = Place {
+        archived: false,
+        folder_id: None,
+    };
+    const ARCHIVE: Place = Place {
+        archived: true,
+        folder_id: None,
+    };
+
+    fn folder(id: FolderId) -> Place {
+        Place {
+            archived: false,
+            folder_id: Some(id),
+        }
+    }
+
+    /// Each place of an item, and the two at once that Instapaper may send.
+    fn places() -> [Place; 4] {
+        let both = Place {
+            archived: true,
+            folder_id: Some(REMOTE_FOLDER),
+        };
+        [INBOX, folder(REMOTE_FOLDER), ARCHIVE, both]
+    }
+
+    /// `item` in `place`.
+    fn placed(place: Place, item: NewItem) -> NewItem {
+        NewItem {
+            archived: place.archived,
+            folder_id: place.folder_id,
+            ..item
+        }
+    }
+
+    /// Wherever it was, the item ends in one place (DEC-060), still liked and
+    /// with everything else it had; and the answer of the move undoes it.
     #[test]
-    fn a_move_changes_only_the_folder() -> TestResult {
-        for (before, after) in [
-            (None, Some(REMOTE_FOLDER)),
-            (Some(REMOTE_FOLDER), Some(OTHER_REMOTE_FOLDER)),
-            (Some(REMOTE_FOLDER), None),
-        ] {
-            let item = NewItem {
-                folder_id: before,
-                ..bookmark(500)
-            };
+    fn a_move_leaves_the_item_in_one_place_and_can_be_undone() -> TestResult {
+        type Move = fn(&Connection, ItemId) -> Result<Place, LibraryError>;
+        let moves: [(Move, Place); 5] = [
+            (|library, id| set_archived(library, id, true), ARCHIVE),
+            (|library, id| set_archived(library, id, false), INBOX),
+            (
+                |library, id| set_folder(library, id, Some(REMOTE_FOLDER)),
+                folder(REMOTE_FOLDER),
+            ),
+            (
+                |library, id| set_folder(library, id, Some(OTHER_REMOTE_FOLDER)),
+                folder(OTHER_REMOTE_FOLDER),
+            ),
+            (|library, id| set_folder(library, id, None), INBOX),
+        ];
+        for (before, (change, after)) in places()
+            .into_iter()
+            .flat_map(|before| moves.map(|change| (before, change)))
+        {
+            let item = placed(before, bookmark(500));
             check_change(
                 &item,
-                |connection, id| set_folder(connection, id, after),
-                |item| item.folder_id = after,
+                |connection, id| {
+                    assert_eq!(change(connection, id)?, before);
+                    Ok(())
+                },
+                |item| {
+                    item.archived = after.archived;
+                    item.folder_id = after.folder_id;
+                },
+            )?;
+            check_change(
+                &item,
+                |connection, id| {
+                    let left = change(connection, id)?;
+                    assert_eq!(set_place(connection, id, left)?, after);
+                    Ok(())
+                },
+                |_| {},
             )?;
         }
         Ok(())
@@ -1752,11 +1769,22 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
         let remote = store(&connection, &bookmark(500))?;
         let local = store(&connection, &saved_url("https://example.org/", 0))?;
 
+        for archived in [false, true] {
+            let place = Place {
+                archived,
+                folder_id: Some(LOCAL_FOLDER),
+            };
+            assert_eq!(
+                set_place(&connection, remote, place).unwrap_err(),
+                LibraryError::LocalFolder
+            );
+        }
         assert_eq!(
             set_folder(&connection, remote, Some(LOCAL_FOLDER)).unwrap_err(),
             LibraryError::LocalFolder
         );
-        assert_eq!(get(&connection, remote)?.folder_id, Some(REMOTE_FOLDER));
+        // It stays where it was, archived and in its folder.
+        assert_eq!(Place::from(&get(&connection, remote)?), places()[3]);
         for folder in [LOCAL_FOLDER, REMOTE_FOLDER] {
             set_folder(&connection, local, Some(folder))?;
             assert_eq!(get(&connection, local)?.folder_id, Some(folder));
@@ -1883,7 +1911,7 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
             ]]
         );
         assert_eq!(search(&connection, "walnut OR sanded OR rust")?, [other]);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     /// The items that matter to a change of account: two bookmarks, two
@@ -1964,7 +1992,7 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
         }
         assert_eq!(rows(&connection, "SELECT * FROM folders")?, folders);
         assert_eq!(search(&connection, "sanded")?, kept);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     #[test]
@@ -1976,10 +2004,11 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
             timestamp: at(0),
         };
         for result in [
-            set_archived(&connection, id, true),
+            set_archived(&connection, id, true).map(drop),
             set_liked(&connection, id, true),
-            set_folder(&connection, id, None),
-            set_folder(&connection, id, Some(REMOTE_FOLDER)),
+            set_folder(&connection, id, None).map(drop),
+            set_folder(&connection, id, Some(REMOTE_FOLDER)).map(drop),
+            set_place(&connection, id, INBOX).map(drop),
             set_progress(&connection, id, read),
             set_details(&connection, id, &Details::default()),
             set_on_instapaper(&connection, id, None),
@@ -2087,40 +2116,13 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
 
     #[test]
     fn saving_again_decides_where_the_item_is() -> TestResult {
-        for (duplicate, kept) in [(false, true), (true, false), (true, true), (false, false)] {
-            let item = merge_of(
-                &NewItem {
-                    archived: duplicate,
-                    ..waiting()
-                },
-                &NewItem {
-                    archived: kept,
-                    ..bookmark(500)
-                },
-            )?;
-            assert_eq!(item.archived, duplicate, "over {kept}");
-        }
-        for (duplicate, kept, expected) in [
-            (
-                Some(OTHER_REMOTE_FOLDER),
-                Some(REMOTE_FOLDER),
-                Some(OTHER_REMOTE_FOLDER),
-            ),
-            (None, Some(REMOTE_FOLDER), Some(REMOTE_FOLDER)),
-            (Some(REMOTE_FOLDER), None, Some(REMOTE_FOLDER)),
-            (None, None, None),
-        ] {
-            let item = merge_of(
-                &NewItem {
-                    folder_id: duplicate,
-                    ..waiting()
-                },
-                &NewItem {
-                    folder_id: kept,
-                    ..bookmark(500)
-                },
-            )?;
-            assert_eq!(item.folder_id, expected);
+        // The whole place is the one of the later save: nothing of the other's
+        // is left, as a folder under the Archive would be.
+        for duplicate in places().into_iter().chain([folder(OTHER_REMOTE_FOLDER)]) {
+            for kept in places() {
+                let item = merge_of(&placed(duplicate, waiting()), &placed(kept, bookmark(500)))?;
+                assert_eq!(Place::from(&item), duplicate, "over {kept:?}");
+            }
         }
         for (duplicate, kept) in [(1, 2), (2, 1)] {
             let item = merge_of(
@@ -2140,45 +2142,25 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
 
     #[test]
     fn the_place_that_a_pull_brought_stays_after_an_uncertain_save() -> TestResult {
-        // The folder it was saved in, then where the phone took the bookmark.
-        for (saved, archived, folder) in [
-            (None, true, None),
-            (Some(REMOTE_FOLDER), false, Some(OTHER_REMOTE_FOLDER)),
-            (Some(REMOTE_FOLDER), false, None),
-            (Some(REMOTE_FOLDER), true, None),
-        ] {
+        // Where it was saved, then where the phone took the bookmark.
+        for (saved, moved) in [INBOX, folder(OTHER_REMOTE_FOLDER)]
+            .into_iter()
+            .flat_map(|saved| places().map(|moved| (saved, moved)))
+        {
             let mut connection = library()?;
             // The save timed out, but Instapaper stored it; the phone moved
             // the bookmark, and the pull brought it as a second item.
-            let duplicate = store(
-                &connection,
-                &NewItem {
-                    folder_id: saved,
-                    ..waiting()
-                },
-            )?;
-            let kept = store(
-                &connection,
-                &NewItem {
-                    archived,
-                    folder_id: folder,
-                    ..bookmark(500)
-                },
-            )?;
+            let duplicate = store(&connection, &placed(saved, waiting()))?;
+            let kept = store(&connection, &placed(moved, bookmark(500)))?;
 
             // What the outbox does: the phone's place is the newer one.
             let mut transaction = connection.transaction()?;
-            let place = get(&transaction, kept)?;
-            set_archived(&transaction, duplicate, place.archived)?;
-            set_folder(&transaction, duplicate, place.folder_id)?;
+            let place = Place::from(&get(&transaction, kept)?);
+            set_place(&transaction, duplicate, place)?;
             merge(&mut transaction, duplicate, kept)?;
             transaction.commit()?;
             let item = get(&connection, kept)?;
-            assert_eq!(
-                (item.archived, item.folder_id),
-                (archived, folder),
-                "saved in {saved:?}"
-            );
+            assert_eq!(Place::from(&item), moved, "saved in {saved:?}");
         }
         Ok(())
     }
@@ -2248,7 +2230,7 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
         assert_eq!(tags(kept)?.concat(), [1, 2, 3].map(Value::Integer));
         assert_eq!(tags(other)?.concat(), [Value::Integer(1)]);
         assert_eq!(search(&connection, "tags:wood")?, [kept]);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     #[test]
@@ -2451,7 +2433,7 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
         // The caller's own write stays, and nothing of the merge.
         set_liked(&connection, kept, true)?;
         assert_eq!(snapshot(&connection)?, before);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     #[tokio::test]

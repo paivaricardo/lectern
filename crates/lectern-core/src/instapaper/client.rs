@@ -500,16 +500,13 @@ fn decode<T: DeserializeOwned>(body: &[u8]) -> Result<T, ApiError> {
 
 /// What the tests of the endpoints share, here and in each resource's file
 /// (TAR-046 to TAR-049): a client of a mockito server, the request that
-/// server expects, and the log a call leaves.
+/// server expects, and the log a call leaves ([`LogCapture`]).
 #[cfg(test)]
 pub(super) mod testing {
-    use std::fmt::Write as _;
-    use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-
     use mockito::{Matcher, Mock, Server, ServerGuard};
-    use tracing::subscriber::DefaultGuard;
 
     use super::*;
+    pub use crate::testing::LogCapture;
 
     pub type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -691,78 +688,6 @@ pub(super) mod testing {
         ] {
             assert!(!shown.contains(hidden), "{shown}");
         }
-    }
-
-    /// Captures what this crate logs on this thread, from
-    /// [`start`](Self::start) until it is dropped.
-    pub struct LogCapture {
-        log: Log,
-        _default: DefaultGuard,
-        _second: tracing::Dispatch,
-    }
-
-    impl LogCapture {
-        pub fn start() -> Self {
-            // With one dispatcher registered, tracing works out whether a
-            // callsite is wanted from the default of the thread that reaches
-            // it first: a test running in parallel, with none, would make it
-            // "never" for every thread. A second registered dispatcher makes
-            // tracing ask each registered one instead, the capture included.
-            let second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
-            let log = Log::default();
-            Self {
-                _default: tracing::subscriber::set_default(log.clone()),
-                log,
-                _second: second,
-            }
-        }
-
-        /// The fields of every event and span so far, as text.
-        pub fn text(&self) -> String {
-            self.log.text().clone()
-        }
-    }
-
-    #[derive(Clone, Default)]
-    struct Log(Arc<Mutex<String>>);
-
-    impl Log {
-        fn text(&self) -> MutexGuard<'_, String> {
-            self.0.lock().unwrap_or_else(PoisonError::into_inner)
-        }
-    }
-
-    struct Fields<'a>(&'a mut String);
-
-    impl tracing::field::Visit for Fields<'_> {
-        fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn fmt::Debug) {
-            let _ = write!(self.0, "{}={value:?} ", field.name());
-        }
-    }
-
-    impl tracing::Subscriber for Log {
-        fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
-            metadata.target().starts_with("lectern_core")
-        }
-
-        fn new_span(&self, span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-            span.record(&mut Fields(&mut self.text()));
-            tracing::span::Id::from_u64(1)
-        }
-
-        fn record(&self, _: &tracing::span::Id, values: &tracing::span::Record<'_>) {
-            values.record(&mut Fields(&mut self.text()));
-        }
-
-        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
-
-        fn event(&self, event: &tracing::Event<'_>) {
-            event.record(&mut Fields(&mut self.text()));
-        }
-
-        fn enter(&self, _: &tracing::span::Id) {}
-
-        fn exit(&self, _: &tracing::span::Id) {}
     }
 }
 

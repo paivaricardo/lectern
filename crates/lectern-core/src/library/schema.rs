@@ -17,29 +17,12 @@ pub fn migrations() -> Migrations<'static> {
 
 #[cfg(test)]
 mod tests {
-    use rusqlite::Connection;
-
     use super::*;
     use crate::instapaper::types::UserId;
+    use crate::library::testing::{empty_library, plan, search};
+    use crate::library::types::ItemId;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-    /// A database in memory at the latest schema, with the foreign keys on,
-    /// as the connection opens one.
-    fn library() -> Result<Connection, Box<dyn std::error::Error>> {
-        let mut connection = Connection::open_in_memory()?;
-        connection.pragma_update(None, "foreign_keys", true)?;
-        migrations().to_latest(&mut connection)?;
-        Ok(connection)
-    }
-
-    /// The ids of the items that match `query`, in order.
-    fn search(connection: &Connection, query: &str) -> rusqlite::Result<Vec<i64>> {
-        let mut statement = connection
-            .prepare("SELECT rowid FROM items_fts WHERE items_fts MATCH ?1 ORDER BY rowid")?;
-        let ids = statement.query_map([query], |row| row.get(0))?;
-        ids.collect()
-    }
 
     #[test]
     fn migrations_are_valid() -> Result<(), rusqlite_migration::Error> {
@@ -48,15 +31,15 @@ mod tests {
 
     #[test]
     fn search_without_accents_finds_accented_words() -> TestResult {
-        let connection = library()?;
+        let connection = empty_library()?;
         connection.execute(
             "INSERT INTO items (id, origin, residence, title, saved_at)
              VALUES (1, 'url', 'local', 'Pão de açúcar', 0),
                     (2, 'url', 'local', 'Another article', 0)",
             [],
         )?;
-        assert_eq!(search(&connection, "acucar")?, [1]);
-        assert_eq!(search(&connection, "PAO")?, [1]);
+        assert_eq!(search(&connection, "acucar")?, [ItemId(1)]);
+        assert_eq!(search(&connection, "PAO")?, [ItemId(1)]);
 
         connection.execute(
             "INSERT INTO content (item_id, state, markdown, plain_text, source, fetched_at)
@@ -64,31 +47,31 @@ mod tests {
                      'Uma receita da avó', 'local', 0)",
             [],
         )?;
-        assert_eq!(search(&connection, "body:avo")?, [2]);
+        assert_eq!(search(&connection, "body:avo")?, [ItemId(2)]);
         // The search indexes the plain text, not the Markdown and its URLs.
-        assert_eq!(search(&connection, "example OR bolo")?, Vec::<i64>::new());
+        assert_eq!(search(&connection, "example OR bolo")?, []);
         connection.execute(
             "UPDATE content SET plain_text = 'Um bolo da avó' WHERE item_id = 2",
             [],
         )?;
-        assert_eq!(search(&connection, "bolo")?, [2]);
+        assert_eq!(search(&connection, "bolo")?, [ItemId(2)]);
 
         connection.execute("INSERT INTO tags (id, name) VALUES (1, 'Culinária')", [])?;
         connection.execute("INSERT INTO item_tags (item_id, tag_id) VALUES (1, 1)", [])?;
-        assert_eq!(search(&connection, "tags:culinaria")?, [1]);
+        assert_eq!(search(&connection, "tags:culinaria")?, [ItemId(1)]);
         connection.execute("UPDATE tags SET name = 'Cozinha' WHERE id = 1", [])?;
-        assert_eq!(search(&connection, "culinaria")?, Vec::<i64>::new());
-        assert_eq!(search(&connection, "tags:cozinha")?, [1]);
+        assert_eq!(search(&connection, "culinaria")?, []);
+        assert_eq!(search(&connection, "tags:cozinha")?, [ItemId(1)]);
 
         connection.execute("DELETE FROM items WHERE id = 1", [])?;
-        assert_eq!(search(&connection, "acucar OR cozinha")?, Vec::<i64>::new());
-        assert_eq!(search(&connection, "avo")?, [2]);
+        assert_eq!(search(&connection, "acucar OR cozinha")?, []);
+        assert_eq!(search(&connection, "avo")?, [ItemId(2)]);
         Ok(())
     }
 
     #[test]
     fn content_must_name_its_plain_text() -> TestResult {
-        let connection = library()?;
+        let connection = empty_library()?;
         connection.execute(
             "INSERT INTO items (id, origin, residence, saved_at) VALUES (1, 'url', 'local', 0)",
             [],
@@ -109,7 +92,7 @@ mod tests {
 
     #[test]
     fn a_queued_action_keeps_its_bookmark_after_the_item_is_deleted() -> TestResult {
-        let connection = library()?;
+        let connection = empty_library()?;
         connection.execute(
             "INSERT INTO items (id, origin, residence, remote_id, saved_at)
              VALUES (1, 'instapaper', 'instapaper', 500, 0)",
@@ -135,7 +118,7 @@ mod tests {
     /// there; one only in Lectern never has one.
     #[test]
     fn a_folder_says_where_it_lives() -> TestResult {
-        let connection = library()?;
+        let connection = empty_library()?;
         let insert = |residence: Option<&str>, remote_id: Option<i64>, title: &str| {
             connection.execute(
                 "INSERT INTO folders (residence, remote_id, title, position)
@@ -156,7 +139,7 @@ mod tests {
     /// a push on its way still knows its own row's id.
     #[test]
     fn an_id_is_never_used_again() -> TestResult {
-        let connection = library()?;
+        let connection = empty_library()?;
         for (table, insert) in [
             (
                 "items",
@@ -183,7 +166,7 @@ mod tests {
 
     #[test]
     fn the_sync_state_keeps_the_account() -> TestResult {
-        let connection = library()?;
+        let connection = empty_library()?;
         let account = UserId(42);
         connection.execute(
             "INSERT INTO sync_state (service, account_id) VALUES ('instapaper', ?1)",
@@ -200,7 +183,7 @@ mod tests {
 
     #[test]
     fn lookups_by_url_and_by_bookmark_use_an_index() -> TestResult {
-        let connection = library()?;
+        let connection = empty_library()?;
         for (query, index) in [
             (
                 "SELECT id FROM items WHERE url = 'https://example.org/'",
@@ -211,9 +194,7 @@ mod tests {
                 "outbox_by_remote_id",
             ),
         ] {
-            let plan: String =
-                connection
-                    .query_row(&format!("EXPLAIN QUERY PLAN {query}"), [], |row| row.get(3))?;
+            let plan = plan(&connection, query, [])?;
             assert!(plan.contains(index), "{query}: {plan}");
         }
         Ok(())

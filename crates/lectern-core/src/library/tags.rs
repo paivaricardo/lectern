@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The tags of Para ler: create, rename, list with their counts, find by the
+//! The tags of To Read: create, rename, list with their counts, find by the
 //! start of the name, put on and take off an item, and follow those of an
 //! Instapaper account. Written by TAR-051.
 //!
@@ -622,7 +622,7 @@ mod tests {
     use super::*;
     use crate::instapaper::fake::{FakeInstapaper, NewBookmark};
     use crate::library::connection::Library;
-    use crate::library::items;
+    use crate::library::{items, testing};
 
     type TestResult = Result<(), LibraryError>;
 
@@ -653,12 +653,12 @@ mod tests {
         Ok(())
     }
 
-    /// The items that the full-text search finds by a word of their tags.
+    /// The items that the full-text search finds by a word of their tags, once
+    /// its index is in step with the tables.
     fn search(connection: &Connection, word: &str) -> Result<Vec<i64>, LibraryError> {
-        let mut statement = connection
-            .prepare("SELECT rowid FROM items_fts WHERE items_fts MATCH ?1 ORDER BY rowid")?;
-        let ids = statement.query_map([format!("tags:{word}")], |row| row.get(0))?;
-        Ok(ids.collect::<rusqlite::Result<_>>()?)
+        testing::check_index(connection)?;
+        let found = testing::search(connection, &format!("tags:{word}"))?;
+        Ok(found.into_iter().map(|ItemId(id)| id).collect())
     }
 
     // --- Names ---------------------------------------------------------------

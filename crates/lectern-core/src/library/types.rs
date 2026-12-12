@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The values of the library: its items, folders, tags and content, and the
-//! views of Para ler.
+//! views of To Read.
 //!
 //! Their SQL conversions live here too, so that no two tasks write the same
 //! `impl`: an id is stored as its integer, and each enum as the code its
 //! column's `CHECK` allows in `schema/0001_initial.sql`. Instants are stored
-//! as Unix seconds (`Timestamp::as_second` and `Timestamp::from_second`).
+//! as Unix seconds, through `Instant`.
 
 use jiff::Timestamp;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
@@ -33,9 +33,9 @@ pub enum Origin {
     Instapaper,
     /// A URL saved in Lectern.
     Url,
-    /// An entry of a feed, set aside in Descobrir (Stage 5).
+    /// An entry of a feed, set aside in Discover (Stage 5).
     Feed,
-    /// A document of Meus documentos (Stage 7).
+    /// A document of My Documents (Stage 7).
     Document,
     /// A book (Stage 8).
     Book,
@@ -93,14 +93,15 @@ pub struct Progress {
     pub timestamp: Timestamp,
 }
 
-/// A list of Para ler.
+/// A list of To Read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum View {
-    /// Para ler itself.
+    /// Inbox, the main one: the items neither archived nor in a folder
+    /// (DEC-058).
     ToRead,
-    /// Favoritos: the liked items.
+    /// Favorites: the liked items.
     Liked,
-    /// Arquivo: the archived items.
+    /// The Archive: the archived items.
     Archive,
     /// The items in a folder.
     Folder(FolderId),
@@ -108,7 +109,7 @@ pub enum View {
     Tag(TagId),
 }
 
-/// A folder of Para ler.
+/// A folder of To Read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Folder {
     pub id: FolderId,
@@ -124,7 +125,7 @@ pub struct Folder {
     pub position: i64,
 }
 
-/// A tag of Para ler.
+/// A tag of To Read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tag {
     pub id: TagId,
@@ -202,6 +203,25 @@ macro_rules! sql_id {
     )+};
 }
 
+/// An instant in the database: its Unix seconds, without the fraction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Instant(pub(crate) Timestamp);
+
+impl ToSql for Instant {
+    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(ToSqlOutput::from(self.0.as_second()))
+    }
+}
+
+impl FromSql for Instant {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        let second = i64::column_result(value)?;
+        Timestamp::from_second(second)
+            .map(Self)
+            .map_err(|_| FromSqlError::OutOfRange(second))
+    }
+}
+
 sql_id!(
     ItemId,
     FolderId,
@@ -277,23 +297,16 @@ sql_code!(TextDirection {
 
 #[cfg(test)]
 mod tests {
-    use rusqlite::{params, Connection};
+    use rusqlite::params;
 
     use super::*;
-    use crate::library::schema::migrations;
+    use crate::library::testing::empty_library;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    fn library() -> Result<Connection, Box<dyn std::error::Error>> {
-        let mut connection = Connection::open_in_memory()?;
-        connection.pragma_update(None, "foreign_keys", true)?;
-        migrations().to_latest(&mut connection)?;
-        Ok(connection)
-    }
-
     #[test]
     fn item_codes_fit_the_schema() -> TestResult {
-        let connection = library()?;
+        let connection = empty_library()?;
         let origins = [
             Origin::Instapaper,
             Origin::Url,
@@ -323,8 +336,35 @@ mod tests {
     }
 
     #[test]
+    fn an_instant_is_stored_to_the_second() -> TestResult {
+        let connection = empty_library()?;
+        let read = |value: &dyn ToSql| -> rusqlite::Result<(i64, Instant)> {
+            connection.query_row("SELECT ?1, ?1", [value], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+        };
+        for (stored, second) in [
+            ("2026-12-12T10:30:59.999Z", 1_797_071_459),
+            ("1970-01-01T00:00:00Z", 0),
+            ("1969-12-31T23:59:58Z", -2),
+        ] {
+            let instant = Instant(Timestamp::from_second(second)?);
+            assert_eq!(read(&Instant(stored.parse()?))?, (second, instant));
+        }
+        for instant in [Timestamp::MIN, Timestamp::MAX] {
+            let (second, Instant(read)) = read(&Instant(instant))?;
+            assert_eq!(read, Timestamp::from_second(second)?);
+        }
+        // Not of any time that a clock shows.
+        for second in [i64::MIN, i64::MAX] {
+            assert!(read(&second).is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
     fn content_codes_fit_the_schema() -> TestResult {
-        let connection = library()?;
+        let connection = empty_library()?;
         let cases = [
             (
                 ContentState::Ready,

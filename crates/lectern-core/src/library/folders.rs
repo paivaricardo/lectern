@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The folders of Para ler: create, rename, delete, reorder and list in
+//! The folders of To Read: create, rename, delete, reorder and list in
 //! order. Written by TAR-052.
 //!
 //! A folder lives only in Lectern, or on Instapaper too: then it has a remote
@@ -129,8 +129,8 @@ pub fn rename(connection: &Connection, id: FolderId, title: &str) -> Result<(), 
 /// Deletes the folder `id` and returns it, as its remote id is gone with it:
 /// the outbox needs the id to delete the folder on Instapaper too.
 ///
-/// Its items stay, outside any folder: back in Para ler, or still in the
-/// archive. Fails with [`LibraryError::NotFound`].
+/// Its items stay, outside any folder: back in Inbox, or still in the Archive
+/// if they were in both. Fails with [`LibraryError::NotFound`].
 pub fn delete(connection: &Connection, id: FolderId) -> Result<Folder, LibraryError> {
     let folder = get(connection, id)?;
     // The schema takes the items out of the folder (`ON DELETE SET NULL`). No

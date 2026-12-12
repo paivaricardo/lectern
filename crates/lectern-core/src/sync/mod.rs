@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Para ler and Instapaper together (ARC-11), only with the account
-//! connected and the switch "Sincronizar Para ler com o Instapaper" on
+//! To Read and Instapaper together (ARC-11), only with the account
+//! connected and the switch "Sync To Read with Instapaper" on
 //! (DEC-020): the account (`account.rs`, TAR-056), the pull of the changes
 //! (`pull.rs`, TAR-057), the outbox of the actions done here (`outbox.rs`,
 //! TAR-058) and the prefetch of the text and images (`prefetch.rs`,

@@ -39,7 +39,7 @@ use serde::{Deserialize, Serialize};
 
 use super::LibraryError;
 
-/// Whether Para ler goes along with Instapaper: the switch "Sync To Read
+/// Whether To Read goes along with Instapaper: the switch "Sync To Read
 /// with Instapaper". Off until an account connects, which turns it on
 /// (TAR-056).
 pub const INSTAPAPER_SYNC: Setting<bool> = Setting::new("instapaper.sync", || false);
@@ -182,14 +182,10 @@ impl SyncInterval {
 mod tests {
     use std::collections::BTreeMap;
     use std::error::Error;
-    use std::fmt::{Debug, Write};
-    use std::sync::{Arc, Mutex};
-
-    use tracing::field::Field;
-    use tracing::{span, subscriber, Event, Metadata, Subscriber};
 
     use super::*;
     use crate::library::connection::Library;
+    use crate::testing::logged;
 
     type TestResult = Result<(), Box<dyn Error>>;
 
@@ -230,42 +226,6 @@ mod tests {
             (key, text),
         )?;
         Ok(())
-    }
-
-    /// Writes down the fields of every event, and nothing else of it.
-    struct Log(Arc<Mutex<String>>);
-
-    impl Subscriber for Log {
-        fn enabled(&self, _: &Metadata<'_>) -> bool {
-            true
-        }
-
-        fn new_span(&self, _: &span::Attributes<'_>) -> span::Id {
-            span::Id::from_u64(1)
-        }
-
-        fn record(&self, _: &span::Id, _: &span::Record<'_>) {}
-
-        fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
-
-        fn event(&self, event: &Event<'_>) {
-            let mut log = self.0.lock().unwrap();
-            event.record(&mut |field: &Field, value: &dyn Debug| {
-                writeln!(log, "{field}: {value:?}").unwrap();
-            });
-        }
-
-        fn enter(&self, _: &span::Id) {}
-
-        fn exit(&self, _: &span::Id) {}
-    }
-
-    /// Runs `f` and returns its answer with all it logged.
-    fn logged<T>(f: impl FnOnce() -> T) -> (T, String) {
-        let log = Arc::new(Mutex::new(String::new()));
-        let answer = subscriber::with_default(Log(Arc::clone(&log)), f);
-        let log = log.lock().unwrap().clone();
-        (answer, log)
     }
 
     #[tokio::test]
@@ -439,9 +399,6 @@ mod tests {
         Ok(())
     }
 
-    /// Every test that reads such a value does it inside [`logged`]: an
-    /// event first met by a thread with no subscriber may be left out of a
-    /// log that another thread is keeping.
     #[tokio::test]
     async fn an_unreadable_value_gives_the_default_and_is_kept_but_never_logged() -> TestResult {
         let cases: [(&str, &[u8]); 12] = [
@@ -475,8 +432,8 @@ mod tests {
             assert_eq!(
                 log,
                 format!(
-                    "message: a stored setting could not be read: its default is used\n\
-                     key: {key:?}\n"
+                    "message=a stored setting could not be read: its default is used \
+                     key={key:?}\n"
                 ),
                 "{case}"
             );

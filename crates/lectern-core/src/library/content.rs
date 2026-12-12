@@ -3,18 +3,18 @@
 
 //! The text of an item, to read offline: store, read and delete it (with its
 //! plain text, which the search indexes), mark it unavailable, and find the
-//! items that have none. Written by TAR-054.
+//! items that have none, or put one off. Written by TAR-054.
 //!
 //! Each function takes the connection that a closure of
 //! [`Library::call`](super::connection::Library::call) has, so that a caller
 //! can put several writes in one transaction. Each one writes with a single
 //! statement: it is whole or not at all even outside a transaction.
 
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
 use rusqlite::{params, Connection, Row};
 
-use super::types::{Content, ContentSource, ContentState, ItemId, Residence};
+use super::types::{Content, ContentSource, ContentState, Instant, ItemId, Residence};
 use super::LibraryError;
 use crate::instapaper::types::BookmarkId;
 
@@ -66,7 +66,7 @@ fn from_row(row: &Row<'_>) -> rusqlite::Result<Text> {
 }
 
 /// The images of a text, read from their JSON array.
-struct Images(Vec<String>);
+pub(super) struct Images(pub(super) Vec<String>);
 
 impl FromSql for Images {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
@@ -74,18 +74,6 @@ impl FromSql for Images {
         serde_json::from_str(value.as_str()?)
             .map(Self)
             .map_err(|_| FromSqlError::InvalidType)
-    }
-}
-
-/// An instant read from its Unix seconds.
-struct Instant(Timestamp);
-
-impl FromSql for Instant {
-    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        let second = i64::column_result(value)?;
-        Timestamp::from_second(second)
-            .map(Self)
-            .map_err(|_| FromSqlError::OutOfRange(second))
     }
 }
 
@@ -97,7 +85,8 @@ impl FromSql for Instant {
 /// lacks is not kept from the old one.
 ///
 /// When the plain text is the one already stored, it is not indexed again
-/// for the search.
+/// for the search. The images of the item are to be fetched again
+/// ([`images::unfetched`](super::images::unfetched)), as they may be others.
 pub fn store(connection: &Connection, id: ItemId, content: &Content) -> Result<(), LibraryError> {
     let images = serde_json::to_string(&content.images)
         .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?;
@@ -111,7 +100,7 @@ pub fn store(connection: &Connection, id: ItemId, content: &Content) -> Result<(
         content.language,
         images,
         content.source,
-        content.fetched_at.as_second(),
+        Instant(content.fetched_at),
     ];
     // An update that names `plain_text` indexes the item's whole text again,
     // even with the same value, so this one does not name it.
@@ -160,6 +149,10 @@ pub fn store(connection: &Connection, id: ItemId, content: &Content) -> Result<(
 /// gets has a parse of its own, and nothing would ever try it. So whoever
 /// gives a marked item a bookmark, or another URL, calls
 /// [`unmark_unavailable`] in the same transaction.
+///
+/// Like [`postpone`], this takes only the id: the caller checks, in the same
+/// transaction, that the item still has the `url` and `remote_id` that it
+/// tried, or the mark of the old address lands on the new home.
 pub fn mark_unavailable(
     connection: &Connection,
     id: ItemId,
@@ -173,7 +166,7 @@ pub fn mark_unavailable(
              source = excluded.source,
              fetched_at = excluded.fetched_at
          WHERE content.state = 'unavailable'",
-        params![id, source, at.as_second()],
+        params![id, source, Instant(at)],
     )?;
     Ok(())
 }
@@ -184,7 +177,7 @@ pub fn mark_unavailable(
 /// this, as [`store`] writes over the mark.
 ///
 /// The prefetch finds the item again only if it is one that [`unfetched`]
-/// lists: in Arquivo, and not in Favoritos, it waits to be opened (DEC-055).
+/// lists: in the Archive, and not in Favorites, it waits to be opened (DEC-055).
 /// This does nothing to a text, or to an item with no mark.
 pub fn unmark_unavailable(connection: &Connection, id: ItemId) -> Result<(), LibraryError> {
     connection.execute(
@@ -219,36 +212,68 @@ pub struct Unfetched {
     /// The page to extract the article from. A private bookmark has none. An
     /// item in the list has at least one of the two.
     pub url: Option<String>,
+    /// How many attempts failed ([`postpone`]).
+    pub attempts: u32,
 }
 
-/// The query of [`unfetched`].
-const UNFETCHED: &str = "
-    SELECT items.id, items.saved_at, items.residence, items.remote_id, items.url
-    FROM items
-    WHERE (items.archived = 0 OR items.liked = 1)
-      AND (items.url IS NOT NULL OR items.remote_id IS NOT NULL)
-      AND NOT EXISTS (SELECT 1 FROM content WHERE content.item_id = items.id)
-      AND (items.saved_at, items.id) < (?1, ?2)
-    ORDER BY items.saved_at DESC, items.id DESC
-    LIMIT ?3";
+/// The items whose text and images are downloaded before they are opened, so
+/// that they can be read offline (DEC-055): those out of the Archive, in a
+/// folder or not, and the ones in Favorites, even archived. It is not the
+/// filter of Inbox, which has no item in a folder (DEC-058).
+pub(super) const KEPT_OFFLINE: &str = "(items.archived = 0 OR items.liked = 1)";
 
-/// The items to fetch the text of, so that it can be read offline (DEC-055):
-/// those out of Arquivo, in a folder or not, and the ones in Favoritos, even
-/// archived. At most `limit` of them, after the one given: the last of the
-/// page before.
+/// The longest that [`postpone`] may put an item off, for the text and for the
+/// images alike: the caller never gives a `not_before` later than `now` plus
+/// this (and cuts a longer wait, such as a server's `Retry-After`, down to it).
+///
+/// Both `unfetched` queries rely on it. A `not_before` further than this from
+/// `now` cannot be an honest wait: it was written when the clock was far ahead,
+/// and it would leave the item out for years once the clock is right. So such
+/// an item is taken as due. The outbox of TAR-058 will do the same with its own
+/// limit, also a day.
+pub const LONGEST_WAIT: SignedDuration = SignedDuration::from_hours(24);
+
+/// The query of [`unfetched`]. The index is `content` without the texts: the
+/// rows of twenty thousand of them are some thousands of pages, read here only
+/// to find that each one is there.
+fn query() -> String {
+    format!(
+        "SELECT items.id, items.saved_at, items.residence, items.remote_id, items.url,
+                ifnull(fetches.attempts, 0)
+         FROM items
+         LEFT JOIN fetches ON fetches.item_id = items.id AND fetches.kind = 'text'
+         WHERE {KEPT_OFFLINE}
+           AND (items.url IS NOT NULL OR items.remote_id IS NOT NULL)
+           AND NOT EXISTS (
+               SELECT 1 FROM content INDEXED BY content_items WHERE content.item_id = items.id
+           )
+           AND (fetches.not_before IS NULL OR fetches.not_before <= ?1
+                OR fetches.not_before > ?1 + ?5)
+           AND (items.saved_at, items.id) < (?2, ?3)
+         ORDER BY items.saved_at DESC, items.id DESC
+         LIMIT ?4"
+    )
+}
+
+/// The items to fetch the text of now, so that it can be read offline: those
+/// out of the Archive, in a folder or not, and the ones in Favorites, even
+/// archived (DEC-055). At most `limit` of them, after the one given: the last
+/// of the page before.
 ///
 /// An item with a text is not here, nor is one marked unavailable, nor one
-/// with neither a URL nor a bookmark id. This last is a file that waits in
-/// the outbox, a document or a book: there is nowhere to fetch it from, and
-/// its text comes from whoever creates it.
+/// that [`postpone`] left for later than `now` (unless that is more than
+/// [`LONGEST_WAIT`] away, which only a wrong clock can have written), nor one
+/// with neither a URL nor a bookmark id. This last is a file that waits in the
+/// outbox, a document or a book: there is nowhere to fetch it from, and its
+/// text comes from whoever creates it.
 ///
 /// The newest come first, as in the lists: they are the likeliest to be
 /// opened next, and a first sync may be cut short. An item whose download
-/// failed stays here, so a cycle goes through the pages with `after`, and
-/// the next cycle begins again from `None`; asking always for the first page
-/// would bring the same failures for ever.
+/// failed stays here until it is postponed, so a cycle goes through the pages
+/// with `after`, and the next cycle begins again from `None`.
 pub fn unfetched(
     connection: &Connection,
+    now: Timestamp,
     after: Option<&Unfetched>,
     limit: u32,
 ) -> Result<Vec<Unfetched>, LibraryError> {
@@ -256,30 +281,65 @@ pub fn unfetched(
     let (saved_at, id) = after.map_or((i64::MAX, i64::MAX), |last| {
         (last.saved_at.as_second(), last.id.0)
     });
-    let mut statement = connection.prepare_cached(UNFETCHED)?;
-    let items = statement.query_map(params![saved_at, id, limit], |row| {
-        Ok(Unfetched {
-            id: row.get(0)?,
-            saved_at: row.get::<_, Instant>(1)?.0,
-            residence: row.get(2)?,
-            remote_id: row.get(3)?,
-            url: row.get(4)?,
-        })
-    })?;
+    let mut statement = connection.prepare_cached(&query())?;
+    let items = statement.query_map(
+        params![Instant(now), saved_at, id, limit, LONGEST_WAIT.as_secs()],
+        |row| {
+            Ok(Unfetched {
+                id: row.get(0)?,
+                saved_at: row.get::<_, Instant>(1)?.0,
+                residence: row.get(2)?,
+                remote_id: row.get(3)?,
+                url: row.get(4)?,
+                attempts: row.get(5)?,
+            })
+        },
+    )?;
     Ok(items.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Records that an attempt at the text of the item `id` failed, and leaves it
+/// out of [`unfetched`] until `not_before`. How long to wait, and when to give
+/// up and call [`mark_unavailable`], is the caller's to say, but never more
+/// than [`LONGEST_WAIT`] from now.
+///
+/// [`store`] and [`mark_unavailable`] forget the attempts: if the text is ever
+/// to be fetched again, it is as if for the first time. Another `url` or
+/// `remote_id` of the item forgets them too, as it is another place to fetch
+/// the text from.
+/// This does nothing to an item that got its text or its mark meanwhile, or
+/// that is gone.
+///
+/// It takes only the id, so a failure at the old address can be charged to the
+/// new home if the item got a bookmark or another URL while the attempt ran.
+/// The caller checks, in the same transaction as this call, that the item still
+/// has the `url` and `remote_id` that [`unfetched`] gave. The same goes for
+/// [`mark_unavailable`].
+pub fn postpone(
+    connection: &Connection,
+    id: ItemId,
+    not_before: Timestamp,
+) -> Result<(), LibraryError> {
+    connection.execute(
+        "INSERT INTO fetches (item_id, kind, attempts, not_before)
+         SELECT items.id, 'text', 1, ?2 FROM items
+         WHERE items.id = ?1
+           AND NOT EXISTS (SELECT 1 FROM content WHERE content.item_id = items.id)
+         ON CONFLICT DO UPDATE SET
+             attempts = fetches.attempts + 1,
+             not_before = excluded.not_before",
+        params![id, Instant(not_before)],
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Arc, Mutex};
-
-    use rusqlite::types::Value;
-    use tracing::{span, subscriber, Event, Metadata, Subscriber};
-
     use super::*;
     use crate::library::items::{self, NewItem};
-    use crate::library::schema::migrations;
+    use crate::library::testing::{at, check_index, empty_library, plan, search};
     use crate::library::types::{Origin, TextDirection};
+    use crate::testing::logged;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -290,13 +350,9 @@ mod tests {
     /// An item that is not in the library.
     const GONE: ItemId = ItemId(9);
 
-    /// A library in memory at the latest schema, with the foreign keys on,
-    /// as the connection opens one; with two items, and a text for the
-    /// second.
+    /// A library with two items, and a text for the second.
     fn library() -> Result<Connection, Box<dyn std::error::Error>> {
-        let mut connection = Connection::open_in_memory()?;
-        connection.pragma_update(None, "foreign_keys", true)?;
-        migrations().to_latest(&mut connection)?;
+        let connection = empty_library()?;
         connection.execute_batch(
             "INSERT INTO items (id, origin, residence, remote_id, url, title, saved_at)
              VALUES (1, 'instapaper', 'instapaper', 501, 'https://example.org/desk', 'A desk', 1),
@@ -305,10 +361,6 @@ mod tests {
              VALUES (2, 'ready', '*Brass*', 'Brass', 'local', 3);",
         )?;
         Ok(connection)
-    }
-
-    fn at(second: i64) -> Timestamp {
-        Timestamp::from_second(second).unwrap()
     }
 
     /// A text with every field filled in; the images are out of alphabetical
@@ -344,53 +396,6 @@ mod tests {
         }
     }
 
-    /// Every row `query` returns, with every column.
-    fn rows(connection: &Connection, query: &str) -> rusqlite::Result<Vec<Vec<Value>>> {
-        let mut statement = connection.prepare(query)?;
-        let columns = statement.column_count();
-        let rows = statement.query_map([], |row| (0..columns).map(|i| row.get(i)).collect())?;
-        rows.collect()
-    }
-
-    /// Fails unless the full-text index holds exactly what an index built now
-    /// from the tables would: every term, with its item, column and place.
-    fn check_index(connection: &Connection) -> TestResult {
-        connection.execute_batch(
-            "CREATE VIRTUAL TABLE temp.rebuilt USING fts5 (
-                 title, author, description, domain, body, tags,
-                 content = '', contentless_delete = 1,
-                 tokenize = 'unicode61 remove_diacritics 2'
-             );
-             INSERT INTO temp.rebuilt (rowid, title, author, description, domain, body, tags)
-             SELECT item_id, title, author, description, domain, body, tags
-             FROM items_fts_source;
-             CREATE VIRTUAL TABLE temp.terms_rebuilt USING fts5vocab (temp, rebuilt, instance);
-             CREATE VIRTUAL TABLE temp.terms_stored USING fts5vocab (main, items_fts, instance);",
-        )?;
-        let terms = |table: &str| {
-            rows(
-                connection,
-                &format!("SELECT doc, col, offset, term FROM temp.{table} ORDER BY 1, 2, 3"),
-            )
-        };
-        let (stored, rebuilt) = (terms("terms_stored")?, terms("terms_rebuilt")?);
-        connection.execute_batch(
-            "DROP TABLE temp.terms_stored;
-             DROP TABLE temp.terms_rebuilt;
-             DROP TABLE temp.rebuilt;",
-        )?;
-        assert_eq!(stored, rebuilt, "the full-text index is out of step");
-        Ok(())
-    }
-
-    /// The ids of the items whose text matches `query`, in order.
-    fn search(connection: &Connection, query: &str) -> rusqlite::Result<Vec<ItemId>> {
-        let mut statement = connection
-            .prepare("SELECT rowid FROM items_fts WHERE items_fts MATCH ?1 ORDER BY rowid")?;
-        let ids = statement.query_map([query], |row| row.get(0))?;
-        ids.collect()
-    }
-
     /// How many rows `write` changes, those the triggers change in the
     /// full-text index and in the tables behind it included.
     fn changes(
@@ -400,39 +405,6 @@ mod tests {
         let before = connection.total_changes();
         write()?;
         Ok(connection.total_changes() - before)
-    }
-
-    /// Writes down every event, whole.
-    struct Log(Arc<Mutex<Vec<String>>>);
-
-    impl Subscriber for Log {
-        fn enabled(&self, _: &Metadata<'_>) -> bool {
-            true
-        }
-
-        fn new_span(&self, _: &span::Attributes<'_>) -> span::Id {
-            span::Id::from_u64(1)
-        }
-
-        fn record(&self, _: &span::Id, _: &span::Record<'_>) {}
-
-        fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
-
-        fn event(&self, event: &Event<'_>) {
-            self.0.lock().unwrap().push(format!("{event:?}"));
-        }
-
-        fn enter(&self, _: &span::Id) {}
-
-        fn exit(&self, _: &span::Id) {}
-    }
-
-    /// Runs `f` and returns its answer with all it logged.
-    fn logged<T>(f: impl FnOnce() -> T) -> (T, Vec<String>) {
-        let log = Arc::new(Mutex::new(Vec::new()));
-        let answer = subscriber::with_default(Log(Arc::clone(&log)), f);
-        let log = log.lock().unwrap().clone();
-        (answer, log)
     }
 
     // --- Store and read ------------------------------------------------------
@@ -458,7 +430,7 @@ mod tests {
             store(&connection, GONE, &full()),
             Err(LibraryError::NotFound)
         );
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     /// With another plain text and with the same one, which are two ways to
@@ -491,8 +463,10 @@ mod tests {
         let content = full();
         store(&connection, DESK, &content)?;
 
+        // With no images, which would be one more row: what is to be fetched.
         let again = Content {
             markdown: "The walnut [desk](https://example.org/moved)".to_owned(),
+            images: Vec::new(),
             fetched_at: at(5_000),
             ..content
         };
@@ -541,7 +515,7 @@ mod tests {
         connection.execute("UPDATE items SET archived = 1 WHERE id = 1", [])?;
         assert_eq!(get(&connection, DESK)?, Text::Ready(full()));
         assert_eq!(search(&connection, "body:walnut")?, [DESK]);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     #[test]
@@ -570,7 +544,7 @@ mod tests {
             )?;
             let (text, log) = logged(|| get(&connection, DESK));
             assert_eq!(text, Err(LibraryError::InvalidData), "{damage}");
-            assert_eq!(log, Vec::<String>::new(), "{damage}");
+            assert_eq!(log, "", "{damage}");
             // A new download mends it.
             store(&connection, DESK, &full())?;
             assert_eq!(get(&connection, DESK)?, Text::Ready(full()), "{damage}");
@@ -605,7 +579,7 @@ mod tests {
             20,
         );
         assert_eq!(mark, expected);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     #[test]
@@ -616,7 +590,7 @@ mod tests {
         assert_eq!(changes(&connection, write)?, 0);
         assert_eq!(get(&connection, DESK)?, Text::Ready(full()));
         assert_eq!(search(&connection, "body:walnut")?, [DESK]);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     /// An article of images alone has no plain text, like the mark.
@@ -646,7 +620,7 @@ mod tests {
         }
         assert_eq!(get(&connection, DESK)?, Text::NotFetched);
         assert_eq!(get(&connection, LAMP)?, lamp);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     #[test]
@@ -668,7 +642,7 @@ mod tests {
         delete(&connection, DESK)?;
         assert_eq!(get(&connection, DESK)?, Text::NotFetched);
         assert_eq!(get(&connection, LAMP)?, lamp);
-        check_index(&connection)
+        Ok(check_index(&connection)?)
     }
 
     // --- What is left to fetch ------------------------------------------------
@@ -678,7 +652,7 @@ mod tests {
     #[test]
     fn the_prefetch_finds_what_is_kept_offline_and_has_no_text() -> TestResult {
         let cases = [
-            ("in Para ler", "archived = 0", true),
+            ("in Inbox", "archived = 0", true),
             ("in a folder", "folder_id = 1", true),
             (
                 "in a folder only in Lectern",
@@ -721,7 +695,7 @@ mod tests {
                  UPDATE items SET {change} WHERE id = 1;"
             ))?;
             let found = || -> Result<Vec<ItemId>, LibraryError> {
-                let items = unfetched(&connection, None, 10)?;
+                let items = unfetched(&connection, at(0), None, 10)?;
                 Ok(items.iter().map(|item| item.id).collect())
             };
             let expected = Vec::from_iter(expected.then_some(DESK));
@@ -752,18 +726,19 @@ mod tests {
         let transaction = connection.transaction()?;
         items::set_on_instapaper(&transaction, chair, Some(BookmarkId(600)))?;
         assert_eq!(get(&transaction, chair)?, Text::Unavailable);
-        let before = unfetched(&transaction, None, 10)?;
+        let before = unfetched(&transaction, at(0), None, 10)?;
         assert!(before.iter().all(|item| item.id != chair));
         unmark_unavailable(&transaction, chair)?;
         transaction.commit()?;
 
-        let next = unfetched(&connection, None, 1)?;
+        let next = unfetched(&connection, at(0), None, 1)?;
         let expected = Unfetched {
             id: chair,
             saved_at: at(5),
             residence: Residence::Instapaper,
             remote_id: Some(BookmarkId(600)),
             url: save.url,
+            attempts: 0,
         };
         assert_eq!(next, [expected]);
         Ok(())
@@ -780,6 +755,7 @@ mod tests {
                 residence: Residence::Local,
                 remote_id: None,
                 url: Some("https://example.org/lamp".to_owned()),
+                attempts: 0,
             },
             Unfetched {
                 id: DESK,
@@ -787,9 +763,208 @@ mod tests {
                 residence: Residence::Instapaper,
                 remote_id: Some(BookmarkId(501)),
                 url: Some("https://example.org/desk".to_owned()),
+                attempts: 0,
             },
         ];
-        assert_eq!(unfetched(&connection, None, 10)?, expected);
+        assert_eq!(unfetched(&connection, at(0), None, 10)?, expected);
+        Ok(())
+    }
+
+    /// The ids of the items to fetch at `second`, and their failed attempts.
+    fn to_fetch(connection: &Connection, second: i64) -> Result<Vec<(ItemId, u32)>, LibraryError> {
+        let items = unfetched(connection, at(second), None, 10)?;
+        Ok(Vec::from_iter(
+            items.iter().map(|item| (item.id, item.attempts)),
+        ))
+    }
+
+    #[test]
+    fn a_failed_attempt_waits_for_its_time() -> TestResult {
+        let connection = library()?;
+        delete(&connection, LAMP)?;
+        // The last wait is shorter than the one before it.
+        for (attempt, time) in (1..).zip([100, 1_000, 500]) {
+            postpone(&connection, DESK, at(time))?;
+            assert_eq!(to_fetch(&connection, time - 1)?, [(LAMP, 0)]);
+            assert_eq!(to_fetch(&connection, time)?, [(LAMP, 0), (DESK, attempt)]);
+        }
+        Ok(())
+    }
+
+    /// A text that arrives some other way, as when the user opens the item, or
+    /// the mark, ends the attempts; and a failure that comes after it counts
+    /// for nothing.
+    #[test]
+    fn a_text_or_a_mark_forgets_the_attempts() -> TestResult {
+        type Write = fn(&Connection) -> Result<(), LibraryError>;
+        let ends: [Write; 2] = [
+            |connection| store(connection, DESK, &full()),
+            |connection| mark_unavailable(connection, DESK, ContentSource::Local, at(10)),
+        ];
+        for end in ends {
+            let connection = library()?;
+            postpone(&connection, DESK, at(100))?;
+            end(&connection)?;
+            for id in [DESK, LAMP, GONE] {
+                postpone(&connection, id, at(200))?;
+            }
+            assert_eq!(to_fetch(&connection, 1_000)?, []);
+            for id in [DESK, LAMP] {
+                delete(&connection, id)?;
+            }
+            assert_eq!(to_fetch(&connection, 0)?, [(LAMP, 0), (DESK, 0)]);
+        }
+        Ok(())
+    }
+
+    /// The text that the kept item gets was fetched with the duplicate.
+    #[test]
+    fn a_merge_forgets_the_attempts_only_when_it_brings_a_text() -> TestResult {
+        for with_text in [false, true] {
+            let mut connection = library()?;
+            let save = NewItem {
+                url: Some("https://example.org/short".to_owned()),
+                ..NewItem::new(Origin::Url, Residence::Instapaper, at(5))
+            };
+            let (duplicate, _) = items::upsert(&connection, &save)?;
+            postpone(&connection, DESK, at(100))?;
+            if with_text {
+                store(&connection, duplicate, &full())?;
+            } else {
+                postpone(&connection, duplicate, at(7))?;
+            }
+            let mut transaction = connection.transaction()?;
+            items::merge(&mut transaction, duplicate, DESK)?;
+            transaction.commit()?;
+            let expected = Vec::from_iter((!with_text).then_some((DESK, 1)));
+            assert_eq!(to_fetch(&connection, 99)?, []);
+            assert_eq!(to_fetch(&connection, 100)?, expected);
+            delete(&connection, DESK)?;
+            assert_eq!(to_fetch(&connection, 0)?.is_empty(), !with_text);
+        }
+        Ok(())
+    }
+
+    /// The value is pinned here because the other limit of a day, the longest
+    /// `Retry-After` that the client reports (`LONGEST_RETRY_AFTER` of
+    /// `instapaper/client.rs`), is private to that module, and the tests of the
+    /// waits use this constant itself. A shorter one would take a wait that is
+    /// still honest for a wrong clock; the caller cuts its waits down to it.
+    #[test]
+    fn the_longest_wait_is_a_day() {
+        assert_eq!(LONGEST_WAIT, SignedDuration::from_hours(24));
+    }
+
+    /// A clock that was far ahead wrote a wait of years; once it is right, the
+    /// item is not left out for them.
+    #[test]
+    fn a_wait_longer_than_any_the_caller_gives_is_a_wrong_clock() -> TestResult {
+        let connection = library()?;
+        let longest = LONGEST_WAIT.as_secs();
+        for (not_before, now, due) in [
+            (longest, 0, false),
+            (longest + 1, 0, true),
+            (1_000 + longest, 1_000, false),
+            (1_000 + longest + 1, 1_000, true),
+            (50 * 365 * 24 * 3_600, 1_000, true),
+            (500, 1_000, true),
+        ] {
+            postpone(&connection, DESK, at(not_before))?;
+            assert_eq!(
+                to_fetch(&connection, now)?.is_empty(),
+                !due,
+                "waiting until {not_before}, at {now}"
+            );
+        }
+        Ok(())
+    }
+
+    /// The attempts at a source say nothing of the next one: a save that waits
+    /// in the outbox is tried through its URL, and once it has a bookmark,
+    /// through Instapaper's parse.
+    #[test]
+    fn a_new_home_starts_the_attempts_again() -> TestResult {
+        /// A save on Instapaper that has a URL and no bookmark yet.
+        const SAVE: ItemId = ItemId(3);
+        /// A bookmark that has no URL yet.
+        const BARE: ItemId = ItemId(4);
+        /// What the pull brings of the desk, with `url`.
+        fn desk(url: &str) -> NewItem {
+            NewItem {
+                remote_id: Some(BookmarkId(501)),
+                url: Some(url.to_owned()),
+                ..NewItem::new(Origin::Instapaper, Residence::Instapaper, at(1))
+            }
+        }
+        type Write = fn(&Connection) -> Result<(), LibraryError>;
+        // (the item, what is written, whether it is another home)
+        let cases: [(ItemId, Write, bool); 7] = [
+            (
+                DESK,
+                |c| items::upsert(c, &desk("https://example.org/desk")).map(drop),
+                false,
+            ),
+            (
+                DESK,
+                |c| items::set_on_instapaper(c, DESK, Some(BookmarkId(501))),
+                false,
+            ),
+            (DESK, |c| items::set_on_instapaper(c, DESK, None), false),
+            (
+                DESK,
+                |c| items::upsert(c, &desk("https://example.org/moved")).map(drop),
+                true,
+            ),
+            (DESK, |c| items::set_local_only(c, DESK), true),
+            (
+                SAVE,
+                |c| items::set_on_instapaper(c, SAVE, Some(BookmarkId(600))),
+                true,
+            ),
+            (
+                BARE,
+                |c| {
+                    let bare = NewItem {
+                        remote_id: Some(BookmarkId(700)),
+                        url: Some("https://example.org/bare".to_owned()),
+                        ..NewItem::new(Origin::Instapaper, Residence::Instapaper, at(6))
+                    };
+                    items::upsert(c, &bare).map(drop)
+                },
+                true,
+            ),
+        ];
+        for (id, write, new_home) in cases {
+            let connection = library()?;
+            connection.execute(
+                "INSERT INTO items (id, origin, residence, url, saved_at)
+                 VALUES (3, 'url', 'instapaper', 'https://example.org/save', 5)",
+                [],
+            )?;
+            connection.execute(
+                "INSERT INTO items (id, origin, residence, remote_id, saved_at)
+                 VALUES (4, 'instapaper', 'instapaper', 700, 6)",
+                [],
+            )?;
+            // The images of the item do not wait for its text.
+            connection.execute(
+                "UPDATE items SET image_url = 'https://cdn.example.org/cover.jpg' WHERE id = ?1",
+                [id],
+            )?;
+            for _ in 0..2 {
+                postpone(&connection, id, at(100))?;
+            }
+            write(&connection)?;
+            let images: i64 = connection.query_row(
+                "SELECT count(*) FROM fetches WHERE item_id = ?1 AND kind = 'images'",
+                [id],
+                |row| row.get(0),
+            )?;
+            assert_eq!(images, 1);
+            let expected = if new_home { (id, 0) } else { (id, 2) };
+            let second = if new_home { 0 } else { 100 };
+            assert!(to_fetch(&connection, second)?.contains(&expected));
+        }
         Ok(())
     }
 
@@ -814,7 +989,7 @@ mod tests {
             &connection,
             &[(13, 50), (11, 70), (15, 70), (12, 70), (14, 60), (16, 40)],
         )?;
-        let next = |after: Option<&Unfetched>| unfetched(&connection, after, 2);
+        let next = |after: Option<&Unfetched>| unfetched(&connection, at(0), after, 2);
         let ids = |page: &[Unfetched]| page.iter().map(|item| item.id.0).collect::<Vec<_>>();
 
         let first = next(None)?;
@@ -836,9 +1011,9 @@ mod tests {
         assert_eq!(next(fourth.last())?, []);
 
         // The next cycle begins again, with what is still left.
-        let all = unfetched(&connection, None, 10)?;
+        let all = unfetched(&connection, at(0), None, 10)?;
         assert_eq!(ids(&all), [17, 15, 13, 16, DESK.0]);
-        assert_eq!(unfetched(&connection, None, 0)?, []);
+        assert_eq!(unfetched(&connection, at(0), None, 0)?, []);
         Ok(())
     }
 
@@ -863,7 +1038,7 @@ mod tests {
         let mut items = Vec::new();
         let mut pages = Vec::new();
         for _ in 0..4 {
-            let page = unfetched(&connection, items.last(), 20)?;
+            let page = unfetched(&connection, at(0), items.last(), 20)?;
             pages.push(page.len());
             items.extend(page);
         }
@@ -874,14 +1049,15 @@ mod tests {
         // Without statistics, as the library opens, and with them.
         for prepare in ["", "ANALYZE"] {
             connection.execute_batch(prepare)?;
-            let plan = connection
-                .prepare(&format!("EXPLAIN QUERY PLAN {UNFETCHED}"))?
-                .query_map([i64::MAX, i64::MAX, 20], |row| row.get::<_, String>(3))?
-                .collect::<rusqlite::Result<Vec<_>>>()?
-                .join("\n");
+            let plan = plan(
+                &connection,
+                &query(),
+                [0, i64::MAX, i64::MAX, 20, LONGEST_WAIT.as_secs()],
+            )?;
             for step in [
                 "SEARCH items USING INDEX items_by_saved_at",
-                "SEARCH content USING INTEGER PRIMARY KEY",
+                "SEARCH content USING COVERING INDEX content_items",
+                "SEARCH fetches USING PRIMARY KEY (item_id=? AND kind=?)",
             ] {
                 assert!(plan.contains(step), "{plan}");
             }
