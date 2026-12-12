@@ -7,6 +7,7 @@ use std::error::Error;
 
 use super::account::{count, START};
 use super::*;
+use crate::instapaper::bookmarks::UPLOAD_LIMIT;
 use crate::instapaper::types::{ArticleContent, Section, TagIdRef, TagName, TagRef, UserId};
 use crate::instapaper::InstapaperApi;
 use crate::net::RequestFailure;

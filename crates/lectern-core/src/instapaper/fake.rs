@@ -77,6 +77,15 @@
 //! before it is awaited has still been sent, as a request whose answer never
 //! came back.
 //!
+//! The order differs from the real client's in one thing. Here a failure on
+//! command, or a token that is refused, comes before the account's rules, and
+//! so before the refusal of a `limit`, a `since`, a progress or private
+//! content with a `url` that the real client never sends: the real one
+//! refuses first, and the failure would wait for the next request. Only an
+//! upload's name and size are checked first here too. And an upload's name is
+//! taken whole, while the real client sends its last part alone and refuses
+//! `notes.md/`, which has none.
+//!
 //! # The rules
 //!
 //! The reference's, at <https://www.instapaper.com/developers/v2/reference>
@@ -152,8 +161,8 @@ use std::time::Duration;
 use jiff::Timestamp;
 use tokio::sync::oneshot;
 
+pub use self::account::FREE_HIGHLIGHTS_PER_MONTH;
 use self::account::{upload_category, Account, Shared};
-pub use self::account::{FREE_HIGHLIGHTS_PER_MONTH, UPLOAD_LIMIT};
 use super::types::{
     Bookmark, BookmarkId, BookmarkPage, BookmarkTags, Category, Folder, FolderId, FolderPosition,
     Highlight, HighlightId, HighlightRequest, ListRequest, MoveTarget, ParseRequest, ParsedArticle,

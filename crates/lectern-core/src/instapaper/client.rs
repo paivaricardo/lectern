@@ -11,9 +11,9 @@
 //! client implements only [`AccountApi`](super::AccountApi); TAR-046 to
 //! TAR-049 add the other four. Written by TAR-039.
 //!
-//! Each endpoint is a call to [`Client::json`], [`Client::get`] or
-//! [`Client::empty`], with the request's [`Retry`] policy; the policy of
-//! each endpoint, and why, is in `plans/TAR-039.md`.
+//! Each endpoint is a call to [`Client::json`], [`Client::get`],
+//! [`Client::post`] or [`Client::empty`], with the request's [`Retry`]
+//! policy; the policy of each endpoint, and why, is in `plans/TAR-039.md`.
 //!
 //! No error, `Debug` output or log line here holds the token or any part of
 //! a URL: a failed request keeps only its kind ([`RequestFailure`]), and the
@@ -28,7 +28,7 @@ use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, RETRY_AFTER
 use reqwest::redirect::Policy;
 use reqwest::{ClientBuilder, Method, RequestBuilder, Response, StatusCode};
 use serde::de::DeserializeOwned;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use url::{Host, Url};
 use zeroize::Zeroizing;
 
@@ -42,8 +42,9 @@ pub const BASE_URL: &str = "https://www.instapaper.com/api/2";
 /// How long the connection to the server may take (TAR-035's value).
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// How long a whole request may take, its answer included (TAR-035's
-/// value).
+/// How long a whole request may take, the sending of its body and its answer
+/// included (TAR-035's value). An endpoint whose body is large gives its
+/// request a limit of its own, in `prepare`: the upload of a file does.
 const TOTAL_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// How many times a request is sent at most: the first attempt and three
@@ -233,7 +234,11 @@ impl Client {
     ///
     /// It can take up to 330 s: four attempts of 60 s each, and three waits
     /// of 30 s, the longest `Retry-After` it waits. Without a `Retry-After`
-    /// the waits add 7 s in all. Dropping the future stops it, at any point.
+    /// the waits add 7 s in all. The 60 s count the sending of the body, so
+    /// an endpoint with a large one sets its own limit in `prepare`, with
+    /// [`RequestBuilder::timeout`]: the upload of a file takes up to 300 s an
+    /// attempt, and 1,290 s in all. Dropping the future stops it, at any
+    /// point.
     pub async fn json<T, F>(
         &self,
         method: Method,
@@ -253,6 +258,17 @@ impl Client {
     /// (see [`Client::json`]).
     pub async fn get<T: DeserializeOwned>(&self, path: &[&str]) -> Result<T, ApiError> {
         self.json(Method::GET, path, Retry::Idempotent, Ok).await
+    }
+
+    /// A `POST` of `body`, as JSON, to `path`, and its JSON answer as a `T`
+    /// (see [`Client::json`]).
+    pub async fn post<T, B>(&self, path: &[&str], retry: Retry, body: &B) -> Result<T, ApiError>
+    where
+        T: DeserializeOwned,
+        B: Serialize + Sync,
+    {
+        self.json(Method::POST, path, retry, |request| Ok(request.json(body)))
+            .await
     }
 
     /// Sends a request whose answer has nothing to read, such as a
@@ -482,34 +498,29 @@ fn decode<T: DeserializeOwned>(body: &[u8]) -> Result<T, ApiError> {
     })
 }
 
+/// What the tests of the endpoints share, here and in each resource's file
+/// (TAR-046 to TAR-049): a client of a mockito server, the request that
+/// server expects, and the log a call leaves.
 #[cfg(test)]
-mod tests {
+pub(super) mod testing {
     use std::fmt::Write as _;
-    use std::io::{Read as _, Write as _};
     use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-    use mockito::{Matcher, Server, ServerGuard};
-    use serde_json::{json, Value};
-    use tokio::time::Instant;
+    use mockito::{Matcher, Mock, ServerGuard};
+    use tracing::subscriber::DefaultGuard;
 
     use super::*;
-    use crate::instapaper::types::User;
 
-    type TestResult = Result<(), Box<dyn std::error::Error>>;
+    pub type TestResult = Result<(), Box<dyn std::error::Error>>;
 
     /// A value no real token has.
-    const FAKE_TOKEN: &str = "fake-token-0123456789";
+    pub const FAKE_TOKEN: &str = "fake-token-0123456789";
 
     /// Where the API lives on the test server, as on the real one.
-    const API: &str = "/api/2";
-
-    /// The body of a `POST /folders`. Matched as text: mockito's JSON matcher
-    /// panics in the server's thread, and aborts every test, when a request
-    /// comes without one.
-    const ESSAYS: &str = r#"{"title":"Essays"}"#;
+    pub const API: &str = "/api/2";
 
     /// A client of `server`, with the real settings.
-    fn client(server: &ServerGuard) -> Result<Client, ApiError> {
+    pub fn client(server: &ServerGuard) -> Result<Client, ApiError> {
         Connector::with_base_url(&format!("{}{API}", server.url()))?
             .connect(Secret::new(FAKE_TOKEN))
     }
@@ -517,7 +528,9 @@ mod tests {
     /// A client of `server` with no timer of its own, for a paused clock:
     /// tokio would jump to reqwest's timeouts, or to hyper's idle interval,
     /// while the test waits for mockito's thread (see `plans/TAR-039.md`).
-    fn paused_client(server: &ServerGuard) -> Result<Client, ApiError> {
+    /// A request that sets its own timeout, as the upload does, brings a timer
+    /// back: it runs with the clock resumed.
+    pub fn paused_client(server: &ServerGuard) -> Result<Client, ApiError> {
         Connector::with_http(
             &format!("{}{API}", server.url()),
             http_builder().pool_idle_timeout(None),
@@ -525,9 +538,86 @@ mod tests {
         .connect(Secret::new(FAKE_TOKEN))
     }
 
+    /// A mock of one request, sent exactly once: `method` on `target`, which
+    /// is the path under the API with its query, and `body`, all as they go
+    /// on the wire; an empty `body` is a request without one, and any other
+    /// is JSON. The caller gives the answer and creates the mock.
+    ///
+    /// The body is matched as text: mockito's JSON matcher panics in the
+    /// server's thread, and aborts every test, when a request comes without
+    /// one.
+    pub fn mock(server: &mut ServerGuard, method: &str, target: &str, body: &str) -> Mock {
+        let content_type = if body.is_empty() {
+            Matcher::Missing
+        } else {
+            Matcher::from("application/json")
+        };
+        server
+            .mock(method, format!("{API}{target}").as_str())
+            .match_header("authorization", format!("Bearer {FAKE_TOKEN}").as_str())
+            .match_header("content-type", content_type)
+            .match_body(body)
+            .with_header("content-type", "application/json")
+            .expect(1)
+    }
+
+    /// A request an endpoint sends: its method, its target (see [`mock`]),
+    /// and how many times it goes to a server that always fails: four, or one
+    /// when it creates something (see [`Retry`]).
+    pub type Sent = (&'static str, &'static str, usize);
+
+    /// Makes `server` answer each of `requests` with `status` and `body`.
+    /// Each mock expects its request as many times as the transport sends it
+    /// for that status, which [`assert_all`] checks.
+    pub async fn answer_all(
+        server: &mut ServerGuard,
+        requests: &[Sent],
+        status: usize,
+        body: &str,
+    ) -> Vec<Mock> {
+        let mut mocks = Vec::new();
+        for &(method, target, sent_when_failing) in requests {
+            let times = match status {
+                429 => 4,
+                500..=599 => sent_when_failing,
+                _ => 1,
+            };
+            let mock = server
+                .mock(method, format!("{API}{target}").as_str())
+                .with_status(status)
+                .with_body(body)
+                .expect(times);
+            mocks.push(mock.create_async().await);
+        }
+        mocks
+    }
+
+    /// Mocks that expect no request at all to reach `server`, for a call
+    /// that is refused before it is sent; [`assert_all`] checks them.
+    pub async fn expect_nothing(server: &mut ServerGuard) -> Vec<Mock> {
+        let mut mocks = Vec::new();
+        for method in ["GET", "POST", "DELETE"] {
+            let mock = server.mock(method, Matcher::Any).expect(0);
+            mocks.push(mock.create_async().await);
+        }
+        mocks
+    }
+
+    /// Checks that each of `mocks` got the requests it expects.
+    pub async fn assert_all(mocks: &[Mock]) {
+        for mock in mocks {
+            mock.assert_async().await;
+        }
+    }
+
+    /// The body of an error answer, as the reference writes it.
+    pub fn error_body(status: u16, message: &str) -> String {
+        serde_json::json!({"error": {"code": status, "message": message}}).to_string()
+    }
+
     /// Checks that `shown` holds neither the token nor any part of the
     /// server's URL.
-    fn assert_hidden(shown: &str, server: &ServerGuard) {
+    pub fn assert_hidden(shown: &str, server: &ServerGuard) {
         for hidden in [
             FAKE_TOKEN,
             server.url().as_str(),
@@ -537,6 +627,97 @@ mod tests {
             assert!(!shown.contains(hidden), "{shown}");
         }
     }
+
+    /// Captures what this crate logs on this thread, from
+    /// [`start`](Self::start) until it is dropped.
+    pub struct LogCapture {
+        log: Log,
+        _default: DefaultGuard,
+        _second: tracing::Dispatch,
+    }
+
+    impl LogCapture {
+        pub fn start() -> Self {
+            // With one dispatcher registered, tracing works out whether a
+            // callsite is wanted from the default of the thread that reaches
+            // it first: a test running in parallel, with none, would make it
+            // "never" for every thread. A second registered dispatcher makes
+            // tracing ask each registered one instead, the capture included.
+            let second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
+            let log = Log::default();
+            Self {
+                _default: tracing::subscriber::set_default(log.clone()),
+                log,
+                _second: second,
+            }
+        }
+
+        /// The fields of every event and span so far, as text.
+        pub fn text(&self) -> String {
+            self.log.text().clone()
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct Log(Arc<Mutex<String>>);
+
+    impl Log {
+        fn text(&self) -> MutexGuard<'_, String> {
+            self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+    }
+
+    struct Fields<'a>(&'a mut String);
+
+    impl tracing::field::Visit for Fields<'_> {
+        fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn fmt::Debug) {
+            let _ = write!(self.0, "{}={value:?} ", field.name());
+        }
+    }
+
+    impl tracing::Subscriber for Log {
+        fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+            metadata.target().starts_with("lectern_core")
+        }
+
+        fn new_span(&self, span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            span.record(&mut Fields(&mut self.text()));
+            tracing::span::Id::from_u64(1)
+        }
+
+        fn record(&self, _: &tracing::span::Id, values: &tracing::span::Record<'_>) {
+            values.record(&mut Fields(&mut self.text()));
+        }
+
+        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+
+        fn event(&self, event: &tracing::Event<'_>) {
+            event.record(&mut Fields(&mut self.text()));
+        }
+
+        fn enter(&self, _: &tracing::span::Id) {}
+
+        fn exit(&self, _: &tracing::span::Id) {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Read as _, Write as _};
+
+    use mockito::{Matcher, Server, ServerGuard};
+    use serde_json::{json, Value};
+    use tokio::time::Instant;
+
+    use super::testing::{
+        assert_all, assert_hidden, client, expect_nothing, mock, paused_client, LogCapture,
+        TestResult, API, FAKE_TOKEN,
+    };
+    use super::*;
+    use crate::instapaper::types::User;
+
+    /// The body of a `POST /folders`.
+    const ESSAYS: &str = r#"{"title":"Essays"}"#;
 
     /// Sends one `GET /me` that the server answers with `status` and
     /// `body`, checks that it was sent once, and returns its error, which
@@ -605,6 +786,132 @@ mod tests {
 
         mock.assert_async().await;
         assert_eq!(answer, json!({"folder_id": 7, "title": "Essays"}));
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_post_sends_its_body_and_keeps_the_retry_policy() -> TestResult {
+        for (retry, attempts) in [(Retry::Idempotent, 2), (Retry::NotIdempotent, 1)] {
+            let mut server = Server::new_async().await;
+            let failed = mock(&mut server, "POST", "/folders", ESSAYS)
+                .with_status(500)
+                .create_async()
+                .await;
+            let answered = mock(&mut server, "POST", "/folders", ESSAYS)
+                .with_body(r#"{"folder_id": 7}"#)
+                .expect(attempts - 1)
+                .create_async()
+                .await;
+
+            let body = json!({"title": "Essays"});
+            let answer = paused_client(&server)?
+                .post::<Value, _>(&["folders"], retry, &body)
+                .await;
+
+            failed.assert_async().await;
+            answered.assert_async().await;
+            if retry == Retry::Idempotent {
+                assert_eq!(answer?, json!({"folder_id": 7}));
+            } else {
+                let error = ApiError::Server {
+                    status: 500,
+                    retry_after: None,
+                };
+                assert_eq!(answer, Err(error));
+            }
+        }
+        Ok(())
+    }
+
+    /// Every resource's tests rest on [`mock`]: a request that differs from
+    /// the one it names, in anything, must not match.
+    #[tokio::test]
+    async fn a_mock_takes_only_the_request_it_names() -> TestResult {
+        let mut server = Server::new_async().await;
+        let with_body = mock(&mut server, "POST", "/folders?a=1", ESSAYS)
+            .with_body("1")
+            .create_async()
+            .await;
+        let without_body = mock(&mut server, "DELETE", "/folders/7", "")
+            .with_body("2")
+            .create_async()
+            .await;
+        let client = client(&server)?;
+        let other = Connector::with_base_url(&format!("{}{API}", server.url()))?
+            .connect(Secret::new("fake-other-token"))?;
+        let send = async |client: &Client, method, path: &[&str], query, body: Option<&str>| {
+            let prepare = |request: RequestBuilder| {
+                let request = request.query(&[("a", query)]);
+                Ok(match body {
+                    Some(title) => request.json(&json!({ "title": title })),
+                    None => request,
+                })
+            };
+            client
+                .json::<Value, _>(method, path, Retry::NotIdempotent, prepare)
+                .await
+        };
+
+        // What each wrong request changes: the body, the query, the path, the
+        // method and the token.
+        let (post, folders) = (Method::POST, ["folders"]);
+        let essays = Some("Essays");
+        for wrong in [
+            send(&client, post.clone(), &folders, "1", Some("Essay")).await,
+            send(&client, post.clone(), &folders, "1", None).await,
+            send(&client, post.clone(), &folders, "2", essays).await,
+            send(&client, post.clone(), &["folder"], "1", essays).await,
+            send(&client, Method::PUT, &folders, "1", essays).await,
+            send(&other, post.clone(), &folders, "1", essays).await,
+        ] {
+            assert!(
+                matches!(wrong, Err(ApiError::Server { status: 501, .. })),
+                "{wrong:?}"
+            );
+        }
+        assert!(!with_body.matched_async().await);
+        let right = send(&client, post, &folders, "1", essays).await;
+        assert_eq!(right, Ok(json!(1)));
+        with_body.assert_async().await;
+
+        // And a body where the mock names none.
+        let path = ["folders", "7"];
+        let delete = |body: Option<Value>| {
+            client.json::<Value, _>(
+                Method::DELETE,
+                &path,
+                Retry::NotIdempotent,
+                move |request| {
+                    Ok(match &body {
+                        Some(body) => request.json(body),
+                        None => request,
+                    })
+                },
+            )
+        };
+        assert!(delete(Some(json!({}))).await.is_err());
+        assert!(!without_body.matched_async().await);
+        assert_eq!(delete(None).await, Ok(json!(2)));
+        without_body.assert_async().await;
+        Ok(())
+    }
+
+    /// And on [`expect_nothing`] and [`assert_all`], which must fail the test
+    /// when a request was sent after all.
+    #[tokio::test]
+    async fn a_request_that_must_not_be_sent_is_noticed() -> TestResult {
+        for method in [Method::GET, Method::POST, Method::DELETE] {
+            let mut server = Server::new_async().await;
+            let nothing = expect_nothing(&mut server).await;
+            assert_all(&nothing).await;
+
+            client(&server)?
+                .empty(method, &["me"], Retry::NotIdempotent, Ok)
+                .await?;
+
+            let checked = tokio::spawn(async move { assert_all(&nothing).await }).await;
+            assert!(checked.is_err_and(|error| error.is_panic()));
+        }
         Ok(())
     }
 
@@ -1395,59 +1702,9 @@ mod tests {
 
     // --- The log --------------------------------------------------------------
 
-    /// The fields of every event and span of this crate, as text.
-    #[derive(Clone, Default)]
-    struct LogCapture(Arc<Mutex<String>>);
-
-    impl LogCapture {
-        fn text(&self) -> MutexGuard<'_, String> {
-            self.0.lock().unwrap_or_else(PoisonError::into_inner)
-        }
-    }
-
-    struct Fields<'a>(&'a mut String);
-
-    impl tracing::field::Visit for Fields<'_> {
-        fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn fmt::Debug) {
-            let _ = write!(self.0, "{}={value:?} ", field.name());
-        }
-    }
-
-    impl tracing::Subscriber for LogCapture {
-        fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
-            metadata.target().starts_with("lectern_core")
-        }
-
-        fn new_span(&self, span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-            span.record(&mut Fields(&mut self.text()));
-            tracing::span::Id::from_u64(1)
-        }
-
-        fn record(&self, _: &tracing::span::Id, values: &tracing::span::Record<'_>) {
-            values.record(&mut Fields(&mut self.text()));
-        }
-
-        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
-
-        fn event(&self, event: &tracing::Event<'_>) {
-            event.record(&mut Fields(&mut self.text()));
-        }
-
-        fn enter(&self, _: &tracing::span::Id) {}
-
-        fn exit(&self, _: &tracing::span::Id) {}
-    }
-
     #[tokio::test(start_paused = true)]
     async fn the_log_hides_the_token_and_the_url() -> TestResult {
-        // With one dispatcher registered, tracing works out whether a
-        // callsite is wanted from the default of the thread that reaches it
-        // first: a test running in parallel, with none, would make it
-        // "never" for every thread. A second registered dispatcher makes
-        // tracing ask each registered one instead, the capture included.
-        let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
-        let capture = LogCapture::default();
-        let _guard = tracing::subscriber::set_default(capture.clone());
+        let log = LogCapture::start();
         let mut server = Server::new_async().await;
         let limited = mock_me(&mut server, 429, Some("1"), 1).await;
         let failed = mock_me(&mut server, 503, None, 1).await;
@@ -1464,7 +1721,7 @@ mod tests {
         failed.assert_async().await;
         unreadable.assert_async().await;
         assert_eq!(result, Err(ApiError::InvalidResponse));
-        let log = capture.text().clone();
+        let log = log.text();
         // Two retries, of a 429 and of a 503, and the unreadable answer were
         // logged...
         let retried = "Instapaper refused or failed the request; sending it again after a wait";

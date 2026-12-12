@@ -14,6 +14,7 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
 use super::{NewBookmark, Since};
+use crate::instapaper::bookmarks::UPLOAD_LIMIT;
 use crate::instapaper::types::{
     ArticleAuthor, ArticleContent, ArticleMetadata, Bookmark, BookmarkId, BookmarkPage,
     BookmarkTags, Category, Folder, FolderId, FolderPosition, Highlight, HighlightId,
@@ -26,9 +27,6 @@ use crate::instapaper::ApiError;
 /// How many highlights an account without Premium creates in a calendar
 /// month.
 pub const FREE_HIGHLIGHTS_PER_MONTH: usize = 5;
-
-/// The largest file an upload takes, in bytes ("5 MB" in the reference).
-pub const UPLOAD_LIMIT: u64 = 5 * 1024 * 1024;
 
 /// When a new fake's clock starts: `2026-01-01T00:00:00Z`, in Unix seconds.
 pub(super) const START: i64 = 1_767_225_600;

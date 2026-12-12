@@ -13,7 +13,8 @@
 //! what a status means on one endpoint, and only that endpoint's task sets
 //! them: [`ApiError::PremiumRequired`], [`ApiError::ContentUnavailable`] and
 //! [`ApiError::HighlightLimit`]. Two refuse an upload before it is sent:
-//! [`ApiError::UnsupportedUpload`] and [`ApiError::UploadTooLarge`].
+//! [`ApiError::UnsupportedUpload`] and [`ApiError::UploadTooLarge`]; any
+//! other request the client refuses itself is an [`ApiError::BadRequest`].
 //!
 //! No variant holds the token, a URL or a part of one. `Display` is for the
 //! log; the interface writes its own sentence from the variant.
@@ -37,7 +38,12 @@ pub enum ApiError {
     /// 400: the request was malformed, or an argument was missing or
     /// invalid; on a bookmark, also "no such bookmark". `message` is the
     /// server's, for the log only (empty when the body had none).
-    #[error("Instapaper refused the request as invalid (400): {message}")]
+    ///
+    /// The client gives it too, for a request it refuses and does not send,
+    /// since it breaks a rule of the reference (a `limit` over 500, say).
+    /// `message` then begins with `not sent:` and names the rule, never the
+    /// value.
+    #[error("the request to Instapaper was refused as invalid: {message}")]
     BadRequest { message: String },
     /// 401: the token is missing, unknown or revoked.
     #[error("Instapaper refused the token (401)")]
