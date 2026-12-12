@@ -5,10 +5,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # HANDOFF
 
-Written on 2026-12-12, at an orderly pause that the owner, Ricardo, asked for in order to
-change how the work is done. Nothing is running. Whoever continues starts here, then reads
+The living record of the project, updated by the manager at the end of each cycle. Last
+update: 2026-12-12, 19:15, after cycle 1. Whoever continues starts here, then reads
 [AGENTS.md](AGENTS.md) (the rules), [DESIGN.md](DESIGN.md) (the quality bar) and the hub of
 the planning vault that `AGENTS.md` names (the plan, in Portuguese).
+
+**How the work is done now** (DEC-064, by the owner). The main session is the manager: it
+plans, delegates, follows and integrates, and does not implement. Executors write the code,
+each in its own worktree; reviewers only read, and say APPROVED or CHANGES. Fronts are
+mechanical (no reviewer), common or critical. The owner approves the board of fronts before
+anything is delegated, and is asked before a change of architecture, a new dependency, a
+deletion or a visual decision. Cycles 1 to 3, which close the core, are approved.
 
 ## Overview
 
@@ -24,7 +31,7 @@ tags, files and searches articles, online or not, in the approved design.
 | ----- | ------- | ----- |
 | 1 | Foundation: identity, license, SDK, CI, lints | Done, on `main` |
 | 2 | Design: mockups, specs, icons | Done and approved, on `main` as one commit |
-| 3 | The core (25 tasks) and the screens (21 tasks) | In progress: 17 and 2 done |
+| 3 | The core (25 tasks) and the screens (21 tasks) | In progress: 20 and 2 done |
 | 4+ | The reader in WebKitGTK, Discover, annotations, My Documents, Books | Only planned |
 
 **The app you can run today is still Cauldron's window**, under the new name and icon, with
@@ -35,37 +42,44 @@ the old v1 API. The new core is in the repository, tested, and no screen uses it
 | | |
 | - | - |
 | Working branch | `stage-3`, only on this machine. The main folder stays on it |
-| Last code commit | `c48552f`, the merge of the app icon; after it, only this file, `DESIGN.md` and two lines of `AGENTS.md` |
-| Build and tests | `make lint test` green on `stage-3`: 531 tests in the core, 168 in the interface and 5 doctests, on 2026-12-12 |
+| Last code commit | `b2fc48c`, the last step of TAR-043 |
+| Build and tests | `make lint test` green on `stage-3`: 815 tests in the core, 168 in the interface and 6 doctests, on 2026-12-12 |
 | `main` | `ff095d9`, the same on GitHub, with the CI green. It has Stages 1 and 2 |
 | Pushed | Only `main` and `stage-1`. No branch of Stage 3 is on GitHub |
-| Worktrees | `~/amb_code/worktrees/lectern/<branch>`, all clean. The seven open ones are below; the others are merged |
+| Worktrees | `~/amb_code/worktrees/lectern/<branch>`. The five open ones are below; the others are merged |
 
 Each branch below also has its step plan in `plans/`, which is longer and more exact than
-this page. The task notes of the vault are up to date and say `pausado`.
+this page. The task notes of the vault are up to date.
 
 ## Fronts
 
-All in `crates/lectern-core/src/`. "Accepted" means, for every front: its own tests pass,
-its rules were broken once and noticed, `make lint test` is green after the merge into
-`stage-3`, a reviewer who did not write it approves, and the task note is closed.
+"Accepted" means, for every front: its own tests pass, its rules were broken once and
+noticed, `make lint test` is green after the merge into `stage-3`, a reviewer who did not
+write it approves, and the task note is closed.
 
-| Front | Goal | Status | Branch and files | What is left | Also accepted when | Depends on | Risks |
-| ----- | ---- | ------ | ---------------- | ------------ | ------------------ | ---------- | ----- |
-| Library follow-ups (TAR-050) | One place for each article; what is left to download, with waits | Stable: `make lint test` green at the pause. Review stopped halfway, nothing blocking | `library-follow-ups` `044525a`: `library/`, `types.rs` | M1 and M2 of `plans/library-follow-ups-review.md`, then merge | A deleted image cache comes back; a clock once ahead delays nothing | Nothing | M1 and M2 lose images or texts in silence |
-| HTML to Markdown (TAR-040) | The page of an article as clean Markdown | Stable: `make lint test` green at the pause. Second review: **two findings block** | `tar-040-html-to-markdown` `a511019`: `content/markdown/` | `plans/TAR-040-review.md`: code with only numbers, the 4 MiB measure, images in buttons; `RAW_TEXT` open to `content/` | A short article with 6 MB of embedded images is read | Nothing. Conflict with `stage-3` in the core's `Cargo.toml` (the cargo-machete list): take both removals | The rest of the review (hostile sizes, mutations, real pages) may find more |
-| Local extraction (TAR-041) | Download a page and take the article out of it | Download done (`577cf0d`, stable). Extraction: **WIP, does not compile alone** | `tar-041-local-extraction` `0155d35`: `content/{download,fetch,extract}.rs` | The limits against hostile pages, the tests of `extract.rs`, the review | No page overflows the stack; `make test TEST_ARGS='-p lectern-core content::'` | TAR-040 in `stage-3`. Conflict in the dependencies of the core's `Cargo.toml` | At the stable commit, 260 KB of nested `<span>` aborts the app. Nothing calls it yet |
-| Text metrics (TAR-043) | Words, reading time, language, direction | Stable: `make lint test` green at the pause. Second review: small changes | `tar-043-text-metrics` `e969d7d`: `content/metrics.rs` | `plans/TAR-043-review.md`: three findings, 25 rules, then the options shared with TAR-040 | Texts in Portuguese, English, Japanese and with code; no sure answer that is wrong in the common shapes | Its last step, on TAR-040 | A wrong language also gives wrong hyphenation |
-| Search (TAR-055) | FTS5 over titles, texts and tags | Stable, 34 tests of its own. Every point of the review fixed | `tar-055-library-search` `deff51b`: `library/search.rs`, the schema | 28 rules and those of the schema; the patch of `plans/TAR-055.md` after the follow-ups; the second review | 20,000 articles: under 0.2 s | Library follow-ups | Renaming a tag on 5,000 articles takes 19 s |
-| Pull (TAR-057) | Bring the account's changes | Works: 40 tests, 82 rules broken. `missing` in a **WIP** commit, which is green | `tar-057-sync-pull` `cd4113f`: `sync/pull.rs`, `sync/account.rs`, the schema | Split the WIP, the log tests, the rules of `missing`, batches of 50 or 100, the new `Action`, the review | Stopping at any point and going on ends the same | Library follow-ups; TAR-058 for `Action` | A clock more than 5 minutes ahead can lose a change |
-| Outbox (TAR-058) | Act at once, send later, undo | **WIP, does not compile alone.** With the follow-ups, 49 tests pass | `tar-058-outbox` `1cc17c8`; as it was tested, `wip-tar-058-on-follow-ups` `9cb618a`: `sync/outbox/`, `items.rs`, `folders.rs` | Tests of failures and undo, the 10,000 random histories (2 failed, 1 not explained), mutations, docs, lint, the review | With sync off, no call at all reaches the API | Library follow-ups | The largest and least proven piece. A wrong undo loses an article |
+Integrated on 2026-12-12, all approved in the second round of review:
+
+| Front | Merge | What the review caught |
+| ----- | ----- | ---------------------- |
+| Library follow-ups (TAR-050) | `7a388d0` | Docs that would have cancelled the attempts on every cycle |
+| Text metrics (TAR-043) | `eeeda70`, `b2fc48c` | A Japanese article with formulas read as English |
+| Search (TAR-055) | `78e83d8` | A log test that failed 7 times in 300 |
+| HTML to Markdown (TAR-040) | `020651f` | A hostile page of 32 MiB that took 35 s, now 3.6 s |
+
+Open:
+
+| Front | Goal | Status | Branch | What is left | Depends on |
+| ----- | ---- | ------ | ------ | ------------ | ---------- |
+| Local extraction (TAR-041) | Download a page and take the article out of it, with `dom_smoothie` (DEC-066) | Delivered, in review | `tar-041-local-extraction` `673499f` | The review, the merge | Nothing |
+| Outbox (TAR-058) | Act at once, send later, undo | Being finished: the code is split into commits, and the rules are being broken | `tar-058-outbox` | The cause of each failure of the 10,000 random histories, the review, the merge | Nothing |
+| Pull (TAR-057) | Bring the account's changes | Part 1, what does not need the outbox, being done | `tar-057-sync-pull` | Part 2: the new `Action`, `deletes_folder`, `after_pull`; the review | TAR-058 |
+| Prefetch (TAR-059) | Texts and images on the disk, for offline (DEC-055) | Being written, on top of the branch of TAR-041 | `tar-059-prefetch` | The review; merged after TAR-041 | TAR-041 |
+| Remove the v1 API (TAR-063) | No v1, no keys, no old login | Being done | `tar-063-remove-api-v1` | The review; merged after TAR-041 | TAR-041, for the order of the merge alone |
 
 Not started, in the order of their dependencies:
 
 | Task | Goal | Waits for |
 | ---- | ---- | --------- |
-| TAR-063 | Remove the v1 API, its keys and the old login | TAR-041 |
-| TAR-059 | Prefetch texts and images (what is downloaded: DEC-055) | TAR-040, 041, 043, follow-ups |
 | TAR-060 | The facade: the one door to the core. First commit renames `View::ToRead` to `View::Inbox` | All the core |
 | TAR-064 | The contract of the screens: the empty shell, the component messages | TAR-060, 063 |
 | TAR-065 to 076 | Window, sections, list, search, actions, tags, folders, save, account, sync status, article page | TAR-064 |
@@ -104,9 +118,9 @@ DEC-063). Those that shape the code:
 
 Decided between the manager and the agents, and written only in the plans of the branches:
 how a cut pull is told from a whole one, the states of an outbox row and its undo, and the
-ranking of the search. Two changes of TAR-058 still wait for a yes: a save waits for any
-older delete of the same address, and `Action::deletes_folder`. Both look right to the
-manager, who has not read that code.
+ranking of the search. The owner accepted the six changes of TAR-058 to its design
+(DEC-065). The manager accepted that a search made only of very common words takes 0.25 to
+0.34 s over 20,000 articles, above the 0.2 s of the plan.
 
 ## Known bugs and pending items
 
@@ -117,7 +131,8 @@ In `stage-3`:
    worktree of TAR-056, and were stopped at the pause. The cause was not looked into. It may
    have been a rule broken on purpose. Every full run since then ended.
 
-In the open branches: the findings of the three review files named above.
+Known and left for later, in `plans/TAR-040-review.md`: a heading followed by a footnote
+is lost, and other rare shapes of HTML.
 
 For the owner, when he wants: report to the authors of `oo7` that 0.7.3 empties the keyring
 file on a full disk (Lectern works around it); delete the merged worktrees of Stage 2; choose
@@ -125,19 +140,12 @@ how Stage 3 reaches `main`.
 
 ## Next steps, in order
 
-1. **Library follow-ups**: fix M1 and M2, merge. It frees three fronts.
-2. **TAR-040**: fix the two blocking findings and the image in a button, finish the review,
-   merge. It frees TAR-041 and the last step of TAR-043.
-3. **TAR-055**: merge `stage-3`, apply the patch, finish the rules, review, merge.
-4. **TAR-058, then TAR-057**: the outbox sets the shape of `Action`. The one merged second
-   adds the `after_pull` call at the end of a whole pull.
-5. **TAR-041 and TAR-043**, then TAR-063.
-6. **TAR-059, TAR-060, TAR-064**, one after the other.
-7. The screens, in parallel, with `DESIGN.md` and the approved screenshots at hand.
-8. The check against the design, and the owner's test.
-
-Steps 1 and 2 are independent of each other. With one person instead of eight agents, take
-them in this order and close one front before opening the next.
+1. **TAR-041**: the review, then the merge. TAR-059 and TAR-063 are merged after it.
+2. **TAR-058**: the review, then the merge. Then part 2 of **TAR-057**.
+3. A new board for the owner's approval: **TAR-060** and **TAR-064**, one after the other,
+   which are architecture, and the screens.
+4. The screens, in parallel, with `DESIGN.md` and the approved screenshots at hand.
+5. The check against the design, and the owner's test.
 
 ## What NOT to do
 
