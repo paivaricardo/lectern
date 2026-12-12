@@ -16,7 +16,9 @@
 //!   footnote is not, so that `lake[^1]` is found as "lake";
 //! - the description of an image. It may be all that an infographic says, and
 //!   it is the name of a video whose link is its poster;
-//! - no address of a link or an image, nor the language of a block of code.
+//! - no address of a link or an image, nor the language of a block of code;
+//! - no formula: its TeX is neither words to read nor to search, so it counts
+//!   for no word and weighs nothing in the language and the direction.
 //!
 //! Each block, line and row of a table is a line of it, and the cells of a row
 //! are apart by a space. Marks leave nothing: `un**believ**able` is one word.
@@ -24,16 +26,11 @@
 use std::borrow::Cow;
 use std::num::NonZeroU32;
 
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use whatlang::{Lang, Script};
 
+use super::markdown;
 use crate::library::types::TextDirection;
-
-/// The Markdown of the texts: `CommonMark` with the extensions that
-/// `markdown.rs` writes.
-const DIALECT: Options = Options::ENABLE_TABLES
-    .union(Options::ENABLE_STRIKETHROUGH)
-    .union(Options::ENABLE_FOOTNOTES);
 
 /// How fast an adult reads in silence, in their own language: the mean for
 /// non-fiction in English, from a review of 190 studies. For other languages
@@ -75,7 +72,7 @@ pub struct Metrics {
 /// Whoever reads a file of the user limits its depth before calling this.
 pub fn measure(markdown: &str) -> Metrics {
     let mut reader = Reader::default();
-    for event in Parser::new_ext(markdown, DIALECT) {
+    for event in Parser::new_ext(markdown, markdown::options()) {
         reader.read(event);
     }
     let mut plain_text = reader.plain_text;
@@ -162,7 +159,6 @@ impl Reader {
                 self.block();
                 self.in_listing = true;
             }
-            Event::Start(Tag::TableCell) => self.part(Gap::Cell),
             Event::Start(Tag::Emphasis | Tag::Strong | Tag::Strikethrough | Tag::Link { .. })
             | Event::End(
                 TagEnd::Emphasis
@@ -172,14 +168,16 @@ impl Reader {
                 // The next cell or the end of the row keeps its text apart.
                 | TagEnd::TableCell,
             )
-            // These belong to extensions that are off.
-            | Event::InlineMath(_)
-            | Event::DisplayMath(_)
+            // This belongs to an extension that is off.
             | Event::TaskListMarker(_) => {}
+            // A formula stays TeX in the Markdown (DEC-057), which is neither
+            // words to read nor to search; it only keeps its neighbours apart.
+            Event::Start(Tag::TableCell) | Event::InlineMath(_) => self.part(Gap::Cell),
             Event::Start(_) | Event::End(_) => self.block(),
             Event::FootnoteReference(_) => self.part(Gap::Word),
             Event::SoftBreak => self.text(" "),
-            Event::HardBreak | Event::Rule => self.part(Gap::Line),
+            // A display formula stands on a line of its own.
+            Event::DisplayMath(_) | Event::HardBreak | Event::Rule => self.part(Gap::Line),
         }
     }
 
@@ -800,6 +798,55 @@ mod tests {
     use crate::library::schema::migrations;
 
     // --- The plain text ------------------------------------------------------
+
+    #[test]
+    fn a_formula_is_neither_text_nor_a_word() {
+        for markdown in [
+            "$x^2 + y^2 = z^2$",
+            "$$\\int_0^1 f(x)\\,dx$$",
+            "$$\nE = mc^2\n$$",
+        ] {
+            let metrics = measure(markdown);
+            assert_eq!(metrics.plain_text, "", "{markdown}");
+            assert_eq!((metrics.words, metrics.code_words), (0, 0), "{markdown}");
+            assert_eq!(metrics.language, None, "{markdown}");
+            assert_eq!(metrics.direction, None, "{markdown}");
+        }
+        check_plain(
+            "Let $x_1$ be one and\n\n$$\\alpha\\beta$$\n\ntwo.",
+            "Let be one and\ntwo.",
+        );
+    }
+
+    #[test]
+    fn the_words_on_both_sides_of_a_formula_do_not_join() {
+        for markdown in ["left$x$right", "left $x$right", "left$x$ right"] {
+            check_plain(markdown, "left right");
+            assert_eq!(measure(markdown).words, 2, "{markdown}");
+        }
+    }
+
+    #[test]
+    fn a_display_formula_in_a_line_ends_the_line() {
+        check_plain("left$$x$$right", "left\nright");
+        assert_eq!(measure("left$$x$$right").words, 2);
+    }
+
+    #[test]
+    fn a_price_is_still_text() {
+        check_plain("It costs $5 and $10 today", "It costs $5 and $10 today");
+        assert_eq!(measure("It costs $5 and $10 today").words, 6);
+    }
+
+    #[test]
+    fn a_formula_does_not_weigh_in_the_language_or_the_direction() {
+        let prose = "The quick brown fox jumps over the lazy dog while the weather stays calm and the river runs slowly toward the sea.";
+        let formula = "$\\alpha\\beta\\gamma\\delta\\epsilon\\zeta\\eta\\theta\\iota\\kappa\\lambda\\mu\\nu\\xi\\pi\\rho\\sigma\\tau\\upsilon\\phi\\chi\\psi\\omega$";
+        assert_eq!(
+            measure(&format!("{prose} {formula} {formula} {formula}")),
+            measure(prose)
+        );
+    }
 
     #[track_caller]
     fn check_plain(markdown: &str, expected: &str) {
