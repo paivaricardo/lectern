@@ -618,13 +618,14 @@ pub fn merge(
 }
 
 /// How complete the text of an item is, the greater the more: first one that
-/// is not a preview behind a paywall, then the longer one. `None` without a
-/// text, or with one marked unavailable: that mark is about the attempt to
-/// fetch it, so it passes to no other item.
+/// is not a preview behind a paywall, then the longer one, in bytes, as
+/// SQLite's `length` stops at a NUL. `None` without a text, or with one marked
+/// unavailable: that mark is about the attempt to fetch it, so it passes to no
+/// other item.
 fn completeness(connection: &Connection, id: ItemId) -> Result<Option<(bool, i64)>, LibraryError> {
     Ok(connection
         .query_row(
-            "SELECT NOT paywalled, length(plain_text) FROM content
+            "SELECT NOT paywalled, octet_length(plain_text) FROM content
              WHERE item_id = ?1 AND state = 'ready'",
             [id],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -2179,6 +2180,12 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
             (free("ours, longer"), free("theirs"), free("ours, longer")),
             (free("ours"), free("theirs, longer"), free("theirs, longer")),
             (free("ours"), free("them"), free("them")),
+            // A NUL does not end a text: what follows it counts too.
+            (
+                free("o\0urs, longer"),
+                free("theirs"),
+                free("o\0urs, longer"),
+            ),
             (
                 paywalled("ours, longer"),
                 paywalled("theirs"),
