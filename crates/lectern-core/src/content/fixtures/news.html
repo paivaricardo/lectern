@@ -1,0 +1,49 @@
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- The article of a news site: a kicker, a byline, a lazy photo with credits,
+     share buttons, an advert, a pull quote, a tracking pixel. -->
+<article class="story" itemscope itemtype="https://schema.org/NewsArticle">
+  <header class="story__header">
+    <p class="kicker"><a href="/cidade/">Cidade</a></p>
+    <h1 itemprop="headline">Biblioteca flutuante volta ao rio depois de onze anos</h1>
+    <p class="standfirst"><em>Barco reformado leva 4&nbsp;mil livros a seis comunidades; a primeira viagem sai na&nbsp;segunda-feira</em></p>
+    <div class="byline">Por <a rel="author" href="/autores/lia-mendonca">Lia Mendonça</a> &mdash; <time datetime="2026-03-14T06:00">14 de março de 2026</time></div>
+    <div class="share" style="display:none"><button type="button" onclick="share('x')">Compartilhar</button></div>
+  </header>
+
+  <figure class="story__photo story__photo--wide">
+    <picture>
+      <source type="image/webp" data-srcset="/fotos/barco-640.webp 640w, /fotos/barco-1280.webp 1280w">
+      <img class="lazyload" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-src="/fotos/barco-960.jpg" alt="Barco azul atracado, com estantes à vista" width="960" height="640">
+    </picture>
+    <noscript><img src="/fotos/barco-960.jpg" alt="Barco azul atracado, com estantes à vista"></noscript>
+    <figcaption>O <i>Página d'Água</i> no cais velho, na véspera da viagem. <span class="credit">Foto: Téo Arruda</span></figcaption>
+  </figure>
+
+  <div class="story__body" itemprop="articleBody">
+    <p><strong>VILA DO CAIS</strong> &ndash; Às 5h40 de segunda-feira, se a maré deixar, o barco <i>Página d'Água</i> solta as amarras com 4.200 livros, duas bibliotecárias e um gato. Não é a primeira vez: a biblioteca flutuante navegou de 1998 a 2015, quando o motor parou e o dinheiro acabou.</p>
+    <p>A reforma custou R$ 310 mil, dos quais R$ 90 mil vieram de uma vaquinha. "A gente pedia R$ 5 e as pessoas davam livro junto", conta a coordenadora, <a href="https://example.org/perfil/dora?utm_source=story&amp;utm_medium=link">Dora Siqueira</a>.<script>track("link", 1);</script></p>
+    <aside class="ad" aria-hidden="true"><iframe src="https://ads.example.net/slot/1" width="300" height="250"></iframe></aside>
+    <h2>Seis paradas, uma por dia</h2>
+    <p>O roteiro sobe o rio e volta pelo mesmo caminho:</p>
+    <ul class="list">
+      <li><b>Segunda:</b> Porto Novo, das 9h às 12h;</li>
+      <li><b>Terça:</b> Barra Funda e Ilha do Meio
+        <ul>
+          <li>na ilha, só com maré alta;</li>
+        </ul>
+      </li>
+      <li><b>Quarta a sexta:</b> Pedra Lisa, Caju e Remanso.</li>
+    </ul>
+    <blockquote class="pullquote">
+      <p>Livro molhado a gente seca. Leitor que desiste é mais difícil.</p>
+      <p>&mdash; Dora Siqueira, coordenadora</p>
+    </blockquote>
+    <p>Quem perder o barco pode pedir títulos por telefone.<br>O número é o mesmo de 1998.</p>
+    <p>1986. Foi o ano em que o casco saiu do estaleiro, segundo a placa; os papéis dizem 1988.</p>
+    <form class="newsletter" action="/assinar" method="post"><label>Receba as notícias da cidade <input name="email" type="email"></label><button>Assinar</button></form>
+  </div>
+  <img src="https://pixel.example.net/v.gif?id=88" width="1" height="1" alt="">
+</article>

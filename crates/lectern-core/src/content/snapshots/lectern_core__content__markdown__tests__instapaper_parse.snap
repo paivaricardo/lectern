@@ -1,0 +1,40 @@
+---
+source: crates/lectern-core/src/content/markdown.rs
+expression: "page(include_str!(\"fixtures/instapaper-parse.html\"))"
+---
+It is 6:10 and the kitchen is the only lit window on the street. I have been baking the same loaf for a year, and this is what I wrote down.
+
+![](https://cdn.example.com/loaf/IMG_0412.jpeg?w=1200\&q=80)
+
+The recipe has four lines.
+
+Flour, 500 g. Water, 350 g.\
+Salt, 10 g. Patience, \* to taste.
+
+### What went wrong
+
+- The oven: it says 230, it means 200.
+- The [flour](https://example.com/flour?brand=a\&type=00).
+- Me
+
+Around *October* I stopped measuring, and around **November** I started again.
+
+> “Bread is mostly waiting,”\
+> my grandmother said, and went to wait somewhere else.
+
+[![The crumb, close up](https://cdn.example.com/loaf/crumb.png)](https://example.com/loaf/gallery)
+
+```
+day 1   mix, wait
+day 2   fold, wait, bake
+```
+
+If yours comes out flat, write to [bread@example.com](mailto:bread@example.com). I will not know why either.
+
+* * *
+
+Filed under: bread, mornings.
+
+=== images ===
+https://cdn.example.com/loaf/IMG_0412.jpeg?w=1200&q=80
+https://cdn.example.com/loaf/crumb.png

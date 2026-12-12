@@ -1,0 +1,39 @@
+---
+source: crates/lectern-core/src/content/markdown.rs
+expression: "page(include_str!(\"fixtures/news.html\"))"
+---
+[Cidade](https://example.com/cidade/)
+
+# Biblioteca flutuante volta ao rio depois de onze anos
+
+*Barco reformado leva 4 mil livros a seis comunidades; a primeira viagem sai na segunda-feira*
+
+Por [Lia Mendonça](https://example.com/autores/lia-mendonca) — 14 de março de 2026
+
+![Barco azul atracado, com estantes à vista](https://example.com/fotos/barco-1280.webp)\
+*O Página d'Água no cais velho, na véspera da viagem. Foto: Téo Arruda*
+
+**VILA DO CAIS** – Às 5h40 de segunda-feira, se a maré deixar, o barco *Página d'Água* solta as amarras com 4.200 livros, duas bibliotecárias e um gato. Não é a primeira vez: a biblioteca flutuante navegou de 1998 a 2015, quando o motor parou e o dinheiro acabou.
+
+A reforma custou R\$ 310 mil, dos quais R\$ 90 mil vieram de uma vaquinha. "A gente pedia R\$ 5 e as pessoas davam livro junto", conta a coordenadora, [Dora Siqueira](https://example.org/perfil/dora?utm_source=story\&utm_medium=link).
+
+## Seis paradas, uma por dia
+
+O roteiro sobe o rio e volta pelo mesmo caminho:
+
+- **Segunda:** Porto Novo, das 9h às 12h;
+- **Terça:** Barra Funda e Ilha do Meio
+  - na ilha, só com maré alta;
+- **Quarta a sexta:** Pedra Lisa, Caju e Remanso.
+
+> Livro molhado a gente seca. Leitor que desiste é mais difícil.
+> 
+> — Dora Siqueira, coordenadora
+
+Quem perder o barco pode pedir títulos por telefone.\
+O número é o mesmo de 1998.
+
+1986\. Foi o ano em que o casco saiu do estaleiro, segundo a placa; os papéis dizem 1988.
+
+=== images ===
+https://example.com/fotos/barco-1280.webp

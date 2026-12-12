@@ -1,0 +1,63 @@
+---
+source: crates/lectern-core/src/content/markdown.rs
+expression: "page(include_str!(\"fixtures/tech-blog.html\"))"
+---
+# Counting lines without reading them
+
+Every so often a program asks *how many* before it asks *what*. My log viewer does: it needs the number of lines to draw the scroll bar, and `BufRead::lines()` allocates a `String` for each one.[^1]
+
+## The `slow` way
+
+```rust
+fn count(path: &Path) -> io::Result<usize> {
+    // One allocation per line.
+    Ok(BufReader::new(File::open(path)?).lines().count())
+}
+```
+
+It works, and for a 2 GB file it takes 3.1 s.
+
+## The fast way
+
+A line ends at `\n`, so count those, 64 KiB at a time (`a | b` in a shell would be `wc -l < file`):
+
+```rust
+let mut lines = 0;
+
+while let Some(chunk) = next(&mut file)? {
+    lines += chunk.iter().filter(|&&b| b == b'\n').count(); }
+```
+
+*The loop, without its error handling*
+
+The numbers, on the same machine and a warm cache:
+
+| Version | Time | Notes |
+| - | - | - |
+| `lines()` | 3.1 s | one `String` per line |
+| chunks | **0.4 s** | no allocation<br>after the first |
+| `a \|\| b` | — | see [the shell post](https://example.com/shell/#pipes) |
+
+Things to watch for:
+
+1. A file that does not end in a line ending has one line more.[^2]
+2. Run it as:
+
+   ```console
+   $ cargo run --release -- big.log
+   # 41_337_002 lines
+   ```
+
+That is all: **\_\_init\_\_**, \*args and snake\_case are for another day.
+
+[^1]: It reuses the buffer, not the `String`.
+
+[^2]: Most tools disagree about it:
+
+    ```
+    printf 'a' | wc -l
+    ```
+
+    prints `0`.
+
+=== images ===

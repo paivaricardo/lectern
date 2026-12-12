@@ -1,0 +1,54 @@
+---
+source: crates/lectern-core/src/content/markdown.rs
+expression: "page(include_str!(\"fixtures/figure-video.html\"))"
+---
+# How a bell is cast
+
+Four people, one furnace and a mould of clay, horsehair and, yes, manure.
+
+![Two halves of a clay mould](https://example.com/blog/images/mould-large.jpg)\
+*The mould dries for six weeks.*
+
+The bronze goes in at 1,100 °C. It has to be poured in one go:
+
+[![The pour, in real time](https://example.com/blog/images/pour-poster.jpg)](https://example.com/blog/media/pour.webm)\
+*The pour takes **four minutes**.*\
+*Video: Ana Krall*
+
+[![Steam over a pit](https://example.com/blog/images/cool.jpg)](https://example.com/blog/images/cool-full.jpg)\
+*Cooling*
+
+![A hammer on clay](https://example.com/blog/images/break.jpg)\
+*Breaking the mould*
+
+*Day two, morning and afternoon*
+
+The whole week, in ten minutes:
+
+[Casting a bell, start to end](https://www.youtube.com/watch?v=aB3_-xYz012\&t=42s)\
+*Filmed by the apprentices.*
+
+## The sound
+
+A bell is tuned by shaving its inside. Listen to it before and after:
+
+[before tuning.mp3](https://example.com/blog/media/before%20tuning.mp3)
+
+[After tuning](https://example.com/blog/media/after.ogg)
+
+> You do not make the note. You take away what is not the note.
+
+*Ilse Krall, founder, in Bronze and Air*
+
+![](https://example.com/blog/images/ring-poster.jpg)
+
+![](https://example.com/blog/images/tower.jpg)\
+*The bell in its tower.*
+
+=== images ===
+https://example.com/blog/images/mould-large.jpg
+https://example.com/blog/images/pour-poster.jpg
+https://example.com/blog/images/cool.jpg
+https://example.com/blog/images/break.jpg
+https://example.com/blog/images/ring-poster.jpg
+https://example.com/blog/images/tower.jpg

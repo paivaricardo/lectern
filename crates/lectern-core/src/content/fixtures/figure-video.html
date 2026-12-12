@@ -1,0 +1,49 @@
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- A photo essay: figures of every shape, a gallery, a video with a poster,
+     one of a player that loads by script and one of a video site, the frame
+     of a map, and the audio of an interview. -->
+<main>
+<h1>How a bell is cast</h1>
+<p class="lede">Four people, one furnace and a mould of clay, horsehair and, yes, manure.</p>
+<figure>
+  <img src="images/mould-small.jpg" srcset="images/mould-small.jpg 600w, images/mould-large.jpg 2400w, images/mould-medium.jpg 1200w" sizes="(max-width: 600px) 100vw, 60vw" alt="Two halves of a clay mould">
+  <figcaption>The mould dries for six weeks.</figcaption>
+</figure>
+<p>The bronze goes in at 1,100&nbsp;°C. It has to be poured in one go:</p>
+<figure class="video">
+  <video controls preload="none" poster="images/pour-poster.jpg" aria-label="The pour, in real time">
+    <source src="media/pour.webm" type="video/webm">
+    <source src="media/pour.mp4" type="video/mp4">
+    <track kind="captions" src="media/pour.vtt">
+    <p>Your browser cannot play this. <a href="media/pour.mp4">Download it</a>.</p>
+  </video>
+  <figcaption>
+    <p>The pour takes <strong>four minutes</strong>.</p>
+    <p><small>Video: Ana Krall</small></p>
+  </figcaption>
+</figure>
+<figure class="gallery">
+  <figure><a href="images/cool-full.jpg"><img data-lazy-src="images/cool.jpg" src="images/blank.gif" alt="Steam over a pit"></a><figcaption>Cooling</figcaption></figure>
+  <figure><img src="images/break.jpg" alt="A hammer on clay"><figcaption>Breaking the mould</figcaption></figure>
+  <figcaption>Day two, morning and afternoon</figcaption>
+</figure>
+<p>The whole week, in ten minutes:</p>
+<figure class="embed">
+  <div class="embed__frame" style="padding-bottom: 56.25%"><iframe width="560" height="315" loading="lazy" src="about:blank" data-src="https://www.youtube-nocookie.com/embed/aB3_-xYz012?rel=0&amp;start=42" title="Casting a bell, start to end" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>
+  <figcaption>Filmed by the apprentices.</figcaption>
+</figure>
+<iframe src="https://maps.example.com/embed?q=foundry" title="Map of the foundry"></iframe>
+<h2>The sound</h2>
+<p>A bell is tuned by shaving its inside. Listen to it before and after:</p>
+<audio controls src="media/before%20tuning.mp3"></audio>
+<audio controls title="After tuning"><source src="media/after.ogg"></audio>
+<figure>
+  <blockquote cite="https://example.org/founders"><p>You do not make the note. You take away what is not the note.</p></blockquote>
+  <figcaption>Ilse Krall, founder, in <cite>Bronze and Air</cite></figcaption>
+</figure>
+<div class="player" data-video-id="99"><video class="vjs" poster="images/ring-poster.jpg" src="blob:https://example.com/1f"></video></div>
+<p><img src="images/tower.jpg" alt=""><br><em>The bell in its tower.</em></p>
+</main>

@@ -1,0 +1,65 @@
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- The post of a technical blog, as a static site generator writes it:
+     heading anchors, highlighted code, Rouge's line numbers, inline code,
+     kramdown's footnotes. -->
+<div class="post-content e-content">
+<h1 id="counting-lines-without-reading-them">Counting lines without reading them<a class="anchor" aria-hidden="true" href="#counting-lines-without-reading-them">#</a></h1>
+<p>Every so often a program asks <em>how many</em> before it asks <em>what</em>. My log viewer does: it needs the number of lines to draw the scroll bar, and <code>BufRead::lines()</code> allocates a <code>String</code> for each one.<sup id="fnref:1" role="doc-noteref"><a href="#fn:1" class="footnote" rel="footnote">1</a></sup></p>
+<h2 id="the-slow-way"><a href="#the-slow-way" class="header-anchor"></a>The <code>slow</code> way</h2>
+<div class="language-rust highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">fn</span> <span class="nf">count</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="o">&amp;</span><span class="n">Path</span><span class="p">)</span> <span class="k">-&gt;</span> <span class="nn">io</span><span class="p">::</span><span class="n">Result</span><span class="o">&lt;</span><span class="nb">usize</span><span class="o">&gt;</span> <span class="p">{</span>
+    <span class="c">// One allocation per line.</span>
+    <span class="nf">Ok</span><span class="p">(</span><span class="nn">BufReader</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nn">File</span><span class="p">::</span><span class="nf">open</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">?</span><span class="p">)</span><span class="nf">.lines</span><span class="p">()</span><span class="nf">.count</span><span class="p">())</span>
+<span class="p">}</span>
+</code></pre></div></div>
+<p>It works, and for a 2 GB file it takes 3.1&nbsp;s.</p>
+<h2 id="the-fast-way">The fast way</h2>
+<p>A line ends at <code>\n</code>, so count those, 64 KiB at a time (<code>a | b</code> in a shell would be <code>wc -l &lt; file</code>):</p>
+<figure class="highlight"><table class="rouge-table"><tbody><tr><td class="gutter gl"><pre class="lineno">1
+2
+3
+4
+</pre></td><td class="code"><pre><code class="language-rust" data-lang="rust">let mut lines = 0;
+
+while let Some(chunk) = next(&amp;mut file)? {
+    lines += chunk.iter().filter(|&amp;&amp;b| b == b'\n').count(); }</code></pre></td></tr></tbody></table><figcaption>The loop, without its error handling</figcaption></figure>
+<p>The numbers, on the same machine and a warm cache:</p>
+<table>
+  <thead>
+    <tr><th>Version</th><th style="text-align: right">Time</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>lines()</code></td><td style="text-align: right">3.1 s</td><td>one <code>String</code> per line</td></tr>
+    <tr><td>chunks</td><td style="text-align: right"><strong>0.4 s</strong></td><td>no allocation<br>after the first</td></tr>
+    <tr><td><code>a || b</code></td><td style="text-align: right">&mdash;</td><td>see <a href="../shell/#pipes">the shell post</a></td></tr>
+  </tbody>
+</table>
+<p>Things to watch for:</p>
+<ol>
+  <li>
+    <p>A file that does not end in a line ending has one line more.<sup id="fnref:2" role="doc-noteref"><a href="#fn:2" class="footnote" rel="footnote">2</a></sup></p>
+  </li>
+  <li>
+    <p>Run it as:</p>
+    <div class="highlight"><pre><code class="language-console" data-lang="console">$ cargo run --release -- big.log
+# 41_337_002 lines
+</code></pre></div>
+  </li>
+</ol>
+<p>That is all: <strong>__init__</strong>, *args and snake_case are for another day.</p>
+<div class="footnotes" role="doc-endnotes">
+  <ol>
+    <li id="fn:1" role="doc-endnote">
+      <p>It reuses the buffer, not the <code>String</code>. <a href="#fnref:1" class="reversefootnote" role="doc-backlink">&#8617;</a></p>
+    </li>
+    <li id="fn:2" role="doc-endnote">
+      <p>Most tools disagree about it:</p>
+      <pre><code>printf 'a' | wc -l
+</code></pre>
+      <p>prints <code>0</code>. <a href="#fnref:2" class="reversefootnote" role="doc-backlink">&#8617;</a></p>
+    </li>
+  </ol>
+</div>
+</div>

@@ -76,10 +76,6 @@ tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "te
 # when the task that uses it is integrated.
 [package.metadata.cargo-machete]
 ignored = [
-  "ammonia",
   "article_scraper",
   "encoding_rs",
-  "htmd",
-  "insta",
-  "pulldown-cmark",
 ]

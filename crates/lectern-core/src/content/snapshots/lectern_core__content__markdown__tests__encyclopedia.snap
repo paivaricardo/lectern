@@ -1,0 +1,49 @@
+---
+source: crates/lectern-core/src/content/markdown.rs
+expression: "page(include_str!(\"fixtures/encyclopedia.html\"))"
+---
+<table><caption>Lake Ondra</caption><tbody>
+<tr><td colspan="2"><a href="https://example.com/wiki/File:Lake_Ondra.jpg"><img src="https://upload.example.org/thumb/Lake_Ondra.jpg/500px-Lake_Ondra.jpg" alt="A round lake between two hills"></a></td></tr>
+<tr><th>Type</th><td><a href="https://example.com/wiki/Crater_lake">Crater lake</a></td></tr>
+<tr><th>Surface area</th><td>3.2 km<sup>2</sup> (1.2 sq mi)<sup><a href="https://example.com/blog/post#cite_note-survey-1">[1]</a></sup></td></tr></tbody></table>
+
+**Lake Ondra** is a [crater lake](https://example.com/wiki/Crater_lake) in the fictional province of Meren.[^1] Its water is rich in CO<sub>2</sub>, and it has no outlet.[^2]<sup>\[*[citation needed](https://example.com/wiki/Citation_needed)*\]</sup>
+
+## Geology
+
+[![](https://upload.example.org/thumb/Section.png/220px-Section.png)](https://example.com/wiki/File:Section.png)\
+*Section of the crater, from [north](https://example.com/wiki/North) to south*
+
+The lake fills a *[maar](https://example.com/wiki/Maar)* about 41,000 years old. Its depth *h* follows ${\displaystyle h=2r^{2}}$ near the shore.
+
+### Levels
+
+<table><caption>Water level by season, in metres</caption><tbody>
+<tr><th rowspan="2">Year</th><th colspan="2">Level</th></tr>
+<tr><th>Dry</th><th>Wet</th></tr>
+<tr><td>2019</td><td>11.2</td><td>14.0</td></tr>
+<tr><td>2020<sup><a href="https://example.com/blog/post#cite_note-3">[a]</a></sup></td><td colspan="2"><em>not measured</em></td></tr></tbody></table>
+
+## Villages
+
+| Village | Population | Founded |
+| - | - | - |
+| [Old Meren](https://example.com/wiki/Old_Meren) | 1,204 | 1611 |
+| ![](https://upload.example.org/thumb/Flag.svg/23px-Flag.svg.png) Sul | < 300 | 1890[^2] |
+
+**See also**
+
+[List of lakes](https://example.com/wiki/List_of_lakes)
+
+## References
+
+1. The gauge was under repair.
+
+[^1]: Orsolya Vint (2004). *Survey of the Meren Lakes*. Meren Press. p. 12.
+
+[^2]: ["Lakes without outlets"](https://meren.example.org/lakes?id=7). Retrieved 2 May 2025.
+
+=== images ===
+https://upload.example.org/thumb/Lake_Ondra.jpg/500px-Lake_Ondra.jpg
+https://upload.example.org/thumb/Section.png/220px-Section.png
+https://upload.example.org/thumb/Flag.svg/23px-Flag.svg.png
