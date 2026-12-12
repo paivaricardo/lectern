@@ -10,8 +10,8 @@ GNOME Circle apps. Each one has a full-color icon on GNOME's 128 px grid and a
 16 px symbolic icon. All were drawn by hand for Lectern, as plain SVG, and
 nothing was copied from another app or icon set. At the design approval
 (TAR-029), on 2026-12-12, Ricardo picked **option A, the lectern** (DEC-061).
-Installing it in `data/icons/`, with a Devel variant, is a Stage 3 task; until
-then the provisional icon from TAR-006 stays in place.
+It is in `data/icons/` since TAR-061, with a Devel variant that has stripes on
+the stand, in the place of the provisional icon from TAR-006.
 
 ![Every option at 128, 64, 32 and 16 px, with its symbolic icon, on a light and a dark background](preview.png)
 
@@ -37,7 +37,8 @@ then the provisional icon from TAR-006 stays in place.
   12 to 116 and a 112 × 88 landscape, both with their bottom at y = 116, and an
   88 × 112 portrait ending at y = 120. Option A fits the square (104 × 96), B
   the landscape (108 × 84) and C the portrait (88 × 106). All three sit on
-  y = 116.
+  y = 116. TAR-061 compared option A with the template itself, from App Icon
+  Preview's repository: the base shapes are these.
 - **Grid.** Only the stands' main outlines sit on even coordinates, the 2 px
   grid of the template: A's base, column, desk edges and ledge, B's cradle,
   and C's plate, page, lip and legs. The rest uses odd or fractional
@@ -162,7 +163,7 @@ if the icon should speak of articles and annotations more than books.
 
 - **Option A, the lectern**, as it is drawn (2026-12-12, DEC-061). B and C stay here
   as a record.
-- **Stage 3 (installation):** the chosen SVGs become
-  `io.github.paivaricardo.Lectern.svg` and
-  `io.github.paivaricardo.Lectern-symbolic.svg`, and a Devel variant has to be
-  drawn or generated. App Icon Preview can generate one with nightly stripes.
+- **In the app** (TAR-061): `io.github.paivaricardo.Lectern.svg` and
+  `io.github.paivaricardo.Lectern-symbolic.svg` are option A with nothing changed,
+  and `io.github.paivaricardo.Lectern.Devel.svg` is the same drawing with stripes
+  over the stand.
