@@ -115,8 +115,9 @@ When the owner asks for a stop (to restart the computer, for example):
    pending".
 4. Nothing is integrated in a hurry: only what is APROVADO, with the build and the tests
    passing.
-5. End every process that the manager or the subagents started. `mutate.py` is stopped with
-   SIGINT, as it puts the file back; a KILL leaves a broken rule in the source.
+5. End every process that the manager or the subagents started. `mutate.py` puts the file
+   back on SIGINT, but ignores it when it was started in the background: then SIGTERM, and
+   `git restore` of the file it was changing. Check `git diff`: no broken rule may stay.
 6. Check this file, and add to `HANDOFF.md` a section "Checkpoint de <date and time>" with the
    board (state, branch, last commit, model and effort, what is left, exact next step), the
    verdicts and decisions that are pending, and the state of the main branch.

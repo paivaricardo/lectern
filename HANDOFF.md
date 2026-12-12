@@ -6,16 +6,80 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # HANDOFF
 
 The living record of the project, updated by the manager at the end of each cycle. Last
-update: 2026-12-12, 19:15, after cycle 1. Whoever continues starts here, then reads
+update: 2026-12-12, 19:55, at an orderly stop to restart the computer. Whoever continues
+starts at the checkpoint below, then reads [OPERACAO.md](OPERACAO.md) (how the work is run),
 [AGENTS.md](AGENTS.md) (the rules), [DESIGN.md](DESIGN.md) (the quality bar) and the hub of
 the planning vault that `AGENTS.md` names (the plan, in Portuguese).
 
-**How the work is done now** (DEC-064, by the owner). The main session is the manager: it
-plans, delegates, follows and integrates, and does not implement. Executors write the code,
-each in its own worktree; reviewers only read, and say APPROVED or CHANGES. Fronts are
-mechanical (no reviewer), common or critical. The owner approves the board of fronts before
-anything is delegated, and is asked before a change of architecture, a new dependency, a
-deletion or a visual decision. Cycles 1 to 3, which close the core, are approved.
+Cycles 1 to 3 of the board, which close the core, are approved by the owner (DEC-064).
+
+## Checkpoint de 2026-12-12 19:55
+
+Nothing is running: no subagent, no process. Every worktree is clean. The conversations of
+the subagents do not survive the restart, so each front goes on with a new executor, from
+its plan in `plans/`, which has the details of what is summed up here.
+
+**The branches.** `stage-3`: `make lint test` green at this checkpoint, with 815 tests in the
+core, 168 in the interface and 6 doctests. `main`: `ff095d9`, untouched, the same on GitHub.
+Nothing was pushed.
+
+| Front | State | Branch, last commit | Executor | Class, reviewer |
+| ----- | ----- | ------------------- | -------- | --------------- |
+| Library follow-ups (TAR-050) | Integrated, `7a388d0` | `library-follow-ups` | Sonnet 5.5, high | Critical, very high |
+| HTML to Markdown (TAR-040) | Integrated, `020651f` | `tar-040-html-to-markdown` | Sonnet 5.5, high | Critical, very high |
+| Text metrics (TAR-043) | Integrated, `eeeda70` and `b2fc48c` | `tar-043-text-metrics` | Sonnet 5.5, high; the last step, medium | Common, high |
+| Search (TAR-055) | Integrated, `78e83d8` | `tar-055-library-search` | Sonnet 5.5, medium | Common, high |
+| Remove the v1 API (TAR-063) | **Approved, waits for the integration**, after TAR-041 | `tar-063-remove-api-v1`, `ea1752a`, green | Sonnet 5.5, high | Critical, very high |
+| Local extraction (TAR-041) | **Interrupted**, in the fixes of round 1 of the review | `tar-041-local-extraction`, `2e980a3`, WIP. Last green: `673499f` | Sonnet 5.5, high | Critical, very high |
+| Outbox (TAR-058) | **Interrupted**, never reviewed | `tar-058-outbox`, `c38dace`. Green at `36ede32`, the last code | Sonnet 5.5, very high | Critical, very high |
+| Prefetch (TAR-059) | **Interrupted**, never reviewed | `tar-059-prefetch`, `a7fbb44`. Tests green; the lint needs the new commits of TAR-041 | Sonnet 5.5, high | Common, high |
+| Pull (TAR-057) | Part 1 done, **part 2 in the queue**, never reviewed | `tar-057-sync-pull`, `cc5e78f`, green | Sonnet 5.5, high | Critical, very high |
+
+All the branches have a worktree of the same name in `~/amb_code/worktrees/lectern/`.
+
+**What is left in each, and the exact next step:**
+
+1. **TAR-041.** The review found that a page of 1 KB killed the app and that pages of 4 MB
+   took up to 282 s; `plans/TAR-041.md`, "Round 1", has the eight points. The code of all
+   is written; nothing was measured in release since, and the docs are to be redone.
+   Next: `make test TEST_ARGS='-p lectern-core content::'`, then
+   `_build/tar-041-scratch/build-probe3.sh final-bin` (it changes `extract.rs` while it
+   builds: touch nothing) and the hostile shapes, the three shapes of the review and the 158
+   real pages. Then the docs, the new rules, 300 runs, `make lint test`, and round 2 of the
+   review. A depth over 100 is now refused (`ContentError::TooDeep`): the measure has to
+   confirm the number. The variant is new, and `sync/prefetch/policy.rs` of TAR-059 must
+   take it as definitive.
+2. **TAR-063.** Nothing to do in the branch. Next: after the merge of TAR-041, `git merge
+   --no-ff` into `stage-3` and `make lint test`. A conflict in `Cargo.lock` is likely.
+3. **TAR-058.** The 10,000 random histories end with no failure; the two old ones are
+   explained by `deletes_folder`. Of the rules, only those of `push.rs` were broken. Next:
+   find out why breaking `send: like` (a like that becomes an unlike) makes the tests pass
+   180 s, then the six rule files left, starting with
+   `python3 -B build-aux/mutate.py crates/lectern-core/src/sync/outbox/undo.rs sync::outbox _build/rules/undo.toml`.
+   Then `make lint test` and the first review.
+4. **TAR-059.** Written, with 68 tests. Next: merge TAR-041 when it is green, then the six
+   tests that the rules asked for, listed in `plans/TAR-059.md`, and
+   `python3 -B build-aux/mutate.py crates/lectern-core/src/sync/prefetch/text.rs sync::prefetch _build/rules-text.toml 8`.
+   Then `pictures.rs`, `make lint test` and the first review. It is merged after TAR-041.
+5. **TAR-057, part 2.** Waits for TAR-058 in `stage-3`. Next: merge `stage-3`, take the new
+   `Action`, `deletes_folder` in `mirror_folders` and `after_pull` in the transaction that
+   ends a whole pull; `plans/TAR-057.md`, "What is left". The manager agrees that a
+   disconnect leaves `since` and `missing` as they are.
+
+Steps 1 and 3 do not depend on each other, and go on together.
+
+**Verdicts pending:** round 2 of TAR-041; the first review of TAR-058, TAR-059 and TAR-057.
+
+**Waits for the owner**, and nothing of it stops the fronts above:
+
+- The board of what comes after the core: TAR-060 and TAR-064, which are architecture, and
+  the screens. The manager brings it at the end of cycle 3.
+- To go in that board: a small task to take the time of a pull from the server. Today a
+  clock more than 5 minutes ahead can lose a change made in another device, in silence,
+  until the next whole pull. It changes the network layer.
+- Before any install of the new version: sign out in the old Lectern Devel and in Cauldron.
+  It deletes their `tokens.json`, which holds the token in clear text. Then revoke their
+  access at Instapaper.
 
 ## Overview
 
@@ -42,11 +106,11 @@ the old v1 API. The new core is in the repository, tested, and no screen uses it
 | | |
 | - | - |
 | Working branch | `stage-3`, only on this machine. The main folder stays on it |
-| Last code commit | `b2fc48c`, the last step of TAR-043 |
-| Build and tests | `make lint test` green on `stage-3`: 815 tests in the core, 168 in the interface and 6 doctests, on 2026-12-12 |
+| Last code commit | `b2fc48c`, the last step of TAR-043; after it, only docs |
+| Build and tests | `make lint test` green on `stage-3` at the checkpoint |
 | `main` | `ff095d9`, the same on GitHub, with the CI green. It has Stages 1 and 2 |
 | Pushed | Only `main` and `stage-1`. No branch of Stage 3 is on GitHub |
-| Worktrees | `~/amb_code/worktrees/lectern/<branch>`. The five open ones are below; the others are merged |
+| Worktrees | `~/amb_code/worktrees/lectern/<branch>`. The five open ones are in the checkpoint; the others are merged |
 
 Each branch below also has its step plan in `plans/`, which is longer and more exact than
 this page. The task notes of the vault are up to date.
@@ -66,15 +130,7 @@ Integrated on 2026-12-12, all approved in the second round of review:
 | Search (TAR-055) | `78e83d8` | A log test that failed 7 times in 300 |
 | HTML to Markdown (TAR-040) | `020651f` | A hostile page of 32 MiB that took 35 s, now 3.6 s |
 
-Open:
-
-| Front | Goal | Status | Branch | What is left | Depends on |
-| ----- | ---- | ------ | ------ | ------------ | ---------- |
-| Local extraction (TAR-041) | Download a page and take the article out of it, with `dom_smoothie` (DEC-066) | Delivered, in review | `tar-041-local-extraction` `673499f` | The review, the merge | Nothing |
-| Outbox (TAR-058) | Act at once, send later, undo | Being finished: the code is split into commits, and the rules are being broken | `tar-058-outbox` | The cause of each failure of the 10,000 random histories, the review, the merge | Nothing |
-| Pull (TAR-057) | Bring the account's changes | Part 1, what does not need the outbox, being done | `tar-057-sync-pull` | Part 2: the new `Action`, `deletes_folder`, `after_pull`; the review | TAR-058 |
-| Prefetch (TAR-059) | Texts and images on the disk, for offline (DEC-055) | Being written, on top of the branch of TAR-041 | `tar-059-prefetch` | The review; merged after TAR-041 | TAR-041 |
-| Remove the v1 API (TAR-063) | No v1, no keys, no old login | Being done | `tar-063-remove-api-v1` | The review; merged after TAR-041 | TAR-041, for the order of the merge alone |
+The open ones are in the checkpoint, at the top.
 
 Not started, in the order of their dependencies:
 
@@ -140,12 +196,11 @@ how Stage 3 reaches `main`.
 
 ## Next steps, in order
 
-1. **TAR-041**: the review, then the merge. TAR-059 and TAR-063 are merged after it.
-2. **TAR-058**: the review, then the merge. Then part 2 of **TAR-057**.
-3. A new board for the owner's approval: **TAR-060** and **TAR-064**, one after the other,
+1. The five steps of the checkpoint, which close cycles 1 to 3 and the core.
+2. A new board for the owner's approval: **TAR-060** and **TAR-064**, one after the other,
    which are architecture, and the screens.
-4. The screens, in parallel, with `DESIGN.md` and the approved screenshots at hand.
-5. The check against the design, and the owner's test.
+3. The screens, in parallel, with `DESIGN.md` and the approved screenshots at hand.
+4. The check against the design, and the owner's test.
 
 ## What NOT to do
 
