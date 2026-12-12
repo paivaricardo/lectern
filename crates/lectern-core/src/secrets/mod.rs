@@ -54,7 +54,8 @@ impl fmt::Debug for Secret {
 /// Which secret: the name it is stored under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SecretKey {
-    /// The personal access token of the Instapaper account (DEC-019).
+    /// The personal access token of the Instapaper account (DEC-019), after
+    /// the id of its account and a colon (`sync/account.rs`).
     InstapaperToken,
 }
 

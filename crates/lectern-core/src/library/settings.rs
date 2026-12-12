@@ -50,6 +50,12 @@ pub const INSTAPAPER_SYNC: Setting<bool> = Setting::new("instapaper.sync", || fa
 pub const INSTAPAPER_USERNAME: Setting<Option<String>> =
     Setting::new("instapaper.username", || None);
 
+/// Whether an Instapaper account is connected, as far as Lectern knows, and
+/// whether the token of one that is not may still be in the keyring. Only
+/// `sync/account.rs` writes it (TAR-056).
+pub const INSTAPAPER_LINK: Setting<InstapaperLink> =
+    Setting::new("instapaper.link", || InstapaperLink::Disconnected);
+
 /// How often the periodic sync runs: "Check for New Items".
 pub const SYNC_INTERVAL: Setting<SyncInterval> =
     Setting::new("sync.interval", || SyncInterval::HalfHour);
@@ -119,6 +125,25 @@ impl<T: Serialize + DeserializeOwned> Setting<T> {
     }
 }
 
+/// The link to the Instapaper account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InstapaperLink {
+    /// No account is connected, and Lectern knows of no token left in the
+    /// keyring. There may be one all the same, as this is also the default of
+    /// a value that cannot be read: a new connection writes over it.
+    Disconnected,
+    Connected,
+    /// Disconnected, with the token still in the keyring, so that Undo brings
+    /// the account back with the switch where it was.
+    Undoable {
+        sync: bool,
+    },
+    /// No account is connected, and the keyring may hold a token that nobody
+    /// will use: it is to be deleted.
+    Leftover,
+}
+
 /// How often the periodic sync runs, one of the choices of "Check for New
 /// Items".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -169,16 +194,22 @@ mod tests {
     type TestResult = Result<(), Box<dyn Error>>;
 
     /// The value of every setting.
-    type Values = (bool, Option<String>, SyncInterval);
+    type Values = (bool, Option<String>, InstapaperLink, SyncInterval);
 
     /// The defaults.
-    const DEFAULTS: Values = (false, None, SyncInterval::HalfHour);
+    const DEFAULTS: Values = (
+        false,
+        None,
+        InstapaperLink::Disconnected,
+        SyncInterval::HalfHour,
+    );
 
     /// Reads every setting.
     fn read_all(connection: &Connection) -> Result<Values, LibraryError> {
         Ok((
             INSTAPAPER_SYNC.read(connection)?,
             INSTAPAPER_USERNAME.read(connection)?,
+            INSTAPAPER_LINK.read(connection)?,
             SYNC_INTERVAL.read(connection)?,
         ))
     }
@@ -249,6 +280,8 @@ mod tests {
     async fn each_setting_keeps_its_last_value_and_no_other() -> TestResult {
         let library = Library::open_in_memory().await?;
         let name = Some("ana@example.org".to_owned());
+        let disconnected = InstapaperLink::Disconnected;
+        let undoable = InstapaperLink::Undoable { sync: true };
         let read = library
             .call({
                 let name = name.clone();
@@ -260,11 +293,15 @@ mod tests {
                     read.push(read_all(connection)?);
                     INSTAPAPER_SYNC.write(connection, &true)?;
                     read.push(read_all(connection)?);
+                    INSTAPAPER_LINK.write(connection, &undoable)?;
+                    read.push(read_all(connection)?);
                     SYNC_INTERVAL.write(connection, &SyncInterval::Manual)?;
                     read.push(read_all(connection)?);
                     INSTAPAPER_USERNAME.write(connection, &None)?;
                     read.push(read_all(connection)?);
                     INSTAPAPER_SYNC.write(connection, &false)?;
+                    read.push(read_all(connection)?);
+                    INSTAPAPER_LINK.write(connection, &InstapaperLink::Connected)?;
                     read.push(read_all(connection)?);
                     Ok(read)
                 }
@@ -273,12 +310,14 @@ mod tests {
         assert_eq!(
             read,
             [
-                (false, name.clone(), SyncInterval::HalfHour),
-                (false, name.clone(), SyncInterval::Day),
-                (true, name.clone(), SyncInterval::Day),
-                (true, name, SyncInterval::Manual),
-                (true, None, SyncInterval::Manual),
-                (false, None, SyncInterval::Manual),
+                (false, name.clone(), disconnected, SyncInterval::HalfHour),
+                (false, name.clone(), disconnected, SyncInterval::Day),
+                (true, name.clone(), disconnected, SyncInterval::Day),
+                (true, name.clone(), undoable, SyncInterval::Day),
+                (true, name, undoable, SyncInterval::Manual),
+                (true, None, undoable, SyncInterval::Manual),
+                (false, None, undoable, SyncInterval::Manual),
+                (false, None, InstapaperLink::Connected, SyncInterval::Manual),
             ]
         );
         Ok(())
@@ -292,6 +331,7 @@ mod tests {
             .call(|connection| {
                 INSTAPAPER_SYNC.write(connection, &true)?;
                 INSTAPAPER_USERNAME.write(connection, &Some("ana \"a\"".to_owned()))?;
+                INSTAPAPER_LINK.write(connection, &InstapaperLink::Connected)?;
                 SYNC_INTERVAL.write(connection, &SyncInterval::HalfHour)?;
                 rows(connection)
             })
@@ -299,11 +339,42 @@ mod tests {
         assert_eq!(
             stored,
             [
+                ("instapaper.link".to_owned(), br#""connected""#.to_vec()),
                 ("instapaper.sync".to_owned(), b"true".to_vec()),
                 ("instapaper.username".to_owned(), br#""ana \"a\"""#.to_vec()),
                 ("sync.interval".to_owned(), br#""30m""#.to_vec()),
             ]
         );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn each_link_has_its_stored_form() -> TestResult {
+        let cases = [
+            (InstapaperLink::Disconnected, r#""disconnected""#),
+            (InstapaperLink::Connected, r#""connected""#),
+            (
+                InstapaperLink::Undoable { sync: true },
+                r#"{"undoable":{"sync":true}}"#,
+            ),
+            (
+                InstapaperLink::Undoable { sync: false },
+                r#"{"undoable":{"sync":false}}"#,
+            ),
+            (InstapaperLink::Leftover, r#""leftover""#),
+        ];
+        let library = Library::open_in_memory().await?;
+        for (link, text) in cases {
+            let (stored, read) = library
+                .call(move |connection| {
+                    INSTAPAPER_LINK.write(connection, &link)?;
+                    Ok((rows(connection)?, INSTAPAPER_LINK.read(connection)?))
+                })
+                .await?;
+            let row = ("instapaper.link".to_owned(), text.as_bytes().to_vec());
+            assert_eq!(stored, [row]);
+            assert_eq!(read, link);
+        }
         Ok(())
     }
 
@@ -373,11 +444,13 @@ mod tests {
     /// log that another thread is keeping.
     #[tokio::test]
     async fn an_unreadable_value_gives_the_default_and_is_kept_but_never_logged() -> TestResult {
-        let cases: [(&str, &[u8]); 10] = [
+        let cases: [(&str, &[u8]); 12] = [
             // A newer Lectern's.
             ("sync.interval", br#""fortnight""#),
             ("sync.interval", br#"{"minutes":45}"#),
             ("instapaper.sync", br#""articles only""#),
+            ("instapaper.link", br#""paused""#),
+            ("instapaper.link", br#"{"undoable":{}}"#),
             // Damaged.
             ("sync.interval", b"30m"),
             ("sync.interval", b""),

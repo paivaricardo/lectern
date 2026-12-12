@@ -28,8 +28,8 @@ pub enum SyncError {
     /// The step needs an Instapaper account, and none is connected.
     #[error("no Instapaper account is connected")]
     NotConnected,
-    /// Instapaper refused the token given to connect the account: nothing
-    /// was stored.
+    /// Instapaper refused the token given to connect the account, or the token
+    /// cannot be sent at all: nothing was stored.
     #[error("Instapaper refused the token")]
     InvalidToken,
     #[error(transparent)]

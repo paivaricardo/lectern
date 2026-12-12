@@ -520,6 +520,33 @@ pub fn delete(connection: &Connection, id: ItemId) -> Result<(), LibraryError> {
     found(connection.execute("DELETE FROM items WHERE id = ?1", [id])?)
 }
 
+/// How many items have a bookmark on Instapaper: those that [`detach_all`]
+/// deletes.
+pub fn count_on_instapaper(connection: &Connection) -> Result<u64, LibraryError> {
+    let items: i64 = connection.query_row(
+        "SELECT count(*) FROM items WHERE remote_id IS NOT NULL",
+        [],
+        |row| row.get(0),
+    )?;
+    // A count is never negative.
+    Ok(items.unsigned_abs())
+}
+
+/// Takes the items off Instapaper, for a change of account (DEC-053): the
+/// bookmarks of the account are deleted, with their tags and their content.
+///
+/// An item that was never sent exists only in Lectern, so it stays, as a
+/// local one, and in its folder. The `detach_all` of the tags and of the
+/// folders come after this, and the queue is the caller's.
+pub fn detach_all(transaction: &Transaction<'_>) -> Result<(), LibraryError> {
+    transaction.execute("DELETE FROM items WHERE remote_id IS NOT NULL", [])?;
+    transaction.execute(
+        "UPDATE items SET residence = 'local' WHERE residence = 'instapaper'",
+        [],
+    )?;
+    Ok(())
+}
+
 /// Whether a statement on one item changed it: if not, it is not there.
 fn found(changed: usize) -> Result<(), LibraryError> {
     if changed == 0 {
@@ -1856,6 +1883,87 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
             ]]
         );
         assert_eq!(search(&connection, "walnut OR sanded OR rust")?, [other]);
+        check_index(&connection)
+    }
+
+    /// The items that matter to a change of account: two bookmarks, two
+    /// articles never sent, and an article and a document only in Lectern,
+    /// each with a tag and a text.
+    fn some_of_each(connection: &Connection) -> Result<[ItemId; 6], Box<dyn std::error::Error>> {
+        let items = [
+            bookmark(500),
+            NewItem {
+                folder_id: None,
+                archived: false,
+                liked: false,
+                ..bookmark(501)
+            },
+            NewItem {
+                remote_id: None,
+                origin: Origin::Url,
+                folder_id: Some(UNPUSHED_FOLDER),
+                ..bookmark(0)
+            },
+            NewItem {
+                residence: Residence::Instapaper,
+                ..saved_url("https://www.example.org/ash", 800)
+            },
+            NewItem {
+                folder_id: Some(LOCAL_FOLDER),
+                ..saved_url("https://www.example.org/oak", 700)
+            },
+            NewItem::new(Origin::Document, Residence::Local, at(600)),
+        ];
+        let mut ids = [ItemId(0); 6];
+        for (id, item) in ids.iter_mut().zip(&items) {
+            *id = store(connection, item)?;
+            put_tag(connection, *id, RUST)?;
+            put_text(connection, *id, "Sanded by hand", false)?;
+        }
+        Ok(ids)
+    }
+
+    #[test]
+    fn only_bookmarks_count_as_on_instapaper() -> TestResult {
+        let connection = library()?;
+        assert_eq!(count_on_instapaper(&connection)?, 0);
+        some_of_each(&connection)?;
+        assert_eq!(count_on_instapaper(&connection)?, 2);
+        Ok(())
+    }
+
+    #[test]
+    fn detaching_deletes_the_bookmarks_and_keeps_the_rest_as_local() -> TestResult {
+        let mut connection = library()?;
+        let [first, second, kept @ ..] = some_of_each(&connection)?;
+        let mut left = Vec::new();
+        for id in kept {
+            left.push(Item {
+                residence: Residence::Local,
+                ..get(&connection, id)?
+            });
+        }
+        let folders = rows(&connection, "SELECT * FROM folders")?;
+
+        let transaction = connection.transaction()?;
+        detach_all(&transaction)?;
+        transaction.commit()?;
+
+        for id in [first, second] {
+            assert_eq!(get(&connection, id).unwrap_err(), LibraryError::NotFound);
+        }
+        // The rest is as it was, but that the articles never sent are local,
+        // and it has its tags and its texts.
+        for item in left {
+            assert_eq!(get(&connection, item.id)?, item);
+        }
+        let left = kept.map(|id| vec![Value::Integer(id.0)]);
+        for table in ["item_tags", "content"] {
+            let query = format!("SELECT item_id FROM {table} ORDER BY item_id");
+            assert_eq!(rows(&connection, &query)?, left, "{table}");
+        }
+        assert_eq!(rows(&connection, "SELECT * FROM folders")?, folders);
+        assert_eq!(search(&connection, "sanded")?, kept);
         check_index(&connection)
     }
 
