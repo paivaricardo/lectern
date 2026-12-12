@@ -78,11 +78,9 @@ tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "te
 ignored = [
   "ammonia",
   "article_scraper",
-  "directories",
   "encoding_rs",
   "htmd",
   "insta",
-  "oo7",
   "pulldown-cmark",
   "whatlang",
 ]

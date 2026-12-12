@@ -56,3 +56,10 @@ must_use_candidate = "allow"
 # Cargo only reads profiles from the workspace root.
 [profile.release]
 lto = true
+
+# The keyring derives its keys with 100 000 rounds of SHA-256: without
+# optimization, its tests take twenty times longer.
+[profile.dev.package]
+oo7.opt-level = 3
+pbkdf2.opt-level = 3
+sha2.opt-level = 3
