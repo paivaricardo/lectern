@@ -235,7 +235,8 @@ pub fn make_local(transaction: &Transaction<'_>, id: FolderId) -> Result<(), Lib
         tracing::warn!("a folder Instapaper has cannot be made local");
         return Err(LibraryError::Statement);
     }
-    leave(transaction, id)
+    leave(transaction, id)?;
+    Ok(())
 }
 
 /// What [`mirror`] changed, in folders. A position that the caller then puts
@@ -245,6 +246,19 @@ pub struct Mirrored {
     pub added: usize,
     pub changed: usize,
     pub removed: usize,
+    complete_pull: bool,
+}
+
+impl Mirrored {
+    /// Whether an incremental pull would leave items out of their folders.
+    ///
+    /// It would when an item on Instapaper left a folder here, or when a
+    /// folder that holds bookmarks there has just got its remote id here,
+    /// being new or linked by its title. A folder that goes or comes changes
+    /// none of its bookmarks, so no `since` sends them again.
+    pub fn needs_complete_pull(&self) -> bool {
+        self.complete_pull
+    }
 }
 
 /// Makes the folders on Instapaper those of `remote`, the list the server has
@@ -262,12 +276,14 @@ pub struct Mirrored {
 /// - The positions are the server's, and folders at the same one keep the
 ///   order of the list.
 ///
-/// The caller answers for three things:
+/// The caller answers for four things:
 ///
 /// - The list is whole and fresh. A folder it lacks is taken for deleted, so
-///   a wrong empty list removes every folder. The next good list brings the
-///   folders back, but not the items to them: their bookmarks did not change,
-///   so no `since` sends them again, and the pull has to repair that.
+///   a wrong empty list removes every folder.
+/// - When [`Mirrored::needs_complete_pull`] says so, `sync_state.since` is
+///   cleared in this same transaction. The pull is then complete, even if the
+///   cycle is cut short and another one ends it, and puts the items in their
+///   folders: also those of a folder that a wrong list took away.
 /// - Nothing is pushed between fetching the list and this call: a folder
 ///   created there meanwhile is not in the list, and would be removed.
 /// - On an error the transaction is rolled back: a commit would keep the
@@ -286,17 +302,19 @@ pub fn mirror(
 ) -> Result<Mirrored, LibraryError> {
     let before = list(transaction)?;
     let mut wanted = wanted(remote);
+    let mut complete_pull = false;
     for folder in &before {
         if folder.remote_id.is_some_and(|id| !wanted.contains_key(&id)) {
-            detach(transaction, folder)?;
+            complete_pull |= detach(transaction, folder)?;
         }
     }
-    for (&id, Wanted { title, .. }) in &wanted {
+    for (&id, folder) in &wanted {
         if by_remote_id(transaction, id)?.is_none() {
+            complete_pull |= folder.holds;
             transaction.execute(
                 "UPDATE folders SET residence = ?1, remote_id = ?2
                  WHERE title = ?3 AND remote_id IS NULL",
-                params![Residence::Instapaper, id, title],
+                params![Residence::Instapaper, id, folder.title],
             )?;
         }
     }
@@ -312,25 +330,30 @@ pub fn mirror(
     );
     // With each of these in place, the others keep their titles too: only a
     // folder that is new or changes its title can take one of theirs.
-    let settled = wanted.iter().all(|(&id, Wanted { title, position })| {
+    let settled = wanted.iter().all(|(&id, wanted)| {
         current.iter().any(|folder| {
-            folder.remote_id == Some(id) && folder.title == *title && folder.position == *position
+            folder.remote_id == Some(id)
+                && folder.title == wanted.title
+                && folder.position == wanted.position
         })
     });
     if settled {
-        return Ok(difference(before, &current));
+        return Ok(Mirrored {
+            complete_pull,
+            ..difference(before, &current)
+        });
     }
 
     // Two folders may have swapped titles, and each write must find its title
     // free: every folder lets go of its own first.
     transaction.execute("UPDATE folders SET title = hex(randomblob(16))", [])?;
-    for (id, Wanted { title, position }) in &wanted {
+    for (id, folder) in &wanted {
         transaction.execute(
             "INSERT INTO folders (residence, remote_id, title, position)
              VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (remote_id) DO UPDATE
              SET title = excluded.title, position = excluded.position",
-            params![Residence::Instapaper, id, title, position],
+            params![Residence::Instapaper, id, folder.title, folder.position],
         )?;
     }
     for folder in &others {
@@ -339,13 +362,18 @@ pub fn mirror(
             params![folder.id, folder.title],
         )?;
     }
-    Ok(difference(before, &list(transaction)?))
+    Ok(Mirrored {
+        complete_pull,
+        ..difference(before, &list(transaction)?)
+    })
 }
 
 /// What a folder on Instapaper is to be here.
 struct Wanted {
     title: String,
     position: i64,
+    /// Whether it holds bookmarks there.
+    holds: bool,
 }
 
 /// What each folder of `remote` is to be here, by its id.
@@ -368,7 +396,14 @@ fn wanted(remote: &[remote::Folder]) -> BTreeMap<remote::FolderId, Wanted> {
         };
         let position = folder.position.max(free);
         free = position.saturating_add(1);
-        wanted.insert(folder.id, Wanted { title, position });
+        wanted.insert(
+            folder.id,
+            Wanted {
+                title,
+                position,
+                holds: folder.count > 0,
+            },
+        );
     }
     wanted
 }
@@ -391,7 +426,7 @@ fn number_repeated<'a>(titles: impl Iterator<Item = &'a mut String>) {
     }
 }
 
-/// What changed from `before` to `after`.
+/// How many folders changed from `before` to `after`.
 fn difference(before: Vec<Folder>, after: &[Folder]) -> Mirrored {
     let mut before: HashMap<FolderId, Folder> = before
         .into_iter()
@@ -426,9 +461,10 @@ pub fn detach_all(transaction: &Transaction<'_>) -> Result<(), LibraryError> {
     Ok(())
 }
 
-/// Takes a folder off Instapaper, as [`detach_all`] says.
-fn detach(transaction: &Transaction<'_>, folder: &Folder) -> Result<(), LibraryError> {
-    leave(transaction, folder.id)?;
+/// Takes a folder off Instapaper, as [`detach_all`] says, and tells whether an
+/// item on Instapaper left it.
+fn detach(transaction: &Transaction<'_>, folder: &Folder) -> Result<bool, LibraryError> {
+    let left = leave(transaction, folder.id)?;
     if folder.remote_id.is_some() {
         transaction.execute(
             "DELETE FROM folders
@@ -436,12 +472,13 @@ fn detach(transaction: &Transaction<'_>, folder: &Folder) -> Result<(), LibraryE
             [folder.id],
         )?;
     }
-    Ok(())
+    Ok(left)
 }
 
-/// Makes the folder `id` local, without the items on Instapaper.
-fn leave(transaction: &Transaction<'_>, id: FolderId) -> Result<(), LibraryError> {
-    transaction.execute(
+/// Makes the folder `id` local, without the items on Instapaper, and tells
+/// whether there was any.
+fn leave(transaction: &Transaction<'_>, id: FolderId) -> Result<bool, LibraryError> {
+    let left = transaction.execute(
         "UPDATE items SET folder_id = NULL WHERE folder_id = ?1 AND residence = ?2",
         params![id, Residence::Instapaper],
     )?;
@@ -449,7 +486,7 @@ fn leave(transaction: &Transaction<'_>, id: FolderId) -> Result<(), LibraryError
         "UPDATE folders SET residence = ?2, remote_id = NULL WHERE id = ?1",
         params![id, Residence::Local],
     )?;
-    Ok(())
+    Ok(left > 0)
 }
 
 #[cfg(test)]
@@ -947,12 +984,13 @@ mod tests {
         }
     }
 
-    /// What [`mirror`] answers.
+    /// What [`mirror`] answers when it asks for no complete pull.
     fn mirrored(added: usize, changed: usize, removed: usize) -> Mirrored {
         Mirrored {
             added,
             changed,
             removed,
+            complete_pull: false,
         }
     }
 
@@ -1199,7 +1237,11 @@ mod tests {
         let local = folders.add_item(home, Local, false).await?;
         let mixed = folders.add_item(home, Instapaper, false).await?;
 
-        assert_eq!(folders.mirror(Vec::new()).await?, mirrored(0, 1, 1));
+        let deleted = Mirrored {
+            complete_pull: true,
+            ..mirrored(0, 1, 1)
+        };
+        assert_eq!(folders.mirror(Vec::new()).await?, deleted);
         let list = folders.list().await?;
         assert_eq!(folders.titles().await?, ["Home"]);
         assert_eq!((list[0].residence, list[0].remote_id), (Local, None));
@@ -1223,7 +1265,11 @@ mod tests {
         let local = folders.add_item(work, Local, false).await?;
         let synced = folders.add_item(work, Instapaper, false).await?;
         let again = vec![on_instapaper(90, "Work", 1)];
-        assert_eq!(folders.mirror(again).await?, mirrored(0, 1, 0));
+        let linked = Mirrored {
+            complete_pull: true,
+            ..mirrored(0, 1, 0)
+        };
+        assert_eq!(folders.mirror(again).await?, linked);
         assert_eq!(
             folders.get(work).await?.remote_id,
             Some(remote::FolderId(90))
@@ -1277,6 +1323,89 @@ mod tests {
         assert_eq!(folders.mirror(server.folders()).await?, Mirrored::default());
         assert_eq!(folders.list().await?, ordered);
         assert_eq!(folders.titles().await?, ["C", "Local", "A", "B"]);
+        Ok(())
+    }
+
+    /// A folder on Instapaper that holds bookmarks.
+    fn holding(count: u64, folder: remote::Folder) -> remote::Folder {
+        remote::Folder { count, ..folder }
+    }
+
+    /// The bookmarks of a folder did not change when it went or came back, so
+    /// only a complete pull puts them in it again.
+    #[tokio::test]
+    async fn a_wrong_empty_list_asks_for_a_complete_pull_until_it_is_repaired() -> TestResult {
+        let folders = Folders::open().await?;
+        let right = vec![holding(1, on_instapaper(70, "Work", 1))];
+        folders.mirror(right.clone()).await?;
+        let work = folders.list().await?[0].id;
+        folders.add_item(work, Instapaper, false).await?;
+        // This one keeps the folder here, so the right list adds none.
+        folders.add_item(work, Local, false).await?;
+
+        let wrong = folders.mirror(Vec::new()).await?;
+        assert_eq!((wrong.added, wrong.changed, wrong.removed), (0, 1, 0));
+        assert!(wrong.needs_complete_pull());
+        let repaired = folders.mirror(right.clone()).await?;
+        let counts = (repaired.added, repaired.changed, repaired.removed);
+        assert_eq!(counts, (0, 1, 0));
+        assert!(repaired.needs_complete_pull());
+        assert!(!folders.mirror(right).await?.needs_complete_pull());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_deleted_folder_asks_for_a_complete_pull_if_it_held_an_item_of_instapaper(
+    ) -> TestResult {
+        for (held, asks) in [
+            (Some(Instapaper), true),
+            (Some(Local), false),
+            (None, false),
+        ] {
+            let folders = Folders::open().await?;
+            folders.mirror(vec![on_instapaper(70, "Work", 1)]).await?;
+            let work = folders.list().await?[0].id;
+            if let Some(residence) = held {
+                folders.add_item(work, residence, true).await?;
+            }
+            let deleted = folders.mirror(Vec::new()).await?;
+            assert_eq!(deleted.needs_complete_pull(), asks, "{held:?}");
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_folder_that_arrives_asks_for_a_complete_pull_unless_it_is_empty() -> TestResult {
+        for (count, asks) in [(2, true), (0, false)] {
+            for here in [None, Some(Local), Some(Instapaper)] {
+                let folders = Folders::open().await?;
+                if let Some(residence) = here {
+                    folders.create("Work", residence).await?;
+                }
+                let remote = vec![holding(count, on_instapaper(70, "Work", 1))];
+                let arrived = folders.mirror(remote).await?;
+                assert_eq!(arrived.needs_complete_pull(), asks, "{count} {here:?}");
+            }
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_list_with_the_same_folders_asks_for_no_complete_pull() -> TestResult {
+        let folders = Folders::open().await?;
+        let [work, home] = [on_instapaper(70, "Work", 1), on_instapaper(71, "Home", 2)]
+            .map(|folder| holding(3, folder));
+        folders.mirror(vec![work.clone(), home.clone()]).await?;
+        for folder in folders.list().await? {
+            folders.add_item(folder.id, Instapaper, false).await?;
+        }
+        let renamed = holding(3, on_instapaper(70, "Job", 1));
+        let moved = holding(3, on_instapaper(70, "Job", 9));
+        let emptied = on_instapaper(70, "Job", 9);
+        for first in [work, renamed, moved, emptied] {
+            let same = folders.mirror(vec![first, home.clone()]).await?;
+            assert!(!same.needs_complete_pull());
+        }
         Ok(())
     }
 
