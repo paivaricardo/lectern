@@ -1388,7 +1388,10 @@ async fn a_failure_changes_nothing_and_the_next_call_answers() -> TestResult {
 #[tokio::test]
 async fn a_script_runs_in_order_and_an_endpoints_own_comes_first() -> TestResult {
     let fake = FakeInstapaper::new();
-    let unavailable = ApiError::Server { status: 503 };
+    let unavailable = ApiError::Server {
+        status: 503,
+        retry_after: None,
+    };
     let timeout = ApiError::Network(RequestFailure::Timeout);
     fake.script_on(
         Endpoint::SyncBookmarks,
@@ -1408,7 +1411,10 @@ async fn a_script_runs_in_order_and_an_endpoints_own_comes_first() -> TestResult
     assert_eq!(fake.list_tags().await, Err(timeout));
     fake.list_tags().await?;
 
-    let failed = ApiError::Server { status: 500 };
+    let failed = ApiError::Server {
+        status: 500,
+        retry_after: None,
+    };
     fake.fail_next_on(Endpoint::ListTags, failed.clone());
     fake.list_folders().await?;
     assert_eq!(fake.list_tags().await, Err(failed));
@@ -1433,7 +1439,10 @@ async fn an_outage_fails_every_call_until_it_ends() -> TestResult {
 
     // Clearing the failures forgets the script too.
     fake.fail_next(ApiError::Unauthorized);
-    fake.fail_all(ApiError::Server { status: 503 });
+    fake.fail_all(ApiError::Server {
+        status: 503,
+        retry_after: None,
+    });
     fake.clear_failures();
     fake.me().await?;
     Ok(())
@@ -1452,7 +1461,10 @@ async fn a_test_sees_what_no_call_has_taken() -> TestResult {
     assert_eq!(fake.unused_steps(), 2);
 
     // An outage fails a call without a step, and another app takes none.
-    fake.fail_all(ApiError::Server { status: 503 });
+    fake.fail_all(ApiError::Server {
+        status: 503,
+        retry_after: None,
+    });
     assert!(fake.list_tags().await.is_err());
     fake.other_app().list_tags().await?;
     assert_eq!(fake.unused_steps(), 2);
@@ -1510,7 +1522,10 @@ async fn a_lost_answer_still_applies_the_call() -> TestResult {
 async fn another_apps_calls_are_neither_recorded_nor_failed() -> TestResult {
     let fake = FakeInstapaper::new();
     let app = fake.other_app();
-    fake.fail_all(ApiError::Server { status: 503 });
+    fake.fail_all(ApiError::Server {
+        status: 503,
+        retry_after: None,
+    });
     fake.revoke_token(&Secret::new(FakeInstapaper::TOKEN));
     let saved = app.save_bookmark(&save(URL)).await?;
     assert_eq!(fake.bookmark(saved.id), Some(saved));
@@ -1608,7 +1623,10 @@ async fn the_record_holds_every_call_in_order() -> TestResult {
     assert!(fake.calls().is_empty());
 
     fake.me().await?;
-    fake.fail_next(ApiError::Server { status: 502 });
+    fake.fail_next(ApiError::Server {
+        status: 502,
+        retry_after: None,
+    });
     assert!(fake.list_tags().await.is_err());
     assert!(fake.like_bookmark(BookmarkId(999)).await.is_err());
     fake.move_bookmark(id, MoveTarget::Archive).await?;

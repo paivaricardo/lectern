@@ -25,7 +25,10 @@ use crate::net::RequestFailure;
 /// Why a request to the Instapaper API failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ApiError {
-    /// The HTTP client could not be built, or the base URL is not one.
+    /// The HTTP client or a request could not be built: the base URL is not
+    /// one the client accepts, the token cannot be an HTTP header value, or
+    /// the request's query or body could not be written. What could not be
+    /// built was not sent.
     #[error("could not set up the Instapaper client")]
     Setup,
     /// The request did not reach the server, or its answer did not arrive.
@@ -54,9 +57,14 @@ pub enum ApiError {
     /// `retry_after` is the wait the server asked for, when it asked.
     #[error("Instapaper is rate limiting the requests (429)")]
     RateLimited { retry_after: Option<Duration> },
-    /// 5xx: the server failed, after the transport's own retries.
+    /// 5xx: the server failed, after the transport's own retries;
+    /// `retry_after` is the wait the server asked for, when it asked (a 503
+    /// often does).
     #[error("Instapaper failed ({status})")]
-    Server { status: u16 },
+    Server {
+        status: u16,
+        retry_after: Option<Duration>,
+    },
     /// A status the reference does not list.
     #[error("Instapaper answered an unexpected status ({status})")]
     UnexpectedStatus { status: u16 },

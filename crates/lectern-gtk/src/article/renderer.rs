@@ -871,15 +871,10 @@ mod tests {
 
     #[test]
     fn test_image_download_error_drops_the_url() {
-        // A port nobody listens on, so the connection is refused at once.
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
-        let url = format!("http://127.0.0.1:{port}/a.png?token=not-a-token");
+        // Port 1, which no test binds, so the connection is refused at once.
+        let url = "http://127.0.0.1:1/a.png?token=not-a-token";
 
-        let error = ArticleRenderer::download_image_bytes(&url).unwrap_err();
+        let error = ArticleRenderer::download_image_bytes(url).unwrap_err();
 
         let mut source: Option<&(dyn std::error::Error + 'static)> = Some(error.as_ref());
         while let Some(error) = source {

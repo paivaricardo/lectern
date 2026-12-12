@@ -80,9 +80,7 @@ ignored = [
   "encoding_rs",
   "htmd",
   "insta",
-  "mockito",
   "oo7",
   "sha2",
-  "url",
   "whatlang",
 ]

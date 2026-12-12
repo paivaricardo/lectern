@@ -670,11 +670,9 @@ mod tests {
 
     #[tokio::test]
     async fn test_download_says_when_the_connection_is_refused() {
-        // A port that was free a moment ago: nothing listens there.
-        let address = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap();
+        // Port 1, which no test binds: a port bound and then closed could go
+        // to the server of a test running in parallel.
+        let address = "127.0.0.1:1";
         let url = Url::parse(&format!("http://{address}/private/page")).unwrap();
 
         let error = download(&test_client(), &url, MAX_PAGE_BYTES)
@@ -695,7 +693,7 @@ mod tests {
             "could not connect to the server (connection refused)"
         );
         let debug = format!("{error:?}");
-        for hidden in [url.as_str(), &address.to_string(), "/private/page"] {
+        for hidden in [url.as_str(), address, "/private/page"] {
             assert!(!debug.contains(hidden), "{debug}");
         }
     }
