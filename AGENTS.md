@@ -13,6 +13,8 @@ Lectern is a personal reading app: one place to discover and read articles, docu
 
 ## Start with the hub
 
+After a pause, read [HANDOFF.md](HANDOFF.md) first: where each front stopped and what comes next. [DESIGN.md](DESIGN.md) is the quality bar, for screens, words and code.
+
 1. The plan is the hub, `~/Documents/ric-vault/projects/lectern/Lectern.md`, in Portuguese like every vault note. Read it whole; its "Para agentes" section is the protocol for picking, taking, pausing and closing a task.
 2. From the vault root, `~/Documents/ric-vault`, run `python3 -B projects/lectern/ferramentas/lectern.py situacao` for the live state. The tool only reads. Its other subcommands: `proxima` (tasks ready to start; `proxima TAR-NNN` checks one), `pronto TAR-NNN` (do the outputs exist and do the notes pass the lint), `dependentes TAR-NNN` (the tasks to hand off to) and `conferir` (must report zero errors after any change to arcs or tasks).
 3. Read your task note, `projects/lectern/tarefas/TAR-NNN - <name>.md`, and only the vault notes it lists; of the decisions (DEC) and lessons (LIC), only those it cites. Its sections: "O que é" (what), "Entradas" (inputs), "Escopo e limites" (scope), "Saídas" (outputs), "Pronto quando" (done when), "Andamento" (progress log), "Recados" (messages).
