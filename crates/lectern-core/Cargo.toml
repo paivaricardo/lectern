@@ -34,6 +34,9 @@ jiff = { version = "1.1.1", features = ["serde"] }
 # The keyring (TAR-045): the Secret portal's file inside the Flatpak sandbox,
 # the Secret Service outside it. Pure-Rust crypto, no OpenSSL.
 oo7 = { version = "0.7.3", default-features = false, features = ["tokio", "native_crypto"] }
+# Reads Markdown back: its text without the syntax (TAR-043), and the round
+# trip in the tests of HTML to Markdown (TAR-040). Only the parser.
+pulldown-cmark = { version = "0.13.6", default-features = false }
 # The API v2 client and the downloads: JSON bodies, the upload's multipart
 # form and query strings. The default features are lectern-gtk's too (rustls
 # on aws-lc-rs, no OpenSSL), so the lock keeps one TLS stack.
@@ -81,6 +84,7 @@ ignored = [
   "htmd",
   "insta",
   "oo7",
+  "pulldown-cmark",
   "sha2",
   "whatlang",
 ]
