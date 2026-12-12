@@ -83,8 +83,6 @@ ignored = [
   "mockito",
   "oo7",
   "sha2",
-  "tempfile",
-  "tracing",
   "url",
   "whatlang",
 ]
