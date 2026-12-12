@@ -30,7 +30,8 @@ pub enum ContentError {
     /// The request failed, before the answer or while its body came.
     #[error("{0}")]
     Request(RequestFailure),
-    /// The server answered with a status other than a success.
+    /// The server answered with a status other than a success, or with only a
+    /// part of an image (206).
     #[error("the server answered {0}")]
     Status(u16),
     /// The page is not HTML; its media type, when it is a well-formed one.

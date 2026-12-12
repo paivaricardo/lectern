@@ -84,6 +84,5 @@ ignored = [
   "insta",
   "oo7",
   "pulldown-cmark",
-  "sha2",
   "whatlang",
 ]
