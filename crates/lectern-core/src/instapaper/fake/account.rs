@@ -14,7 +14,7 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
 use super::{NewBookmark, Since};
-use crate::instapaper::bookmarks::UPLOAD_LIMIT;
+use crate::instapaper::bookmarks::{base_name, UPLOAD_LIMIT};
 use crate::instapaper::types::{
     ArticleAuthor, ArticleContent, ArticleMetadata, Bookmark, BookmarkId, BookmarkPage,
     BookmarkTags, Category, Folder, FolderId, FolderPosition, Highlight, HighlightId,
@@ -530,7 +530,9 @@ impl Account {
         check_names(request.tags.iter().map(|tag| tag.name.as_str()))?;
 
         let target = destination(request.folder_id, request.archived);
-        let file = (request.file_name.clone(), request.bytes.clone());
+        // What the client sends of it: its folders stay on the reader's side.
+        let file_name = base_name(&request.file_name);
+        let file = (file_name.to_owned(), request.bytes.clone());
         let existing = self
             .bookmarks
             .values()
@@ -546,7 +548,7 @@ impl Account {
         }
         let id = BookmarkId(self.next_id());
         let mut bookmark = blank(id, self.now());
-        bookmark.title = Some(request.file_name.clone());
+        bookmark.title = Some(file_name.to_owned());
         bookmark.category = category;
         place(&mut bookmark, target);
         let mut stored = Stored::new(bookmark, self.now());
@@ -914,9 +916,9 @@ fn check_names<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<(), ApiEr
 }
 
 /// The client's own check of an upload, before it sends anything: the
-/// file's kind, from its name, and its size.
+/// file's kind, from the last part of its name, and its size.
 pub(super) fn upload_category(request: &UploadRequest) -> Result<Category, ApiError> {
-    let extension = Path::new(&request.file_name)
+    let extension = Path::new(base_name(&request.file_name))
         .extension()
         .and_then(|extension| extension.to_str())
         .map(str::to_ascii_lowercase);

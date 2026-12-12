@@ -82,9 +82,7 @@
 //! so before the refusal of a `limit`, a `since`, a progress or private
 //! content with a `url` that the real client never sends: the real one
 //! refuses first, and the failure would wait for the next request. Only an
-//! upload's name and size are checked first here too. And an upload's name is
-//! taken whole, while the real client sends its last part alone and refuses
-//! `notes.md/`, which has none.
+//! upload's name and size are checked first here too.
 //!
 //! # The rules
 //!
@@ -140,6 +138,8 @@
 //!   to leave it out), and each save of it makes a bookmark.
 //! - **The same file**, uploaded again, has the same name and bytes; it goes
 //!   to the place the upload names, or to the home list when it names none.
+//!   The name is the last part of the one the caller gives, as the client
+//!   sends it.
 //! - **A progress with the same time** as the stored one replaces it, and one
 //!   outside 0 to 1 is a 400.
 //! - **Names** compare without ASCII case, as the library's `COLLATE NOCASE`

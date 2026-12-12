@@ -276,8 +276,9 @@ fn refused(rule: &str) -> ApiError {
 
 /// The last part of a file's name: its folders are the user's, and stay here.
 /// Both separators count, whatever the system, so a name that holds a
-/// backslash, which Linux allows, loses what comes before it.
-fn base_name(file_name: &str) -> &str {
+/// backslash, which Linux allows, loses what comes before it. The fake takes
+/// the name of an upload with it too.
+pub(super) fn base_name(file_name: &str) -> &str {
     file_name.rsplit(['/', '\\']).next().unwrap_or_default()
 }
 
@@ -1626,7 +1627,7 @@ mod tests {
         };
         let saved = api.save_bookmark(&request).await;
         refusals.push(("private, with a url".to_owned(), saved.err()));
-        for file_name in ["paper.pdf", "notes.", "md", ".md", ""] {
+        for file_name in ["paper.pdf", "notes.", "notes.md/", "md", ".md", ""] {
             let uploaded = api.upload_bookmark(&upload(file_name, b"Text")).await;
             refusals.push((format!("upload of {file_name:?}"), uploaded.err()));
         }

@@ -1094,6 +1094,21 @@ async fn an_upload_goes_where_it_says_or_home() -> TestResult {
     Ok(())
 }
 
+/// The client sends only the last part of a file's name.
+#[tokio::test]
+async fn an_upload_has_no_folder_of_its_file() -> TestResult {
+    let fake = FakeInstapaper::new();
+    make_premium(&fake);
+    let mut first = None;
+    for name in ["/home/reader/notes.md", r"C:\Texts\notes.md", "notes.md"] {
+        let saved = fake.upload_bookmark(&upload(name, b"Some text.")).await?;
+        assert_eq!(saved.title.as_deref(), Some("notes.md"), "{name}");
+        // The same file to the server, so the same bookmark.
+        assert_eq!(*first.get_or_insert(saved.id), saved.id, "{name}");
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_parse_returns_the_article_or_says_it_has_none() -> TestResult {
     let fake = FakeInstapaper::new();

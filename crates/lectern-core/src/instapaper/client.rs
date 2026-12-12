@@ -506,7 +506,7 @@ pub(super) mod testing {
     use std::fmt::Write as _;
     use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-    use mockito::{Matcher, Mock, ServerGuard};
+    use mockito::{Matcher, Mock, Server, ServerGuard};
     use tracing::subscriber::DefaultGuard;
 
     use super::*;
@@ -613,6 +613,71 @@ pub(super) mod testing {
     /// The body of an error answer, as the reference writes it.
     pub fn error_body(status: u16, message: &str) -> String {
         serde_json::json!({"error": {"code": status, "message": message}}).to_string()
+    }
+
+    pub fn bad_request(message: &str) -> ApiError {
+        ApiError::BadRequest {
+            message: message.to_owned(),
+        }
+    }
+
+    /// The error statuses of the reference, each with a message for the log
+    /// and what the transport makes of it; and a 200 whose body is not what
+    /// an endpoint returns.
+    fn failures() -> [(u16, &'static str, ApiError); 8] {
+        let suspended = "Application is suspended";
+        let forbidden = ApiError::Forbidden {
+            message: suspended.to_owned(),
+        };
+        let limited = ApiError::RateLimited { retry_after: None };
+        let failed = ApiError::Server {
+            status: 500,
+            retry_after: None,
+        };
+        [
+            (400, "Invalid request", bad_request("Invalid request")),
+            (401, "Authentication failed", ApiError::Unauthorized),
+            (402, "Credit limit exceeded", ApiError::QuotaExhausted),
+            (403, suspended, forbidden),
+            (404, "No such endpoint", ApiError::NotFound),
+            (429, "Rate limit exceeded", limited),
+            (500, "Something went wrong", failed),
+            (200, "", ApiError::InvalidResponse),
+        ]
+    }
+
+    /// Checks what each of `endpoints` gives for each of [`failures`], and
+    /// how many times it is sent: the error of the transport, so a 404 is not
+    /// an empty list, nor something already deleted. `own` has the ones an
+    /// endpoint gives instead: the status, the endpoint's place and its
+    /// error. A delete does not read its answer, so the 200 is no error there.
+    ///
+    /// `errors` sends the requests, in the order of `endpoints`, and returns
+    /// the error of each. It runs on a paused clock.
+    pub async fn assert_errors<const N: usize>(
+        endpoints: &[Sent; N],
+        errors: impl AsyncFn(&Client) -> [Option<ApiError>; N],
+        own: &[(u16, usize, ApiError)],
+    ) -> TestResult {
+        for (status, message, common) in failures() {
+            let mut server = Server::new_async().await;
+            let body = error_body(status, message);
+            let mocks = answer_all(&mut server, endpoints, status.into(), &body).await;
+
+            let errors = errors(&paused_client(&server)?).await;
+
+            assert_all(&mocks).await;
+            for (place, (endpoint, error)) in endpoints.iter().zip(errors).enumerate() {
+                let own = own.iter().find(|own| (own.0, own.1) == (status, place));
+                let expected = match own {
+                    Some((_, _, error)) => Some(error.clone()),
+                    None if status == 200 && endpoint.0 == "DELETE" => None,
+                    None => Some(common.clone()),
+                };
+                assert_eq!(error, expected, "{status} on {endpoint:?}");
+            }
+        }
+        Ok(())
     }
 
     /// Checks that `shown` holds neither the token nor any part of the
