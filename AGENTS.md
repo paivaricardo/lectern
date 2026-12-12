@@ -44,7 +44,7 @@ A Cargo workspace; the root `Cargo.toml` only declares it.
 - `reader/` (from Stage 4): the portable reader, WebKitGTK with foliate-js, shared by every UI.
 - `data/`: desktop file, metainfo, D-Bus service, GSettings schema, icons and resources.
 - `po/`: the translation template and the translations (es, it, pt_BR).
-- `build-aux/`: the Flatpak manifests, `sdk-exec.sh`, `run-headless.sh` and `dist-vendor.sh`.
+- `build-aux/`: the Flatpak manifests, `sdk-exec.sh`, `run-headless.sh`, `dist-vendor.sh` and `mutate.py`.
 - `plans/`: one step plan per task, `plans/TAR-NNN.md`.
 - `LICENSES/` and `REUSE.toml`: license texts and annotations.
 - `hooks/`: the git pre-commit hook.
@@ -70,6 +70,8 @@ make run [MANIFEST=file]        install, then launch the app (needs Ricardo's OK
 ```
 
 - Work test-first, with a fake server (mockito), in-memory SQLite and temporary folders. `make lint test` is green before every commit.
+- Prove the tests of the core by breaking each rule once: `python3 -B build-aux/mutate.py FILE.rs FILTER RULES.toml` does it from a list and names the tests that notice. A rule that no test notices needs one.
+- Code that writes a file is tested with a write that fails: the test binary runs itself as a child under `trap '' XFSZ; ulimit -f 0`, which acts like a full disk (LIC-009).
 - Never `flatpak run` the SDK by hand with fixed names in `/tmp`: SDK sandboxes share `/tmp` and `XDG_RUNTIME_DIR` (LIC-003).
 - Tools live in `~/.local/share/lectern-dev/bin`: sccache, cargo-deny, cargo-machete and reuse. `make lint` runs the checks; reuse runs on the host, outside the SDK.
 
