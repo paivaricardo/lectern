@@ -40,7 +40,8 @@ pub enum LibraryError {
     /// No such item, folder, tag or row.
     #[error("not in the library")]
     NotFound,
-    /// The value is already taken: a folder's title or a tag's name.
+    /// The value is already taken: a folder's title, a tag's name, or an id
+    /// of Instapaper that another item, folder or tag has.
     #[error("already in the library")]
     Duplicate,
     /// An item on Instapaper cannot go into a folder that lives only in
