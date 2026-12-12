@@ -12,7 +12,14 @@ SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
     <file compressed="true">article_view/native_style.css</file>
   </gresource>
   <gresource prefix="/io/github/paivaricardo/Lectern/">
-    <file preprocess="xml-stripblanks">icons/scalable/actions/shoe-box-symbolic.svg</file>
+    <!-- design/spec/icons.md says what each one is for -->
+    <file preprocess="xml-stripblanks">icons/scalable/actions/book-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/box-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cloud-disabled-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/compass-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/globe-equator-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/inbox-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/star-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/tag-symbolic.svg</file>
   </gresource>
 </gresources>

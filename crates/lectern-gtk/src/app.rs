@@ -318,7 +318,7 @@ impl Component for App {
                                 #[name = "back_button"]
                                 pack_start = &gtk::Box{
                                     gtk::Button {
-                                        set_icon_name: "shoe-box-symbolic",
+                                        set_icon_name: "box-symbolic",
                                         connect_clicked => AppMsg::ArchiveArticle
                                     },
                                     gtk::Button {
@@ -326,7 +326,7 @@ impl Component for App {
                                         connect_clicked => AppMsg::CopyArticleUrl
                                     },
                                     gtk::Button {
-                                        set_icon_name: "compass-symbolic",
+                                        set_icon_name: "adw-external-link-symbolic",
                                         connect_clicked => AppMsg::OpenArticle
                                     },
                                 },

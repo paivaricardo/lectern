@@ -379,7 +379,8 @@ One icon in several places, since the meaning is one:
 On the 16 px grid, in Adwaita's style: 2 px strokes with round ends, one color.
 The mockups and the top of the sheet ([light](../screenshots/icons/icons-light.png),
 [dark](../screenshots/icons/icons-dark.png)) have the six as proposed. The final
-SVG files are made before the stage that first shows each one.
+SVG files are made in the stage that first shows each one: `cloud-disabled-symbolic`
+is done (TAR-062), with Adwaita's own gap, 1.4 px, where the mockup has 1.7.
 
 | Icon                            | For                         | Until then                              | The drawing                                                                                                                                                                                      |
 | ------------------------------- | --------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -545,12 +546,14 @@ Notes for Stage 3:
   `REUSE.toml` with the CC0-1.0 license and their authors: Jakub Steiner for
   all but `quotation-symbolic`, by Wartybix. `LICENSES/CC0-1.0.txt` is already
   in place.
-- **What is there today.** Two icons inherited from Cauldron are in the
-  gresource: `shoe-box-symbolic` (Archive) and `compass-symbolic` (Open in
-  Browser); `spinner-symbolic.svg` is in the folder and not listed. Archive moves
-  to `box-symbolic`, Open in Browser to `adw-external-link-symbolic`, and the
-  compass becomes Discover's, with the Icon Library's drawing. In a commit of
-  that task the shoe box and the spinner leave.
+- **What is there today.** The eight icons that Stage 3 shows (TAR-062):
+  `book`, `box`, `cloud-disabled`, `compass`, `globe-equator`, `inbox`, `star` and
+  `tag`. The two inherited from Cauldron, the shoe box and its compass, are gone.
+  `plans/TAR-062.md` says which stage brings each of the others.
+- **A name that Adwaita has too** never shows the app's file: GTK asks the system's
+  theme first, and says nothing. A test in `crates/lectern-gtk/src/icons.rs`
+  compares where each name comes from. The two twins (rule 4) are on purpose, and
+  need an exception there.
 - **Tooltips in the code.** Today's ("Search articles", "Add bookmark", "Close
   search") follow neither this list nor header capitalization; Stage 3 replaces
   them, with pt_BR kept up to date.

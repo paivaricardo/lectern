@@ -1,0 +1,162 @@
+// SPDX-FileCopyrightText: 2026 Ricardo Paiva
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The names of the icons, looked up in the icon theme of the app.
+//!
+//! GTK does not fail on a name that it cannot find: it draws a broken image
+//! in the place of the icon. So these tests look up the icons that the app
+//! brings in its resources, and the ones that it takes from the system.
+
+use crate::RESOURCE_BASE_PATH;
+use gtk::prelude::*;
+use gtk::{gio, glib};
+use relm4::{adw, gtk};
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::process::Command;
+
+/// The folder of the app's icons, in `data/resources/` and in the resources.
+const APP_ICONS: &str = "icons/scalable/actions";
+
+/// The icons that the screens of Stage 3 take from Adwaita and libadwaita,
+/// the ones that a widget draws by itself included. They follow the tables of
+/// `design/spec/icons.md`.
+const SYSTEM_ICONS: &[&str] = &[
+    // Shell
+    "sidebar-show-symbolic",
+    "go-previous-symbolic",
+    "edit-find-symbolic",
+    "open-menu-symbolic",
+    "sidebar-show-right-symbolic",
+    "font-x-generic-symbolic",
+    "view-more-symbolic",
+    "view-refresh-symbolic",
+    "user-bookmarks-symbolic",
+    "text-x-generic-symbolic",
+    "object-select-symbolic",
+    "system-search-symbolic",
+    "edit-clear-symbolic",
+    "pan-down-symbolic",
+    "go-next-symbolic",
+    "window-close-symbolic",
+    "window-minimize-symbolic",
+    "window-maximize-symbolic",
+    // To Read
+    "list-add-symbolic",
+    "starred-symbolic",
+    "dialog-warning-symbolic",
+    "folder-symbolic",
+    "folder-download-symbolic",
+    // Open in Browser, in the table Discover
+    "adw-external-link-symbolic",
+    // Preferences, up to the Instapaper account
+    "avatar-default-symbolic",
+    "preferences-system-symbolic",
+    "view-reveal-symbolic",
+    "view-conceal-symbolic",
+    "adw-avatar-default-symbolic",
+    "adw-entry-edit-symbolic",
+];
+
+/// The app's resources, compiled from `data/resources/`: `make test` runs no
+/// Meson build, so there is no gresource file to load.
+fn compile_resources() -> gio::Resource {
+    // A folder of its own in /tmp, which the sandboxes of the SDK share.
+    let folder = glib::mkdtemp(std::env::temp_dir().join("lectern-icons.XXXXXX"))
+        .expect("a temporary folder");
+    let target = folder.join("resources.gresource");
+
+    let status = Command::new("glib-compile-resources")
+        .current_dir(resources_folder())
+        .arg(format!("--target={}", target.display()))
+        .arg("resources.gresource.xml")
+        .status();
+    let resource = gio::Resource::load(&target);
+    std::fs::remove_dir_all(&folder).expect("remove the temporary folder");
+
+    assert!(status.expect("run glib-compile-resources").success());
+    resource.expect("load the compiled resources")
+}
+
+/// `data/resources/`, in the repository.
+fn resources_folder() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/resources")
+}
+
+/// The icon theme of the running app. As in `run`, the app has the resources
+/// and its base path, and GTK does the rest when the app starts.
+fn icon_theme(resource: &gio::Resource) -> gtk::IconTheme {
+    gio::resources_register(resource);
+    adw::init().expect("start libadwaita");
+    gtk::Application::builder()
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .resource_base_path(RESOURCE_BASE_PATH)
+        .build()
+        .register(gio::Cancellable::NONE)
+        .expect("start the app");
+
+    let display = gtk::gdk::Display::default().expect("a display");
+    gtk::IconTheme::for_display(&display)
+}
+
+/// Where the theme finds an icon, or `None` when it has no such name.
+fn source(theme: &gtk::IconTheme, name: &str) -> Option<String> {
+    if !theme.has_icon(name) {
+        return None;
+    }
+    let icon = theme.lookup_icon(
+        name,
+        &[],
+        16,
+        1,
+        gtk::TextDirection::Ltr,
+        gtk::IconLookupFlags::empty(),
+    );
+    icon.file().map(|file| file.uri().to_string())
+}
+
+#[gtk::test]
+fn every_icon_of_the_resources_is_the_one_the_theme_finds() {
+    let resource = compile_resources();
+    let folder = format!("{RESOURCE_BASE_PATH}{APP_ICONS}/");
+    let files: BTreeSet<String> = resource
+        .enumerate_children(&folder, gio::ResourceLookupFlags::NONE)
+        .expect("the folder of the icons")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+
+    // A file that the list of the resources forgets never reaches the app
+    let in_the_repository: BTreeSet<String> = resources_folder()
+        .join(APP_ICONS)
+        .read_dir()
+        .expect("the folder of the icons")
+        .map(|entry| entry.expect("an icon").file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(files, in_the_repository);
+
+    let theme = icon_theme(&resource);
+    for file in files {
+        let name = file.strip_suffix(".svg").expect("an SVG file");
+        // GTK asks the system's theme first, which may have the same name
+        assert_eq!(
+            source(&theme, name),
+            Some(format!("resource://{folder}{file}")),
+            "{name}"
+        );
+    }
+}
+
+#[gtk::test]
+fn the_system_has_every_icon_that_the_app_takes_from_it() {
+    let theme = icon_theme(&compile_resources());
+    let own = format!("resource://{RESOURCE_BASE_PATH}");
+
+    let missing: Vec<&str> = SYSTEM_ICONS
+        .iter()
+        .copied()
+        .filter(|name| source(&theme, name).is_none_or(|uri| uri.starts_with(&own)))
+        .collect();
+
+    assert!(missing.is_empty(), "not in the system: {missing:?}");
+}

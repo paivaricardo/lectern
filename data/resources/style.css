@@ -1,6 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2019 Bilal Elmoussaoui
  * SPDX-FileCopyrightText: 2024-2026 Alessio Biancalana <alessio@dottorblaster.it>
+ * SPDX-FileCopyrightText: 2026 Ricardo Paiva
  * SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
  */
 
@@ -26,4 +27,10 @@
   color: @window_fg_color;
   font-size: 0.85em;
   font-weight: 500;
+}
+
+/* libadwaita thins the icon of a status page, which only the icons in GTK's
+   newer format follow: the compass would be thin, and the bookmark thick */
+statuspage .icon {
+  -gtk-icon-weight: 400;
 }

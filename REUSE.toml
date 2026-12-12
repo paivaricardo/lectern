@@ -91,3 +91,19 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 path = ["crates/lectern-core/src/**/snapshots/*.snap"]
 SPDX-FileCopyrightText = "2026 Ricardo Paiva"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The icons of the Icon Library (the Icon Development Kit, at commit 53def9e:
+# https://gitlab.gnome.org/World/design/icon-library). They are copies, byte
+# for byte, and each one names its author and its license in its metadata.
+[[annotations]]
+path = [
+  "data/resources/icons/scalable/actions/book-symbolic.svg",
+  "data/resources/icons/scalable/actions/box-symbolic.svg",
+  "data/resources/icons/scalable/actions/compass-symbolic.svg",
+  "data/resources/icons/scalable/actions/globe-equator-symbolic.svg",
+  "data/resources/icons/scalable/actions/inbox-symbolic.svg",
+  "data/resources/icons/scalable/actions/star-symbolic.svg",
+  "data/resources/icons/scalable/actions/tag-symbolic.svg",
+]
+SPDX-FileCopyrightText = "Jakub Steiner"
+SPDX-License-Identifier = "CC0-1.0"

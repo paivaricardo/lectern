@@ -13,6 +13,8 @@ mod network;
 mod persistence;
 
 #[cfg(test)]
+mod icons;
+#[cfg(test)]
 pub mod testing;
 
 use anyhow::Context;
@@ -37,6 +39,11 @@ use app::App;
 
 relm4::new_action_group!(AppActionGroup, "app");
 relm4::new_stateless_action!(QuitAction, AppActionGroup, "quit");
+
+/// Where the app's resources start, inside the gresource file. GTK adds the
+/// `icons/` below it to the icon theme, so the app's own icons are named like
+/// the system's.
+const RESOURCE_BASE_PATH: &str = "/io/github/paivaricardo/Lectern/";
 
 /// The app's own CSS, inside the gresource file.
 const STYLE_RESOURCE: &str = "/io/github/paivaricardo/Lectern/style.css";
@@ -184,7 +191,7 @@ fn run() -> anyhow::Result<()> {
     gtk::Window::set_default_icon_name(APP_ID);
 
     let app = main_application();
-    app.set_resource_base_path(Some("/io/github/paivaricardo/Lectern/"));
+    app.set_resource_base_path(Some(RESOURCE_BASE_PATH));
     app.set_application_id(Some(APP_ID));
     app.set_flags(gio::ApplicationFlags::HANDLES_OPEN);
 
