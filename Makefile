@@ -86,7 +86,10 @@ SDK_RUN_NET := $(SDK_RUN) --share=network
 SDK_EXEC := $(CURDIR)/build-aux/sdk-exec.sh
 CARGO    := $(SDK_RUN_NET) --command=$(SDK_EXEC) $(SDK) cargo
 MESON    := $(SDK_RUN_NET) --command=$(SDK_EXEC) $(SDK) meson
-HEADLESS := $(SDK_RUN) --command=$(SDK_EXEC) $(SDK) $(CURDIR)/build-aux/run-headless.sh
+# Nor the session bus: a test can never reach the keyring, its portal or any
+# other service of the user's session.
+HEADLESS := $(SDK_RUN) --no-session-bus --env=DBUS_SESSION_BUS_ADDRESS=disabled: \
+	--command=$(SDK_EXEC) $(SDK) $(CURDIR)/build-aux/run-headless.sh
 
 # --- Targets ------------------------------------------------------------------
 

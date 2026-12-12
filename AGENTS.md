@@ -60,7 +60,7 @@ Run `make` from the worktree root; `make help` lists the targets. Cargo and Meso
 
 ```text
 make build                      compile (debug)
-make test [TEST_ARGS=filter]    run the tests, headless (Broadway) and offline
+make test [TEST_ARGS=filter]    run the tests, headless (Broadway), offline and with no session bus
 make lint                       rustfmt, clippy, cargo deny, cargo machete and reuse lint
 make fmt                        format the code
 make cargo ARGS='tree'          run any cargo command inside the SDK
