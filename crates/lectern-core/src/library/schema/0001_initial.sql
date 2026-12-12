@@ -246,6 +246,13 @@ CREATE INDEX outbox_by_remote_id ON outbox (remote_id);
 -- contentless (the text is not stored twice), and `contentless_delete`
 -- deletes a row by its rowid, the item's id; `bm25()` and column filters
 -- work, `snippet()` and `highlight()` do not.
+--
+-- `prefix` indexes the beginnings of one and two letters too, as the search
+-- takes each word typed for the beginning of one. Without it, a short one reads
+-- every word that begins with it: in 20,000 long articles, two letters take 230
+-- ms instead of 23, and one letter 830 instead of 43. It costs an index some 1.7
+-- times larger and half as much time again to write it. With three letters too,
+-- it would be 2.4 times larger, for 19 ms instead of 55 (TAR-055).
 CREATE VIRTUAL TABLE items_fts USING fts5 (
     title,
     author,
@@ -255,20 +262,29 @@ CREATE VIRTUAL TABLE items_fts USING fts5 (
     tags,
     content = '',
     contentless_delete = 1,
+    prefix = '1 2',
     tokenize = 'unicode61 remove_diacritics 2'
 );
 
--- The row of `items_fts` for each item, gathered from its three tables.
+-- The row of `items_fts` for each item, gathered from its three tables. The
+-- tokenizer parts a word at the marks that nobody sees, which a title copied
+-- from a page may have: a soft hyphen (U+00AD), a word joiner (U+2060) and a
+-- byte order mark (U+FEFF). So they are left out; the plain text has none, as
+-- TAR-043 does the same.
 CREATE VIEW items_fts_source AS
 SELECT
     items.id AS item_id,
-    items.title AS title,
-    items.author AS author,
-    items.description AS description,
+    replace(replace(replace(items.title, char(0xAD), ''), char(0x2060), ''), char(0xFEFF), '')
+        AS title,
+    replace(replace(replace(items.author, char(0xAD), ''), char(0x2060), ''), char(0xFEFF), '')
+        AS author,
+    replace(replace(replace(items.description, char(0xAD), ''), char(0x2060), ''), char(0xFEFF), '')
+        AS description,
     items.domain AS domain,
     (SELECT content.plain_text FROM content WHERE content.item_id = items.id) AS body,
     (
-        SELECT group_concat(tags.name, ' ')
+        SELECT replace(replace(replace(
+            group_concat(tags.name, ' '), char(0xAD), ''), char(0x2060), ''), char(0xFEFF), '')
         FROM item_tags JOIN tags ON tags.id = item_tags.tag_id
         WHERE item_tags.item_id = items.id
     ) AS tags
@@ -348,6 +364,8 @@ CREATE TRIGGER item_tags_fts_after_delete AFTER DELETE ON item_tags BEGIN
     FROM items_fts_source WHERE item_id = OLD.item_id;
 END;
 
+-- A tag that many items have is slow to rename, as each of them is indexed
+-- again, with its text: for 5,000 articles, some 17 seconds in one call.
 CREATE TRIGGER tags_fts_after_rename AFTER UPDATE OF name ON tags BEGIN
     DELETE FROM items_fts
     WHERE rowid IN (SELECT item_id FROM item_tags WHERE tag_id = NEW.id);

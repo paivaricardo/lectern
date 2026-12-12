@@ -141,7 +141,11 @@ pub struct Content {
     /// The article, in Markdown (DEC-021).
     pub markdown: String,
     /// The Markdown's text without its syntax, which the search indexes:
-    /// the URLs of links and images are not in it. TAR-043 strips it.
+    /// the URLs of links and images are not in it. TAR-043 strips it. It has
+    /// no soft hyphen (U+00AD), word joiner (U+2060) or byte order mark
+    /// (U+FEFF) either: the tokenizer would part a word at them, and the view
+    /// `items_fts_source` leaves them out of the other columns only, so the
+    /// index relies on this.
     pub plain_text: String,
     pub words: Option<u32>,
     /// The page looked paywalled, so the text may be a preview.
