@@ -41,12 +41,13 @@ pub enum Origin {
     Book,
 }
 
-/// Where an item lives.
+/// Where an item or a folder lives.
 ///
 /// An item on Instapaper has its bookmark id in [`Item::remote_id`] once the
 /// server gave it one: one saved offline with the switch on lives on
 /// Instapaper before the outbox pushes it, with no id yet. A local item has
-/// none (the schema checks it).
+/// none (the schema checks it). The same goes for a folder and its
+/// [`Folder::remote_id`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Residence {
     /// Only in Lectern.
@@ -111,7 +112,11 @@ pub enum View {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Folder {
     pub id: FolderId,
-    /// Instapaper's id of the folder, when it lives there too.
+    /// Only a local folder can be renamed, and only a folder on Instapaper
+    /// takes the items that live there (DEC-052).
+    pub residence: Residence,
+    /// Instapaper's id of the folder, when it lives there too and the server
+    /// gave it one.
     pub remote_id: Option<remote::FolderId>,
     /// Unique, ignoring the case of ASCII letters.
     pub title: String,

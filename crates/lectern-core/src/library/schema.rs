@@ -131,6 +131,27 @@ mod tests {
         Ok(())
     }
 
+    /// A folder created offline lives on Instapaper before it has an id
+    /// there; one only in Lectern never has one.
+    #[test]
+    fn a_folder_says_where_it_lives() -> TestResult {
+        let connection = library()?;
+        let insert = |residence: Option<&str>, remote_id: Option<i64>, title: &str| {
+            connection.execute(
+                "INSERT INTO folders (residence, remote_id, title, position)
+                 VALUES (?1, ?2, ?3, 0)",
+                rusqlite::params![residence, remote_id, title],
+            )
+        };
+        insert(Some("local"), None, "Local")?;
+        insert(Some("instapaper"), Some(7), "Pushed")?;
+        insert(Some("instapaper"), None, "Not pushed yet")?;
+        assert!(insert(Some("local"), Some(8), "Local with an id").is_err());
+        assert!(insert(Some("elsewhere"), None, "Unknown place").is_err());
+        assert!(insert(None, None, "Nowhere").is_err());
+        Ok(())
+    }
+
     /// The outbox keeps local ids in its data, which outlive their rows, and
     /// a push on its way still knows its own row's id.
     #[test]
@@ -143,7 +164,7 @@ mod tests {
             ),
             (
                 "folders",
-                "INSERT INTO folders (title, position) VALUES ('Recipes', 0)",
+                "INSERT INTO folders (residence, title, position) VALUES ('local', 'Recipes', 0)",
             ),
             ("tags", "INSERT INTO tags (name) VALUES ('rust')"),
             (

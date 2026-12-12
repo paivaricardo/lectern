@@ -16,12 +16,17 @@
 -- The user's folders, local or mirroring Instapaper's.
 CREATE TABLE folders (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- Where it lives, as an item says it: a folder created with the switch on
+    -- lives on Instapaper before the outbox pushes it, with no remote id yet,
+    -- and takes the items that live there at once (DEC-052).
+    residence TEXT NOT NULL CHECK (residence IN ('local', 'instapaper')),
     -- Instapaper's id of the folder, when it lives there too.
     remote_id INTEGER UNIQUE,
     -- Unique, ignoring the case of ASCII letters, as on Instapaper.
     title     TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (title <> ''),
     -- The sort key, ascending; gaps are fine.
-    position  INTEGER NOT NULL
+    position  INTEGER NOT NULL,
+    CHECK (residence = 'instapaper' OR remote_id IS NULL)
 ) STRICT;
 
 -- The user's tags, local or mirroring Instapaper's. The API v2 cannot delete
