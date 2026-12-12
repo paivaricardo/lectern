@@ -26,7 +26,6 @@ htmd = "0.7.0"
 # page, at the versions lectern-gtk already uses.
 article_scraper = "4.0.0"
 encoding_rs = "0.8.34"
-chrono = { version = "0.4.45", default-features = false, features = ["std"] }
 # The XDG folders of the database and the image cache (the facade, TAR-060).
 directories = "6.0.0"
 # Instants and dates (DEC-049); `serde` reads the API's Unix seconds.

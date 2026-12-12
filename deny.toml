@@ -20,10 +20,6 @@ unmaintained = "all"
 unsound = "all"
 yanked = "deny"
 ignore = [
-  # chrono, a direct dependency of both crates, is unmaintained (no fixed
-  # version, no known vulnerability). Moving to jiff or time is a task of its
-  # own.
-  { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained, with no known vulnerability; its replacement is a separate task" },
   # proc-macro-error only runs at compile time, inside the oauth1-request-derive
   # proc-macro; none of its code reaches the binary. oauth1-request 0.6.1 is
   # the latest release.
