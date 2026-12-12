@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!--
+  Lectern: the shell mockup (TAR-022).
+
+  The three panes (sections, list, reader), the area selector, To Read with
+  its sections, sketches of Discover, My Documents and Books, the list row,
+  the headers and the empty states, in a wide and a narrow window. Plain
+  HTML, CSS and a little JS; open it straight from disk. All content is
+  made up.
+
+  URL parameters (see also mockup.js):
+    theme=light|dark  accent=<name>  area=discover|toread|documents|books
+    section=<id>  item=<id>|none
+    page=sections|list|reader (narrow: the page shown; default list)
+    sidebar=open|hidden  search=<text>  state=empty  banner=offline
+    emptied=inbox|favorites|archive (the section after its last article left)
+    instapaper=connected|syncing|expired|paused|disconnected
+    menu=<folder section>  drag=<article>  (a folder's menu, a drag)
+    toast=archived  popover=<id>  tooltip=<id>  controls=all
+    scroll=<0..1> (scroll the reader, to show the progress line)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lectern shell mockup</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  /* Shell-only pieces. Everything shared lives in base.css. */
+
+  /* The reader's scrolled child is a column, so its status page centers. */
+  #reader { display: flex; flex-direction: column; }
+
+  /* Move to Folder: a list of folders, the current one checked. */
+  .folder-form { width: 280px; }
+  .folder-form .menu { min-width: 0; }
+  .folder-form .hint { margin: 8px 6px 4px; font-size: 82%; line-height: 1.35; opacity: var(--dim-opacity); }
+  /* Where an article is, when the list on screen does not say it. */
+  .item-footer > .place { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 45%; opacity: var(--dim-opacity); white-space: nowrap; }
+  .item-footer > .place .icon { flex: none; width: 13px; height: 13px; }
+  .item-footer > .place > span { overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+
+  .rename-form { display: flex; flex-direction: column; gap: 10px; width: 260px; padding: 4px; }
+  .rename-form .actions { display: flex; justify-content: flex-end; }
+
+  /* Dragging an article: the folder under the pointer takes the accent line
+     of :drop(active); a folder that cannot take it is dimmed. */
+  .sidebar-row.drop-target { outline: 2px solid color-mix(in srgb, var(--accent-color) 60%, transparent); outline-offset: -2px; }
+  .sidebar-row.no-drop { opacity: 0.4; }
+  .item-row.dragging { opacity: 0.4; }
+  .drag-icon.article { width: 300px; }
+  .drag-icon.article .row-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+
+  /* The narrow reader keeps the window buttons with its menus. */
+  .shell-reader .headerbar > .end { gap: 6px; }
+
+  /* The narrow sections page: the area switcher in a bottom bar
+     (AdwViewSwitcherBar). */
+  .sidebar.page .sidebar-items:empty { display: none; }
+</style>
+</head>
+<body>
+
+<script src="icons.js"></script>
+
+<div class="window shell show-items" id="shell">
+
+  <!-- The sections pane: the overlay split view's sidebar when wide or
+       medium; when narrow, the first page of the inner navigation split
+       view (sections | list). Narrow, the area switcher moves to a bottom
+       bar and the header shows the area's name. -->
+  <aside class="shell-sidebar sidebar-pane toolbar-view" id="sidebar" aria-label="Sections">
+    <header class="headerbar switcher-bar top-bar">
+      <div class="start narrow-only"></div>
+      <nav class="view-switcher wide-only" id="area-switcher" role="tablist" aria-label="Areas"></nav>
+      <div class="title window-title narrow-only"><span class="title" id="sections-title"></span></div>
+      <div class="end narrow-only">
+        <span class="window-controls"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+      </div>
+    </header>
+    <div class="toolbar-content scroll">
+      <div class="navigation-sidebar sidebar" id="sections" role="listbox" aria-label="Sections"></div>
+    </div>
+    <footer class="sidebar-status" id="sidebar-status"></footer>
+    <footer class="bottom-bar view-switcher-bar narrow-only">
+      <nav class="view-switcher" id="area-switcher-bar" role="tablist" aria-label="Areas"></nav>
+    </footer>
+  </aside>
+
+  <div class="shell-dimming"></div>
+
+  <!-- The list and the reader: an AdwNavigationSplitView when wide or
+       medium. When narrow, the list is the inner view's second page and the
+       reader the outer view's content (see design/spec/shell.md); the list's
+       Back here stands for the inner view's automatic one. -->
+  <div class="shell-content">
+
+    <section class="shell-list list-pane toolbar-view" id="list-pane" aria-label="List">
+      <header class="headerbar top-bar">
+        <div class="start">
+          <button class="button image wide-only" id="sidebar-button" data-action="toggle-sidebar" title="Toggle Sidebar (F9)" aria-label="Toggle Sidebar" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sidebar-show"/></svg></button>
+          <button class="button image narrow-only" id="list-back-button" title="Back (Alt+Left)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+        </div>
+        <div class="title window-title">
+          <span class="title" id="list-title"></span>
+          <span class="subtitle" id="list-subtitle"></span>
+        </div>
+        <div class="end">
+          <button class="button image" id="search-button" title="Search (Ctrl+F)" aria-label="Search" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button>
+          <button class="button image" id="save-button" data-popover="save-popover" title="Save an Article… (Ctrl+N)" aria-label="Save an Article…" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-list-add"/></svg></button>
+          <button class="button image" id="main-menu-button" data-popover="main-menu" title="Main Menu (F10)" aria-label="Main Menu" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-open-menu"/></svg></button>
+          <span class="window-controls narrow-only"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+        </div>
+      </header>
+      <div class="search-bar top-bar" id="search-bar">
+        <label class="entry">
+          <svg class="icon" aria-hidden="true"><use href="#i-system-search"/></svg>
+          <input type="search" id="search-input" placeholder="Search" aria-label="Search">
+        </label>
+      </div>
+      <div class="banner top-bar" id="offline-banner" role="status">
+        <span class="banner-title">You’re offline. Changes sync when you reconnect.</span>
+      </div>
+      <div class="toolbar-content scroll" id="list-scroll">
+        <div class="rich-list" id="list" role="listbox" aria-label="Items"></div>
+      </div>
+    </section>
+
+    <main class="shell-reader reader-pane toolbar-view" id="reader-pane" aria-label="Reader">
+      <header class="headerbar top-bar">
+        <div class="start">
+          <button class="button image narrow-only" id="back-button" title="Back (Alt+Left)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+          <div class="item-actions wide-only" id="reader-actions"></div>
+        </div>
+        <div class="title window-title">
+          <span class="title" id="reader-title"></span>
+          <span class="subtitle" id="reader-subtitle"></span>
+        </div>
+        <div class="end">
+          <div class="item-actions wide-only" id="reader-tools"></div>
+          <button class="button image" id="reading-button" data-popover="reading-popover" title="Reading Settings (R)" aria-label="Reading Settings" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-font-x-generic"/></svg></button>
+          <button class="button image" id="more-button" data-popover="more-menu" title="More Actions" aria-label="More Actions" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-view-more"/></svg></button>
+          <span class="window-controls"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+        </div>
+        <div class="progress-bar osd" role="progressbar" aria-label="Reading progress"><div class="progress-fill" id="reader-progress"></div></div>
+      </header>
+      <div class="toolbar-content scroll" id="reader-scroll" tabindex="-1">
+        <div id="reader"></div>
+      </div>
+      <footer class="bottom-bar narrow-only" id="reader-bottom-actions"></footer>
+    </main>
+  </div>
+
+  <!-- Popovers (positioned by mockup.js under their buttons). -->
+
+  <div class="popover" id="main-menu" role="menu" aria-label="Main Menu">
+    <div class="style-switcher" role="radiogroup" aria-label="Style">
+      <button data-style="system" role="radio" title="Follow System Style" aria-label="Follow System Style"></button>
+      <button data-style="light" role="radio" title="Light Style" aria-label="Light Style"></button>
+      <button data-style="dark" role="radio" title="Dark Style" aria-label="Dark Style"></button>
+    </div>
+    <div class="menu">
+      <button class="menu-item" role="menuitem" data-command="sync"><span class="label">Sync Now</span><span class="accel">Ctrl+R</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item" role="menuitem" data-command="preferences"><span class="label">Preferences</span><span class="accel">Ctrl+,</span></button>
+      <button class="menu-item" role="menuitem" data-command="shortcuts"><span class="label">Keyboard Shortcuts</span><span class="accel">Ctrl+?</span></button>
+      <button class="menu-item" role="menuitem"><span class="label">About Lectern</span></button>
+      <div class="menu-separator"></div>
+      <div class="menu-section-title">Mockup Only</div>
+      <button class="menu-item" role="menuitemcheckbox" data-mock="offline" aria-checked="false"><span class="label">Offline Banner</span></button>
+      <button class="menu-item" role="menuitemcheckbox" data-mock="empty" aria-checked="false"><span class="label">First-Run State</span></button>
+    </div>
+  </div>
+
+  <div class="popover" id="save-popover" role="dialog" aria-label="Save an Article">
+    <div class="save-form">
+      <div class="popover-heading">Save an Article</div>
+      <label class="entry">
+        <svg class="icon" aria-hidden="true"><use href="#i-globe-equator"/></svg>
+        <input type="url" id="save-url" placeholder="Paste a link" aria-label="Link">
+      </label>
+      <p class="save-hint" id="save-hint"></p>
+      <div class="actions"><div class="linked split-button">
+        <button class="button suggested" id="save-confirm">Save</button>
+        <button class="button suggested image arrow" id="save-more" data-split-menu="save-menu" title="More Save Options" aria-label="More Save Options" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-pan-down"/></svg></button>
+      </div></div>
+    </div>
+    <div class="popover split-menu" id="save-menu" role="menu" aria-label="More Save Options">
+      <div class="menu"><button class="menu-item" role="menuitem" id="save-local"><span class="label">Save Only in Lectern</span></button></div>
+    </div>
+  </div>
+
+  <div class="popover reading-popover" id="reading-popover" data-reading-settings role="dialog" aria-label="Reading Settings"></div>
+
+  <div class="popover" id="tags-popover" role="dialog" aria-label="Edit Tags">
+    <div class="tags-editor">
+      <div class="chips" id="tags-current"></div>
+      <label class="entry">
+        <svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
+        <input type="text" id="tag-input" placeholder="Add a tag" aria-label="Add a tag">
+      </label>
+      <div class="hint">Recent</div>
+      <div class="chips" id="tags-suggested"></div>
+    </div>
+  </div>
+
+  <div class="popover" id="more-menu" role="menu" aria-label="More Actions">
+    <div class="menu" id="more-menu-items"></div>
+  </div>
+
+  <!-- Move to Folder…, opened from More Actions. -->
+  <div class="popover" id="folder-popover" role="dialog" aria-label="Move to Folder">
+    <div class="folder-form">
+      <div class="popover-heading">Move to Folder</div>
+      <div class="menu" id="folder-choices" role="radiogroup" aria-label="Folder"></div>
+      <p class="hint" id="folder-hint"></p>
+    </div>
+  </div>
+
+  <!-- A folder's context menu and its Rename Folder…. -->
+  <div class="popover no-arrow" id="folder-menu" role="menu" aria-label="Folder Menu">
+    <div class="menu" id="folder-menu-items"></div>
+  </div>
+  <div class="popover" id="rename-popover" role="dialog" aria-label="Rename Folder">
+    <div class="rename-form">
+      <div class="popover-heading">Rename Folder</div>
+      <label class="entry"><input type="text" id="rename-name" aria-label="Name"></label>
+      <div class="actions"><button class="button suggested" id="rename-confirm">Rename</button></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="mockup.js"></script>
+<script>
+"use strict";
+
+/* ===========================================================================
+ * Made-up content. Sources, authors and articles are fictional; the books are
+ * public domain classics, quoted from their first lines.
+ * ======================================================================== */
+
+const TILE = {
+  blue: "#3584e4", teal: "#2190a4", green: "#3a944a", yellow: "#c88800", orange: "#ed5b00",
+  red: "#e62d42", pink: "#d56199", purple: "#9141ac", slate: "#6f8396", brown: "#986a44",
+};
+
+const SOURCES = {
+  fieldnotes: { name: "Field Notes", tile: TILE.green },
+  lowtech: { name: "Low Tech Review", tile: TILE.orange },
+  kernel: { name: "Kernel Notes", tile: TILE.slate },
+  slowlens: { name: "The Slow Lens", tile: TILE.purple },
+  trail: { name: "Trail & Ledger", tile: TILE.brown },
+  workbench: { name: "Workbench Weekly", tile: TILE.blue },
+  crumb: { name: "Crumb Journal", tile: TILE.yellow },
+  specimen: { name: "Specimen", tile: TILE.red },
+  panel: { name: "Panel & Pixel", tile: TILE.teal },
+  longear: { name: "The Long Ear", tile: TILE.pink },
+  wire: { name: "The Morning Wire", tile: TILE.blue },
+  citydesk: { name: "City Desk", tile: TILE.teal },
+};
+
+/* Lead images: small flat compositions standing in for photos. */
+let artId = 0;
+const ART = {
+  stand: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a${i}" x2="0" y2="1"><stop offset="0" stop-color="#ffbe6f"/><stop offset="1" stop-color="#f66151"/></linearGradient></defs><rect width="64" height="64" fill="url(#a${i})"/><path d="M15 25l32-8 2.5 8.5-32 8z" fill="#63452c"/><path d="M19 24.5l12-3 1 3.5-12 3zM33 21l12-3 1 3.5-12 3z" fill="#fff" opacity=".9"/><path d="M30.5 32h5l3 23h-11z" fill="#865e3c"/><rect x="21" y="54" width="24" height="5" rx="1.5" fill="#63452c"/></svg>`,
+  web: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#99c1f1"/><g stroke="#fff" stroke-width="1.5" opacity=".8"><path d="M14 18L32 30 50 14M32 30L20 48 44 50 32 30M50 14L56 36 44 50"/></g><g fill="#fff"><circle cx="14" cy="18" r="4"/><circle cx="50" cy="14" r="3"/><circle cx="32" cy="30" r="5"/><circle cx="20" cy="48" r="3.5"/><circle cx="44" cy="50" r="4"/><circle cx="56" cy="36" r="2.5"/></g><circle cx="32" cy="30" r="2" fill="#1a5fb4"/></svg>`,
+  code: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#241f31"/><g stroke-width="4" stroke-linecap="round"><path d="M10 14h14" stroke="#c061cb"/><path d="M28 14h18" stroke="#62a0ea"/><path d="M16 23h22" stroke="#57e389"/><path d="M16 32h10" stroke="#f8e45c"/><path d="M30 32h20" stroke="#62a0ea"/><path d="M22 41h18" stroke="#ffa348"/><path d="M16 50h8" stroke="#c061cb"/><path d="M10 59h12" stroke="#57e389"/></g></svg>`,
+  winter: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a${i}" x2="0" y2="1"><stop offset="0" stop-color="#a7c6ec"/><stop offset="1" stop-color="#f6f5f4"/></linearGradient></defs><rect width="64" height="64" fill="url(#a${i})"/><circle cx="44" cy="22" r="8" fill="#fff"/><circle cx="44" cy="22" r="13" fill="#fff" opacity=".35"/><path d="M0 50l16-20 10 12 12-18 26 26v14H0z" fill="#77767b"/><path d="M16 30l5 6-4-1-3 2zM38 24l6 9-5-2-4 2z" fill="#fff"/><path d="M0 56l20-8 18 6 26-6v16H0z" fill="#fff"/></svg>`,
+  bricks: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#9a4a2a"/><g fill="#c64600"><rect x="1" y="1" width="20" height="9" rx="1"/><rect x="23" y="1" width="20" height="9" rx="1"/><rect x="45" y="1" width="20" height="9" rx="1"/><rect x="-9" y="12" width="20" height="9" rx="1"/><rect x="13" y="12" width="20" height="9" rx="1"/><rect x="35" y="12" width="20" height="9" rx="1"/><rect x="1" y="23" width="20" height="9" rx="1"/><rect x="45" y="23" width="20" height="9" rx="1"/><rect x="-9" y="34" width="20" height="9" rx="1"/><rect x="13" y="34" width="20" height="9" rx="1"/><rect x="35" y="34" width="20" height="9" rx="1"/><rect x="1" y="45" width="20" height="9" rx="1"/><rect x="23" y="45" width="20" height="9" rx="1"/><rect x="45" y="45" width="20" height="9" rx="1"/><rect x="13" y="56" width="20" height="9" rx="1"/></g><rect x="23" y="23" width="20" height="9" rx="1" fill="#f5c211"/></svg>`,
+  bread: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#3d3846"/><ellipse cx="32" cy="36" rx="24" ry="17" fill="#b5835a"/><ellipse cx="32" cy="33" rx="22" ry="14" fill="#cdab8f"/><g stroke="#f6d9b0" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M18 30c6-5 10-5 14 0M30 26c6-4 10-4 15 1M22 38c6-4 12-4 18 1"/></g></svg>`,
+  type: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#f6f5f4"/><path d="M4 46h56" stroke="#e01b24" stroke-width="1.5"/><path d="M4 22h56" stroke="#e01b24" stroke-width="1" opacity=".4"/><text x="31" y="46" text-anchor="middle" font-family="Noto Serif Display, Noto Serif, serif" font-size="40" font-weight="700" fill="#241f31">Ag</text></svg>`,
+  desktop: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#813d9c"/><stop offset="1" stop-color="#1a5fb4"/></linearGradient></defs><rect width="64" height="64" fill="url(#a${i})"/><rect x="12" y="16" width="40" height="30" rx="4" fill="#fafafb"/><rect x="12" y="16" width="40" height="7" rx="3" fill="#ebebed"/><circle cx="47" cy="19.5" r="1.6" fill="#9a9996"/><rect x="17" y="28" width="16" height="2.5" rx="1.2" fill="#c0bfbc"/><rect x="17" y="34" width="24" height="2.5" rx="1.2" fill="#deddda"/></svg>`,
+  river: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a${i}" x2="0" y2="1"><stop offset="0" stop-color="#8ff0a4"/><stop offset="1" stop-color="#26a269"/></linearGradient></defs><rect width="64" height="64" fill="url(#a${i})"/><path d="M40 -4c-14 10 10 20-6 30S10 40 26 68" stroke="#62a0ea" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M40 -4c-14 10 10 20-6 30S10 40 26 68" stroke="#99c1f1" stroke-width="2" fill="none" stroke-dasharray="3 6"/></svg>`,
+  sound: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#241f31"/><g stroke="#f5c211" stroke-width="3" stroke-linecap="round"><path d="M10 28v8M16 22v20M22 16v32M28 24v16M34 12v40M40 20v24M46 26v12M52 30v4"/></g></svg>`,
+  paper: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#deddda"/><rect x="14" y="8" width="36" height="50" rx="2" fill="#fff"/><g stroke="#9a9996" stroke-width="2" stroke-linecap="round"><path d="M20 18h16M20 24h24M20 30h20M20 36h24M20 42h12"/></g><path d="M44 42h0" stroke="#e01b24" stroke-width="2"/><text x="42" y="54" font-family="Noto Serif, serif" font-size="9" fill="#5e5c64">p. 214</text></svg>`,
+  jar: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#57e389"/><rect x="20" y="10" width="24" height="7" rx="2" fill="#865e3c"/><path d="M18 22c0-3 2-5 5-5h18c3 0 5 2 5 5v30c0 3-2 5-5 5H23c-3 0-5-2-5-5z" fill="#fff" opacity=".55"/><path d="M20 34h24v18c0 2-1.5 3.5-3.5 3.5h-17c-2 0-3.5-1.5-3.5-3.5z" fill="#c88800" opacity=".75"/><circle cx="27" cy="44" r="2" fill="#fff" opacity=".6"/><circle cx="35" cy="40" r="1.4" fill="#fff" opacity=".6"/></svg>`,
+  rails: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#c0bfbc"/><path d="M0 40h64v24H0z" fill="#77767b"/><g stroke="#5e5c64" stroke-width="3"><path d="M24 40L8 64M40 40l16 24"/></g><g stroke="#986a44" stroke-width="2"><path d="M22 44h20M19 49h26M15 55h34M11 61h42"/></g><rect x="22" y="22" width="20" height="14" rx="3" fill="#e01b24"/><rect x="25" y="25" width="14" height="5" rx="1" fill="#99c1f1"/></svg>`,
+  lamp: (i) => `<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#1a5fb4"/><path d="M26 18h12l6 14H20z" fill="#f8e45c"/><path d="M20 32h24L56 64H8z" fill="#f8e45c" opacity=".25"/><rect x="31" y="6" width="2" height="12" fill="#241f31"/></svg>`,
+};
+function art(key) {
+  artId += 1;
+  return ART[key](`${key}${artId}`);
+}
+
+/* The open article: an original essay written for this mockup. */
+const STAND_BODY = `
+<p>Every reading room I have loved had one piece of furniture in common. It was not the chair, nor the lamp, but the stand: a slanted board at the height of the chest, with a lip at the bottom to stop the book from sliding away. You stood at it, or pulled a stool close, and the text came up to meet you.</p>
+<p>Monks copied manuscripts at desks like these, and preachers read from them in cold stone halls. Later the same shape turned up in libraries, where heavy atlases and dictionaries rested open for anyone who passed. The stand did one thing well. It held the page still, so that the reader could stop holding it.</p>
+<h2>Holding still</h2>
+<p>That small mercy matters more than it seems. A book in the hands asks for constant, tiny negotiations: a thumb to keep the page down, a wrist that tires, an elbow that looks for a table. None of it is hard, yet all of it competes with the sentence you are trying to follow. Take the work of holding away and something opens up. The eyes slow down. The mind follows.</p>
+<blockquote><p>A good reading stand is a kind of silence you can put in a room.</p></blockquote>
+<p>Screens have made us forget the lesson. We read on devices built for everything at once, where the page is never quite still: a banner slides in, a counter ticks, a sidebar offers ten other things to read. The text is there, but so is the room around it, and the room is loud.</p>
+<figure>
+  <svg viewBox="0 0 640 300" role="img" aria-label="A reading stand with an open book beside a library window">
+    <defs>
+      <linearGradient id="fig-sky" x2="0" y2="1"><stop offset="0" stop-color="#99c1f1"/><stop offset="1" stop-color="#ffbe6f"/></linearGradient>
+      <linearGradient id="fig-beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="640" height="300" fill="#d9d2c7"/>
+    <rect y="236" width="640" height="64" fill="#b9a68c"/>
+    <path d="M70 214V118a75 75 0 0 1 150 0v96z" fill="url(#fig-sky)"/>
+    <path d="M145 44v170M70 140h150" stroke="#d9d2c7" stroke-width="6"/>
+    <path d="M70 214h150l250 86H250z" fill="url(#fig-beam)"/>
+    <g>
+      <rect x="512" y="70" width="104" height="8" fill="#865e3c"/>
+      <rect x="512" y="150" width="104" height="8" fill="#865e3c"/>
+      <rect x="520" y="30" width="12" height="40" fill="#1a5fb4"/><rect x="534" y="38" width="10" height="32" fill="#e5a50a"/><rect x="546" y="26" width="14" height="44" fill="#a51d2d"/><rect x="562" y="34" width="9" height="36" fill="#26a269"/><rect x="573" y="30" width="12" height="40" fill="#613583"/><rect x="590" y="40" width="22" height="30" fill="#5e5c64" transform="rotate(-12 600 70)"/>
+      <rect x="520" y="112" width="10" height="38" fill="#c64600"/><rect x="532" y="106" width="14" height="44" fill="#3d3846"/><rect x="548" y="116" width="11" height="34" fill="#1c71d8"/><rect x="561" y="110" width="13" height="40" fill="#865e3c"/><rect x="576" y="118" width="10" height="32" fill="#2ec27e"/><rect x="588" y="108" width="12" height="42" fill="#c01c28"/>
+    </g>
+    <path d="M318 124l158-30 8 34-158 30z" fill="#865e3c"/>
+    <path d="M334 120l68-13 4 23-68 13zM402 107l66-12 5 22-67 13z" fill="#fafafb"/>
+    <path d="M402 107l4 23" stroke="#c0bfbc" stroke-width="2"/>
+    <g stroke="#c0bfbc" stroke-width="2" stroke-linecap="round"><path d="M345 122l46-9M347 128l46-9M349 134l30-6M413 109l46-8M415 115l46-8M417 121l34-6"/></g>
+    <path d="M326 158l158-30 2 8-158 30z" fill="#63452c"/>
+    <path d="M360 152l40-7" stroke="#f5c211" stroke-width="4" stroke-linecap="round"/>
+    <rect x="392" y="150" width="18" height="88" fill="#63452c"/>
+    <rect x="358" y="234" width="86" height="10" rx="3" fill="#4a3424"/>
+  </svg>
+  <figcaption>A library stand with a book rest, and a ledge that keeps a pencil within reach.</figcaption>
+</figure>
+<p>The answer is not to throw the screen away. It is to ask the screen to behave like good furniture. Hold the text still. Get out of the way. Make the type large enough and the line short enough that the eye does not have to hunt for the next sentence. Keep your notes close to the passage that prompted them, the way a ledge under the book rest once kept a pencil within reach.</p>
+<p>None of this is new. Typesetters knew it, librarians knew it, carpenters knew it. A comfortable page is a set of old, patient decisions about margins, measure and light. When they are made well, nobody notices them, and that is the point. The reader notices only the reading.</p>`;
+
+/* To Read: articles. progress runs from 0 (unread) to 1 (finished); local is
+   an article that is only in Lectern; pending is one whose text was never
+   downloaded, as happens in the Archive. Those in a folder are not in Inbox. */
+const ARTICLES = [
+  { id: "a1", title: "In Praise of the Reading Stand", source: "fieldnotes", author: "Ines Carvalho", minutes: 4, progress: 0, tags: ["design", "history"], fav: false, date: "Today", art: "stand",
+    dek: "Long before screens, readers built furniture to hold a text still. What the humble lectern teaches about attention.", html: STAND_BODY },
+  { id: "a2", title: "The Small Web Is Having a Moment", source: "lowtech", author: "Tomás Reyes", minutes: 9, progress: 0.45, tags: ["web", "culture"], fav: true, date: "Today", art: "web",
+    dek: "Personal sites, webrings and hand-made newsletters are back, and their readers stay longer.",
+    body: ["A few years ago a personal website felt like a museum piece. Today a growing crowd of writers is leaving the big platforms for pages they own, linked to each other the old way: by hand, with a short note about why.", "The numbers are small, which is the point. Nobody is chasing a feed. People write when they have something to say, and readers come back because the page is still there next week."] },
+  { id: "a3", title: "What Compilers Taught Me About Patience", source: "kernel", author: "Priya Raman", minutes: 15, progress: 0.8, tags: ["programming", "rust"], fav: false, date: "Yesterday", art: "code",
+    dek: "Error messages used to feel like scolding. Then I started reading them as a conversation.",
+    body: ["The first time the borrow checker refused my code, I took it personally. The fifth time, I noticed that it was usually right, and that its messages were working hard to tell me why.", "Learning a strict language is less about memorizing rules than about slowing down enough to listen to them."] },
+  { id: "a4", title: "A Field Guide to Winter Light", source: "slowlens", author: "Henrik Lund", minutes: 6, progress: 1, tags: ["photography"], fav: true, date: "Yesterday", art: "winter",
+    dek: "Short days, a low sun and long shadows: how to photograph the season instead of fighting it.",
+    body: ["In December the sun never climbs very high, and that is a gift. Every hour behaves like the golden hour of summer, if you know where to stand."] },
+  { id: "a5", title: "Why Paper Maps Still Win in the Mountains", source: "trail", author: "Mira Okafor", minutes: 11, progress: 0, tags: ["outdoors"], fav: false, date: "Dec 8",
+    dek: "Batteries die in the cold. Contour lines do not.",
+    body: ["A phone is a wonderful map until the temperature drops below freezing and the battery reads twelve percent. A folded sheet of paper has no such moods.", "More than that, a paper map shows the whole valley at once, which changes how you plan a day."] },
+  { id: "a6", title: "Maintenance Is a Feature", source: "workbench", author: "Jonah Whitfield", minutes: 8, progress: 0.15, tags: ["programming", "software"], fav: false, date: "Dec 8", art: "bricks",
+    dek: "The most valuable work on a mature project rarely makes the release notes.",
+    body: ["Nobody writes a launch post about a dependency upgrade, a faster test suite or a clearer error message. Yet that is the work that keeps a project alive for its second decade."] },
+  { id: "a7", title: "Sourdough at Altitude: Notes from a Mountain Kitchen", source: "crumb", author: "Lucía Ferrer", minutes: 7, progress: 0, tags: ["cooking"], fav: false, date: "Dec 7", art: "bread",
+    dek: "At two thousand meters, bread rises faster and dries out sooner. A baker’s notes on adjusting.",
+    body: ["The first loaves I baked after moving up the mountain collapsed in the oven. The dough had risen beautifully, then given up. Thinner air, it turns out, changes almost everything about fermentation."] },
+  { id: "a8", title: "How Typefaces Get Their Names", source: "specimen", author: "Ada Lindqvist", minutes: 10, progress: 0.2, tags: ["typography", "design", "history"], fav: true, date: "Dec 6", art: "type",
+    dek: "From founders and cities to inside jokes, the stories behind the words on the font menu.",
+    body: ["Some typefaces are named after the people who cut them, some after the cities where they were first used, and a surprising number after a joke that only the designer understood."] },
+  { id: "a9", title: "Notes on a Quiet Desktop", source: "panel", author: "Kenji Moriyama", minutes: 5, progress: 0, tags: ["linux", "gnome"], fav: false, local: true, date: "Dec 5", art: "desktop",
+    dek: "Turning off badges, sounds and counters for a month changed how I work.",
+    body: ["The experiment was simple: for thirty days, nothing on my screen was allowed to ask for my attention. No red dots, no chimes, no unread counts."] },
+  { id: "a10", title: "The Forgotten Science of Margins", source: "specimen", author: "Ada Lindqvist", minutes: 13, progress: 0, tags: ["typography"], fav: false, date: "Dec 4",
+    dek: "Why the white space around a page was once worked out with compasses, and what we lost.",
+    body: ["Medieval scribes and early printers did not guess their margins. They drew them, with ratios and diagonals, so that the block of text sat on the page the way a picture sits in its frame."] },
+  { id: "a11", title: "Learning to Read Rivers", source: "fieldnotes", author: "Ines Carvalho", minutes: 14, progress: 0.6, tags: ["science", "outdoors"], fav: false, date: "Dec 2", art: "river",
+    dek: "Every bend, riffle and eddy tells you how the water moves beneath the surface.",
+    body: ["A river writes its own handwriting on the surface. Smooth water over deep pools, broken water over stones, slow curls where the current turns back on itself."] },
+  { id: "a12", title: "Ten Thousand Hours of Listening", source: "longear", author: "Samuel Okoro", minutes: 9, progress: 0, tags: ["music"], fav: false, date: "Nov 30", art: "sound",
+    dek: "What a piano tuner hears that the rest of us miss.",
+    body: ["To most of us a piano is in tune or it is not. To a tuner, every note is a small weather system of beats and overtones, and the job is to make them settle."] },
+  { id: "c1", title: "The Lighthouse Keeper’s Library", source: "fieldnotes", author: "Ines Carvalho", minutes: 22, progress: 0.3, tags: [], fav: false, date: "Nov 29", folder: "long", art: "lamp",
+    dek: "A box of books went from one light to the next, and came back with notes in the margins.",
+    body: ["The box was made of oak, with brass corners, and it held about forty books. Every three months a boat took it to the next lighthouse, and the keeper there had until the boat returned to read what he could."] },
+  { id: "b1", title: "The Joy of Unfinished Notebooks", source: "fieldnotes", author: "Ines Carvalho", minutes: 7, progress: 1, tags: ["writing"], fav: false, date: "Nov 28", archived: true,
+    dek: "A shelf of half-filled notebooks is not a failure. It is a record of attention.", body: ["I used to feel guilty about every notebook I abandoned halfway. Now I keep them on a shelf, in order, like a map of what I cared about and when."] },
+  { id: "c4", title: "Reading Other People’s Code", source: "workbench", author: "Jonah Whitfield", minutes: 12, progress: 0, tags: [], fav: false, date: "Nov 27", folder: "programming",
+    dek: "Start from a question, not from the first file.",
+    body: ["Nobody reads a city by walking every street in order. Pick a question, follow it through the code, and write down every name you had to look up."] },
+  { id: "c6", title: "One Pot, Five Winters", source: "crumb", author: "Lucía Ferrer", minutes: 9, progress: 0, tags: [], fav: false, date: "Nov 26", folder: "cooking", art: "jar",
+    dek: "The same bean stew, five years in a row, with what changed each time.",
+    body: ["The first winter I followed the recipe. The second, I followed the pot. By the fifth I had stopped measuring, and that was when the notes became useful."] },
+  { id: "b2", title: "A Short History of the Index", source: "specimen", author: "Ada Lindqvist", minutes: 11, progress: 1, tags: ["history", "books"], fav: true, date: "Nov 25", archived: true, art: "paper",
+    dek: "The humble list at the back of a book changed how people read.", body: ["Before the index, a book had to be read from the start. After it, a reader could walk straight to the page that mattered, and come back later for the rest."] },
+  { id: "c5", title: "The Bug That Only Came on Tuesdays", source: "kernel", author: "Priya Raman", minutes: 16, progress: 0.5, tags: [], fav: false, date: "Nov 24", folder: "programming", art: "code",
+    dek: "A weekly backup, a slow disk and a timeout that looked generous.",
+    body: ["For a month the report was the same: it fails on Tuesdays. We laughed at it until somebody drew the failures on a calendar."] },
+  { id: "c2", title: "How a Valley Learned to Share Its Water", source: "lowtech", author: "Tomás Reyes", minutes: 31, progress: 0, tags: [], fav: false, date: "Nov 23", folder: "long",
+    dek: "No pumps and no meters: a channel, a clock and nine centuries of neighbors.",
+    body: ["On Thursdays the water belongs to the upper fields. It has been so for longer than anyone can prove, and nobody has ever written it down."] },
+  { id: "b3", title: "Fermentation for the Impatient", source: "crumb", author: "Lucía Ferrer", minutes: 6, progress: 1, tags: ["cooking"], fav: false, date: "Nov 21", archived: true, art: "jar",
+    dek: "Quick pickles, three-day krauts and other gateways to slow food.", body: ["Not every ferment needs months. Some of the most rewarding ones are ready before the weekend is over."] },
+  { id: "c7", title: "A Parser in an Afternoon", source: "workbench", author: "Jonah Whitfield", minutes: 14, progress: 0, tags: [], fav: false, date: "Nov 20", folder: "programming",
+    dek: "Small enough to finish, and large enough to learn from.",
+    body: ["Pick a format you already know by heart. The first surprise is how many of its rules nobody ever told you."] },
+  { id: "b4", title: "Rust Without the Fear", source: "kernel", author: "Priya Raman", minutes: 18, progress: 1, tags: ["programming", "rust"], fav: true, date: "Nov 19", archived: true,
+    dek: "A gentle path through ownership, for people who bounced off it once.", body: ["Ownership is easier to learn as a habit than as a rule. Write small programs, let the compiler explain itself, and keep going."] },
+  { id: "c3", title: "Forty Years of the Same Walk", source: "trail", author: "Mira Okafor", minutes: 26, progress: 0, tags: [], fav: false, date: "Nov 18", folder: "long",
+    dek: "What changes on a path when the walker is the one thing that comes back.",
+    body: ["I first walked it because it was the only path I knew. I kept walking it because, after a few years, it was the only one I could read."] },
+  { id: "c8", title: "The Pantry, Read Aloud", source: "crumb", author: "Lucía Ferrer", minutes: 5, progress: 0, tags: [], fav: false, date: "Nov 17", folder: "cooking",
+    dek: "Say what is on each shelf, and dinner plans itself.",
+    body: ["Start at the top shelf and say the names. By the third one you are no longer taking stock. You are cooking."] },
+  { id: "b5", title: "Walking the Old Post Roads", source: "trail", author: "Mira Okafor", minutes: 10, progress: 1, tags: ["outdoors", "history"], fav: false, date: "Nov 12", archived: true, pending: true,
+    dek: "The routes that once carried letters now carry walkers.", body: ["The old post roads were laid out for horses that had to arrive before nightfall, and their stages still make a perfect day’s walk."] },
+];
+
+/* The folders. Someday was made in Lectern; the others are on Instapaper. */
+const FOLDERS = [
+  { id: "long", name: "Long Reads" },
+  { id: "programming", name: "Programming" },
+  { id: "cooking", name: "Cooking" },
+  { id: "someday", name: "Someday", local: true },
+];
+
+/* Discover (a sketch: the Discover mockup designs this area). */
+const DISCOVER = [
+  { id: "d1", title: "City Council Approves Year-Round Night Buses", source: "wire", minutes: 4, date: "Today", time: "8:40", also: 2, art: "lamp",
+    dek: "Three new lines will run every night from March, after a two-year trial in the summer months.", body: ["The council voted on Tuesday to keep the night network running all year. Riders had asked for it in every survey since the trial began."] },
+  { id: "d2", title: "A Gentle Introduction to Async Traits", source: "kernel", minutes: 12, date: "Today", time: "7:15", art: "code",
+    dek: "What changed in the language, what still needs a crate, and how to choose.", body: ["Async functions in traits used to need a macro and a heap allocation. For most code, that is no longer true."] },
+  { id: "d3", title: "Library Hours Extended Through Winter", source: "citydesk", minutes: 3, date: "Today", time: "6:50",
+    dek: "Branches will stay open until nine on weekdays from next month.", body: ["The extended hours start on the first of the month and run until the spring equinox."] },
+  { id: "d4", title: "Profiling Without Guesswork", source: "kernel", minutes: 9, date: "Yesterday", time: "18:20",
+    dek: "Measure first, then optimize: a workflow that fits in an afternoon.", body: ["Most slow programs are slow in one place. The trick is finding it before you start rewriting the rest."] },
+  { id: "d5", title: "The Return of the Web Directory", source: "lowtech", minutes: 7, date: "Yesterday", time: "14:05", art: "web",
+    dek: "Hand-curated lists of good sites are back, and they are better than search for some things.", body: ["Before search engines, people found sites through lists other people kept. A new generation of those lists is quietly thriving."] },
+  { id: "d6", title: "Specimen Spotlight: A Workhorse Serif", source: "specimen", minutes: 6, date: "Yesterday", time: "10:30", art: "type",
+    dek: "Sturdy, legible and plain on purpose: a close look at a book face built for long reading.", body: ["Some typefaces are made to be admired. This one was made to disappear behind the text, and it does that very well."] },
+  { id: "d7", title: "Rail Strike Talks Resume Monday", source: "wire", minutes: 3, date: "Yesterday", time: "9:10", art: "rails",
+    dek: "Unions and operators return to the table after a week without an agreement.", body: ["Both sides said they hoped to reach a deal before the holiday timetable begins."] },
+];
+
+/* My Documents (a sketch: Stage 7). */
+const DOCUMENTS = [
+  { id: "m1", title: "Spaced Repetition, Explained", folder: "notes", kind: "MD", tile: TILE.blue, author: "Hana Sato", minutes: 6, progress: 0, date: "Dec 9", tags: ["learning"],
+    dek: "Why reviewing at growing intervals beats rereading.", body: ["Memory fades on a curve. Reviewing just before you would forget resets the curve and flattens it a little more each time."] },
+  { id: "m2", title: "Field Survey of Urban Trees, 2025", folder: "papers", kind: "PDF", tile: TILE.red, author: "R. Almeida, J. Novak", minutes: 24, progress: 0.3, date: "Dec 3", tags: ["science"],
+    dek: "Species, canopy and health of 4,200 street trees across eleven districts.", body: ["This survey records the species, trunk diameter, canopy spread and health of every street tree in the study area, measured between April and September."] },
+  { id: "m3", title: "A Pattern Language for Small Kitchens", folder: "papers", kind: "PDF", tile: TILE.red, author: "Marta Kowalczyk", minutes: 18, progress: 0, date: "Nov 27", tags: ["design"],
+    dek: "Twelve patterns for cooking well in under six square meters.", body: ["A small kitchen works when every movement is short and every surface has one job. The patterns below start from that idea."] },
+  { id: "m4", title: "Garden Plan for Spring", folder: "notes", kind: "MD", tile: TILE.blue, author: "", minutes: 3, progress: 1, date: "Nov 20", tags: [],
+    dek: "Beds, seeds and a rough calendar.", body: ["Tomatoes in the south bed, beans along the fence, herbs by the door where they get picked."] },
+  { id: "m5", title: "How to Read a Paper", folder: "bookmarks", kind: "HTML", tile: TILE.orange, author: "Lena Brandt", minutes: 9, progress: 0, date: "Oct 30", tags: ["learning"],
+    dek: "Three passes, from the abstract to the details.", body: ["Read the title, abstract and figures first. Decide whether the paper deserves a second pass before you commit an evening to it."] },
+];
+const DOC_FOLDERS = { notes: "Notes", papers: "Papers", bookmarks: "Firefox Bookmarks" };
+// A document comes from a watched folder or from the browser's bookmarks.
+const sourceIcon = (item) => (item.folder === "bookmarks" ? "i-globe-equator" : "i-folder");
+
+/* Books (a sketch: Stage 8). Public domain classics. */
+const BOOKS = [
+  { id: "k1", title: "Walden", author: "Henry David Thoreau", year: 1854, progress: 0.42, where: "Chapter 2 of 18", shelf: "reading", collections: ["essays"], cover: ["#26a269", "#f6f5f4"], chapter: "Economy",
+    body: ["When I wrote the following pages, or rather the bulk of them, I lived alone, in the woods, a mile from any neighbor, in a house which I had built myself, on the shore of Walden Pond, in Concord, Massachusetts, and earned my living by the labor of my hands only. I lived there two years and two months. At present I am a sojourner in civilized life again."] },
+  { id: "k2", title: "Middlemarch", author: "George Eliot", year: 1871, progress: 0.12, where: "Chapter 9 of 86", shelf: "reading", collections: ["classics"], cover: ["#613583", "#f9f06b"], chapter: "Prelude",
+    body: ["Who that cares much to know the history of man, and how the mysterious mixture behaves under the varying experiments of Time, has not dwelt, at least briefly, on the life of Saint Theresa?"] },
+  { id: "k3", title: "Moby-Dick", author: "Herman Melville", year: 1851, progress: 0, where: "", shelf: "want", collections: ["classics"], cover: ["#1a5fb4", "#ffffff"], chapter: "Loomings",
+    body: ["Call me Ishmael. Some years ago, never mind how long precisely, having little or no money in my purse, and nothing particular to interest me on shore, I thought I would sail about a little and see the watery part of the world."] },
+  { id: "k4", title: "Persuasion", author: "Jane Austen", year: 1817, progress: 1, where: "", shelf: "finished", collections: ["classics"], cover: ["#c01c28", "#f6f5f4"], chapter: "Chapter 1",
+    body: ["Sir Walter Elliot, of Kellynch Hall, in Somersetshire, was a man who, for his own amusement, never took up any book but the Baronetage."] },
+  { id: "k5", title: "The Age of Innocence", author: "Edith Wharton", year: 1920, progress: 0, where: "", shelf: "want", collections: ["classics"], cover: ["#e5a50a", "#241f31"], chapter: "Book I",
+    body: ["On a January evening of the early seventies, Christine Nilsson was singing in Faust at the Academy of Music in New York."] },
+  { id: "k6", title: "The Souls of Black Folk", author: "W. E. B. Du Bois", year: 1903, progress: 1, where: "", shelf: "finished", collections: ["essays"], cover: ["#3d3846", "#ffbe6f"], chapter: "The Forethought",
+    body: ["Herein lie buried many things which if read with patience may show the strange meaning of being black here in the dawning of the Twentieth Century."] },
+];
+
+/* ===========================================================================
+ * The four areas: their sections (sidebar), lists and reader actions.
+ * ======================================================================== */
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function allTags() {
+  const counts = new Map();
+  ARTICLES.forEach((a) => a.tags.forEach((t) => counts.set(t, (counts.get(t) || 0) + 1)));
+  return [...counts.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+}
+
+/* An article is in one place at a time, as on Instapaper (DEC-060): Inbox, one
+   folder or the Archive. Favorites and tags do not depend on it. */
+const placeOf = (article) => (article.archived ? "archive" : article.folder || "inbox");
+const placeName = (place) => ({ inbox: "Inbox", archive: "Archive" })[place] || FOLDERS.find((f) => f.id === place).name;
+function putIn(article, place) {
+  article.archived = place === "archive";
+  article.folder = ["inbox", "archive"].includes(place) ? undefined : place;
+}
+
+const state = {
+  area: "toread",
+  section: { discover: "all", toread: "inbox", documents: "all", books: "library" },
+  selected: { discover: "d1", toread: "a1", documents: "m1", books: "k1" },
+  query: "",
+  empty: false,
+  showAllTags: false,
+  instapaper: "connected",
+  drag: null,
+  expanded: { news: true, tech: true, design: false },
+};
+
+const AREAS = {
+  discover: {
+    label: "Discover", title: "Discover", icon: "i-compass", accel: "Ctrl+1", noun: ["item", "items"], kind: "feed",
+    items: () => DISCOVER,
+    sections() {
+      const bySource = (s) => DISCOVER.filter((d) => d.source === s).length;
+      return [
+        { id: "all", label: "All Items", icon: "i-application-rss+xml", count: DISCOVER.length, filter: () => true },
+        { header: "Groups", action: { icon: "i-sliders", title: "Manage Subscriptions…" } },
+        { id: "news", label: "News", icon: "i-folder", group: true, count: bySource("wire") + bySource("citydesk"), filter: (d) => ["wire", "citydesk"].includes(d.source) },
+        { id: "wire", label: "The Morning Wire", favicon: "wire", depth: 1, parent: "news", count: bySource("wire"), filter: (d) => d.source === "wire" },
+        { id: "citydesk", label: "City Desk", favicon: "citydesk", depth: 1, parent: "news", count: bySource("citydesk"), filter: (d) => d.source === "citydesk" },
+        { id: "tech", label: "Technology", icon: "i-folder", group: true, count: bySource("kernel") + bySource("lowtech"), filter: (d) => ["kernel", "lowtech", "panel"].includes(d.source) },
+        { id: "kernel", label: "Kernel Notes", favicon: "kernel", depth: 1, parent: "tech", count: bySource("kernel"), filter: (d) => d.source === "kernel" },
+        { id: "lowtech", label: "Low Tech Review", favicon: "lowtech", depth: 1, parent: "tech", count: bySource("lowtech"), filter: (d) => d.source === "lowtech" },
+        { id: "panel", label: "Panel & Pixel", favicon: "panel", depth: 1, parent: "tech", alert: "Could not update since Monday", filter: (d) => d.source === "panel" },
+        { id: "design", label: "Design", icon: "i-folder", group: true, count: bySource("specimen"), filter: (d) => d.source === "specimen" },
+        { id: "specimen", label: "Specimen", favicon: "specimen", depth: 1, parent: "design", count: bySource("specimen"), filter: (d) => d.source === "specimen" },
+        { header: "Topics", action: { icon: "i-list-add", title: "New Topic…" } },
+        { id: "t-rust", label: "Rust", icon: "i-topic", count: 1, filter: (d) => d.id === "d2" },
+        { id: "t-gnome", label: "GNOME", icon: "i-topic", count: 0, filter: () => false },
+        { id: "t-type", label: "Typography", icon: "i-topic", count: 1, filter: (d) => d.id === "d6" },
+      ];
+    },
+    status: () => ({ text: "Updated 10 minutes ago", detail: "1 feed could not be updated", warning: true, button: { icon: "i-view-refresh", title: "Sync Now (Ctrl+R)" } }),
+    actions: [
+      { id: "keep", icon: "i-user-bookmarks", title: "Save to To Read (S)" },
+      { id: "dismiss", icon: "i-object-select", title: "Dismiss Item (X)" },
+    ],
+    empty: { icon: "i-application-rss+xml", title: "No Subscriptions Yet", description: "Paste the address of a site you like, and Lectern finds its feed.", primary: "Add a Subscription…", secondary: "Import OPML…" },
+    sectionEmpty: { icon: "i-object-select", title: "No Items Left" },
+    readerEmpty: { title: "No Item Open", description: "Choose an item from the list to preview it." },
+  },
+  toread: {
+    label: "To Read", title: "To Read", icon: "i-user-bookmarks", accel: "Ctrl+2", noun: ["article", "articles"], kind: "article",
+    items: () => ARTICLES,
+    sections() {
+      const row = (id, label, iconName, filter, more) => ({ id, label, icon: iconName, count: ARTICLES.filter(filter).length, filter, ...more });
+      const rows = [
+        row("inbox", "Inbox", "i-inbox", (a) => placeOf(a) === "inbox", { empty: { icon: "i-object-select", title: "All Caught Up", description: "Every article in Inbox has been read or put away. The next one you save appears here." } }),
+        row("favorites", "Favorites", "i-starred", (a) => a.fav, { empty: { icon: "i-starred", title: "No Favorites Yet", description: "Mark an article with the star, or press L, and it appears here, wherever it is kept." } }),
+        row("archive", "Archive", "i-box", (a) => placeOf(a) === "archive", { empty: { icon: "i-box", title: "The Archive Is Empty", description: "Archive an article when you are done with it, and it is kept here, out of the way." } }),
+        { header: "Folders", action: { icon: "i-list-add", title: "New Folder…" } },
+        ...FOLDERS.map((f) => row(`folder-${f.id}`, f.name, "i-folder", (a) => placeOf(a) === f.id, { folder: true, local: f.local, empty: { icon: "i-folder", title: `${f.name} Is Empty`, description: `Move articles here from their menu, or drag them onto the folder.${f.local && hasAccount() ? " It is only in Lectern, so articles on Instapaper cannot go in." : ""}` } })),
+        { header: "Tags" },
+      ];
+      // The tag on screen stays in the list, also when it is not one of the five
+      // and when its last article has just lost it.
+      const open = state.section.toread.replace(/^tag-/, "");
+      const tags = allTags();
+      const shown = (state.showAllTags ? tags : tags.slice(0, 5)).map(([tag]) => tag);
+      if (state.section.toread.startsWith("tag-") && !shown.includes(open)) shown.push(open);
+      shown.forEach((tag) => rows.push(row(`tag-${tag}`, tag, "i-tag", (a) => a.tags.includes(tag), { empty: { icon: "i-tag", title: `No Articles Tagged “${tag}”`, description: "Add the tag to an article with Edit Tags, or press T, and the article appears here." } })));
+      if (tags.length > 5) rows.push({ more: true, label: state.showAllTags ? "Show Fewer Tags" : `Show All Tags (${tags.length})` });
+      return rows;
+    },
+    status: () => INSTAPAPER[state.empty ? "disconnected" : state.instapaper].status,
+    actions: [
+      { id: "archive", icon: "i-box", title: "Archive (A)", whenArchived: { icon: "i-inbox", title: "Move to Inbox (A)" } },
+      { id: "fav", icon: "i-star", iconOn: "i-starred", title: "Favorite (L)", toggle: true },
+      { id: "tags", icon: "i-tag", title: "Edit Tags (T)", popover: "tags-popover" },
+    ],
+    empty: { icon: "i-user-bookmarks", title: "Nothing to Read Yet", description: "Save articles from the web to read them here, even offline.", primary: "Save an Article…", secondary: "Connect Instapaper…" },
+    readerEmpty: { title: "No Article Open", description: "Choose an article from the list to start reading." },
+  },
+  documents: {
+    label: "Documents", title: "My Documents", icon: "i-text-x-generic", accel: "Ctrl+3", noun: ["document", "documents"], kind: "document",
+    items: () => DOCUMENTS,
+    sections() {
+      const count = (f) => DOCUMENTS.filter(f).length;
+      return [
+        { id: "all", label: "All Documents", icon: "i-text-x-generic", count: DOCUMENTS.length, filter: () => true },
+        { id: "recent", label: "Recent", icon: "i-document-open-recent", count: 3, filter: (d) => ["m1", "m2", "m3"].includes(d.id) },
+        { header: "Watched Folders", action: { icon: "i-list-add", title: "Watch a Folder…" } },
+        { id: "notes", label: "Notes", icon: "i-folder", count: count((d) => d.folder === "notes"), filter: (d) => d.folder === "notes" },
+        { id: "papers", label: "Papers", icon: "i-folder", count: count((d) => d.folder === "papers"), filter: (d) => d.folder === "papers" },
+        { header: "Bookmarks", action: { icon: "i-list-add", title: "Import Bookmarks…" } },
+        { id: "bookmarks", label: "Firefox Bookmarks", icon: "i-globe-equator", count: count((d) => d.folder === "bookmarks"), filter: (d) => d.folder === "bookmarks" },
+        { id: "failed", label: "Could Not Import", icon: "i-dialog-warning", count: 2, title: "2 links could not be downloaded", filter: () => false },
+      ];
+    },
+    status: () => ({ text: "Watching 2 folders", detail: "Checked just now" }),
+    actions: [
+      { id: "fav", icon: "i-star", iconOn: "i-starred", title: "Favorite (L)", toggle: true },
+      { id: "tags", icon: "i-tag", title: "Edit Tags (T)", popover: "tags-popover" },
+    ],
+    empty: { icon: "i-text-x-generic", title: "No Documents Yet", description: "Watch a folder of Markdown files and PDFs, or import your browser bookmarks.", primary: "Watch a Folder…", secondary: "Import Bookmarks…" },
+    sectionEmpty: { icon: "i-dialog-warning", title: "Two Links Failed", description: "The pages were offline or behind a paywall. Try them again later." },
+    readerEmpty: { title: "No Document Open", description: "Choose a document from the list to read it." },
+  },
+  books: {
+    label: "Books", title: "Books", icon: "i-book", accel: "Ctrl+4", noun: ["book", "books"], kind: "book",
+    items: () => BOOKS,
+    sections() {
+      const count = (f) => BOOKS.filter(f).length;
+      return [
+        { id: "library", label: "Library", icon: "i-library", count: BOOKS.length, filter: () => true },
+        { id: "reading", label: "Reading Now", icon: "i-catlog", count: count((b) => b.shelf === "reading"), filter: (b) => b.shelf === "reading" },
+        { id: "want", label: "Want to Read", icon: "i-clock-plus", count: count((b) => b.shelf === "want"), filter: (b) => b.shelf === "want" },
+        { id: "finished", label: "Finished", icon: "i-object-select", count: count((b) => b.shelf === "finished"), filter: (b) => b.shelf === "finished" },
+        { header: "Collections", action: { icon: "i-list-add", title: "New Collection…" } },
+        { id: "classics", label: "Classics", icon: "i-folder", count: count((b) => b.collections.includes("classics")), filter: (b) => b.collections.includes("classics") },
+        { id: "essays", label: "Essays", icon: "i-folder", count: count((b) => b.collections.includes("essays")), filter: (b) => b.collections.includes("essays") },
+        { header: "Catalogs", action: { icon: "i-list-add", title: "Add a Catalog…" } },
+        { id: "cat-standard", label: "Standard Ebooks", icon: "i-globe-equator", filter: () => false, catalog: true },
+        { id: "cat-gutenberg", label: "Project Gutenberg", icon: "i-globe-equator", filter: () => false, catalog: true },
+      ];
+    },
+    status: () => ({ text: "6 books", detail: "EPUB, MOBI, FB2, CBZ and PDF" }),
+    actions: [
+      { id: "contents", icon: "i-view-list-bullet", title: "Contents (Ctrl+T)" },
+      { id: "bookmark", icon: "i-bookmark-new", title: "Add Bookmark (Ctrl+D)" },
+    ],
+    empty: { icon: "i-book", title: "Your Library Is Empty", description: "Add EPUB, MOBI, FB2, CBZ or PDF files, or find free books in a catalog.", primary: "Add Books…", secondary: "Browse Catalogs" },
+    sectionEmpty: { icon: "i-globe-equator", title: "Browse This Catalog", description: "Catalogs open in a page of their own, with search and categories." },
+    readerEmpty: { title: "No Book Open", description: "Choose a book from the list to open it." },
+  },
+};
+
+/* To Read and Instapaper: what the bottom bar of the sections says, and what
+   Save does (the states are in preferences.md, "Accounts"). */
+const SYNC_NOW = { icon: "i-view-refresh", title: "Sync Now (Ctrl+R)" };
+const INSTAPAPER = {
+  connected: { status: { text: "Synced with Instapaper", detail: "2 minutes ago", button: SYNC_NOW }, hint: "Also goes to Instapaper" },
+  syncing: { status: { text: "Syncing with Instapaper…", detail: "Last synced 30 minutes ago", busy: true }, hint: "Also goes to Instapaper" },
+  expired: { status: { text: "Instapaper needs a new token", detail: "5 changes wait to be sent", button: { icon: "i-dialog-warning", title: "Connect Instapaper Again", command: "accounts", warning: true } }, hint: "Goes to Instapaper once it is connected again" },
+  paused: { status: { text: "Not syncing with Instapaper", detail: "To Read stays in Lectern" } },
+  disconnected: { status: { text: "Not connected to Instapaper", detail: "To Read stays in Lectern" } },
+};
+/* With no account nothing is on Instapaper, so nothing is marked. */
+const hasAccount = () => !state.empty && state.instapaper !== "disconnected";
+
+const AREA_ORDER = ["discover", "toread", "documents", "books"];
+
+/* ===========================================================================
+ * Rendering.
+ * ======================================================================== */
+
+const $ = (id) => document.getElementById(id);
+const icon = (name, cls = "icon") => `<svg class="${cls}" aria-hidden="true"><use href="#${name}"/></svg>`;
+const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function favicon(sourceId, large = false) {
+  const source = SOURCES[sourceId];
+  return `<span class="favicon${large ? " large" : ""}" style="--tile: ${source.tile}" aria-hidden="true">${esc(source.name.replace(/^The /, "")[0])}</span>`;
+}
+
+function currentArea() { return AREAS[state.area]; }
+
+function currentSection() {
+  const id = state.section[state.area];
+  return currentArea().sections().find((s) => s.id === id) || currentArea().sections()[0];
+}
+
+/* A search from Inbox covers the whole library, folders and Archive included;
+   from any other section, that section alone. */
+const searchesLibrary = () => state.area === "toread" && state.section.toread === "inbox";
+
+function visibleItems() {
+  if (state.empty) return [];
+  const q = state.query.trim().toLowerCase();
+  let items = currentArea().items().filter(q && searchesLibrary() ? () => true : currentSection().filter);
+  if (q) {
+    items = items.filter((item) => [item.title, item.author, item.dek, item.source && SOURCES[item.source] && SOURCES[item.source].name, ...(item.tags || [])]
+      .filter(Boolean).join(" ").toLowerCase().includes(q));
+  }
+  return items;
+}
+
+function findItem(id) {
+  return [...ARTICLES, ...DISCOVER, ...DOCUMENTS, ...BOOKS].find((item) => item.id === id);
+}
+
+function renderAreaSwitcher() {
+  const buttons = (ids) => AREA_ORDER.map((key) => {
+    const area = AREAS[key];
+    return `<button role="tab"${ids ? ` id="area-${key}"` : ""} data-area="${key}" aria-selected="${key === state.area}" title="${esc(area.title)} (${area.accel})">${icon(area.icon)}<span>${esc(area.label)}</span></button>`;
+  }).join("");
+  $("area-switcher").innerHTML = buttons(true);
+  $("area-switcher-bar").innerHTML = buttons(false);
+  $("sections-title").textContent = currentArea().title;
+}
+
+/* The mark of what is only in Lectern while an account is connected: the same
+   as in the annotations. */
+const NOT_SYNCED = `<span class="not-synced" title="Only in Lectern" aria-label="Only in Lectern" role="img">${icon("i-cloud-disabled")}</span>`;
+
+/* In a search of the whole library, the name of an article's place when it is
+   not in Inbox; in Favorites and in a tag, the Archive's icon alone. */
+const namesPlace = (item) => !!state.query.trim() && searchesLibrary() && placeOf(item) !== "inbox";
+function placeMarkup(item) {
+  const place = placeOf(item);
+  const archived = place === "archive";
+  if (state.query.trim() && searchesLibrary()) {
+    return !namesPlace(item) ? "" : `<span class="place">${icon(archived ? "i-box" : "i-folder")}<span>${esc(placeName(place))}</span></span>`;
+  }
+  return archived && state.section.toread !== "archive" ? `<span class="place" title="Archived" aria-label="Archived" role="img">${icon("i-box")}</span>` : "";
+}
+
+const offline = () => $("offline-banner").classList.contains("open");
+
+/* To Read, My Documents and Books use AdwSidebar: flat sections, the count
+   or warning in the item's suffix, the "+" in the section's suffix, and
+   boxed lists in page mode (narrow). Discover's groups nest, which
+   AdwSidebar cannot do: a GtkListView of a GtkTreeListModel, with a
+   GtkTreeExpander per row, styled .navigation-sidebar (.tree-list). */
+function renderSections() {
+  const area = currentArea();
+  const selected = state.section[state.area];
+  const tree = state.area === "discover";
+  const groups = [{ header: null, rows: [] }];
+  area.sections().forEach((s) => {
+    if (s.header) groups.push({ header: s, rows: [] });
+    else groups[groups.length - 1].rows.push(s);
+  });
+  let hiddenParent = null;
+  const html = groups.map((group) => {
+    const header = group.header;
+    if (header && state.empty && header.header === "Tags") return "";
+    const action = header && header.action ? `<button class="button flat image small" title="${esc(header.action.title)}" aria-label="${esc(header.action.title)}">${icon(header.action.icon)}</button>` : "";
+    const head = header ? `<div class="sidebar-header"><span>${esc(header.header)}</span>${action}</div>` : "";
+    const rows = group.rows.map((s) => {
+      if (s.more) return state.empty ? "" : `<button class="sidebar-row more" data-more-tags><span class="label">${esc(s.label)}</span></button>`;
+      if (state.empty && (s.folder || s.id.startsWith("tag-") || s.depth || s.group)) return "";
+      if (s.depth && s.parent === hiddenParent) return "";
+      hiddenParent = s.group && !state.expanded[s.id] ? s.id : (s.group ? null : hiddenParent);
+      const lead = s.favicon ? favicon(s.favicon) : icon(s.icon);
+      const suffix = state.empty ? "" : s.alert ? `<span class="alert" title="${esc(s.alert)}" aria-label="${esc(s.alert)}">${icon("i-dialog-warning")}</span>`
+        : (s.local && hasAccount() ? NOT_SYNCED : "") + (s.count !== undefined && s.count > 0 ? `<span class="count">${s.count}</span>` : "");
+      if (tree) {
+        const expander = s.group ? `<svg class="icon expander" aria-hidden="true" data-expand="${s.id}"><use href="#i-pan-end"/></svg>` : '<span class="expander" aria-hidden="true"></span>';
+        const expanded = s.group ? ` aria-expanded="${!!state.expanded[s.id]}"` : "";
+        return `<button class="sidebar-row tree-row" style="--depth: ${s.depth || 0}" role="option" data-section="${s.id}" aria-selected="${s.id === selected}"${expanded}>${expander}${lead}<span class="label">${esc(s.label)}</span>${suffix}</button>`;
+      }
+      return `<button class="sidebar-row" role="option" data-section="${s.id}" aria-selected="${s.id === selected}"${s.title ? ` title="${esc(s.title)}"` : ""}>${lead}<span class="label">${esc(s.label)}</span>${suffix}${icon("i-go-next", "icon arrow")}</button>`;
+    }).join("");
+    if (!head && !rows) return "";
+    return `<div class="sidebar-section" role="group"${header ? ` aria-label="${esc(header.header)}"` : ""}>${head}<div class="sidebar-items">${rows}</div></div>`;
+  }).join("");
+  const list = $("sections");
+  list.className = `navigation-sidebar ${tree ? "tree-list" : "sidebar"}`;
+  list.innerHTML = html;
+  list.setAttribute("aria-label", `${area.title} sections`);
+  Mockup.shell.syncSidebarMode();
+
+  const status = area.status();
+  const button = status.busy ? '<span class="spinner" aria-hidden="true"></span>'
+    : status.button && !(state.empty && state.area === "discover") ? `<button class="button flat image${status.button.warning ? " warning" : ""}" id="status-button" data-command="${status.button.command || "sync"}" title="${esc(status.button.title)}" aria-label="${esc(status.button.title.replace(/ \(.*\)$/, ""))}"${offline() && !status.button.command ? " disabled" : ""}>${icon(status.button.icon)}</button>` : "";
+  const line = state.empty && state.area === "discover" ? { text: "No subscriptions", detail: "" } : status;
+  $("sidebar-status").innerHTML = `<div class="text"><span>${esc(line.text)}</span>${line.detail ? `<span class="${line.warning ? "warning" : "dimmed"}">${esc(line.detail)}</span>` : ""}</div>${button}`;
+}
+
+function progressMarkup(item, area) {
+  if (area === "feed") return `<span class="time">${item.minutes} min</span>`;
+  if (area === "book") {
+    if (item.progress >= 1) return `${icon("i-object-select", "icon small done")}<span class="time done">Finished</span>`;
+    if (item.progress > 0) return `<span class="progress-ring" style="--value: ${item.progress}" aria-hidden="true"></span><span class="time started">${Math.round(item.progress * 100)}%</span>`;
+    return `<span class="time">Not started</span>`;
+  }
+  if (item.pending) return `<span class="time">Not downloaded</span>`;
+  if (item.progress >= 1) return `${icon("i-object-select", "icon small done")}<span class="time done">Finished</span>`;
+  if (item.progress > 0) {
+    const left = Math.max(1, Math.round(item.minutes * (1 - item.progress)));
+    return `<span class="progress-ring" style="--value: ${item.progress}" aria-hidden="true"></span><span class="time started">${left} min left</span>`;
+  }
+  return `<span class="time">${item.minutes} min</span>`;
+}
+
+function chipsMarkup(tags, max = 2) {
+  if (!tags || !tags.length) return "";
+  const shown = tags.slice(0, max).map((t) => `<span class="chip">${esc(t)}</span>`).join("");
+  const rest = tags.length > max ? `<span class="chip more">+${tags.length - max}</span>` : "";
+  return `<span class="chips">${shown}${rest}</span>`;
+}
+
+function rowMarkup(item) {
+  const kind = currentArea().kind;
+  const selected = state.selected[state.area] === item.id;
+  let meta = "";
+  let thumb = "";
+  let summary = "";
+  let footerTail = "";
+  if (kind === "article" || kind === "feed") {
+    meta = `${favicon(item.source)}<span class="source">${esc(SOURCES[item.source].name)}</span>${item.author ? `<span class="author">${esc(item.author)}</span>` : ""}`;
+    thumb = item.art ? `<div class="thumbnail" aria-hidden="true">${art(item.art)}</div>` : "";
+  } else if (kind === "document") {
+    meta = `${icon(sourceIcon(item), "icon small")}<span class="source">${esc(DOC_FOLDERS[item.folder])}</span>${item.author ? `<span class="author">${esc(item.author)}</span>` : ""}`;
+    thumb = `<div class="thumbnail file" style="--tile: ${item.tile}" aria-hidden="true">${esc(item.kind)}</div>`;
+    summary = `<div class="item-summary">${esc(item.dek)}</div>`;
+  } else {
+    meta = `<span class="source">${esc(item.author)}</span><span class="author">${item.year}</span>`;
+    thumb = `<div class="thumbnail cover" aria-hidden="true">${coverSvg(item)}</div>`;
+  }
+  if (kind === "feed") {
+    summary = `<div class="item-summary">${esc(item.dek)}</div>`;
+    footerTail = item.also ? `<span class="chip">+${item.also} sites</span>` : "";
+  }
+  const star = item.fav ? `<svg class="icon star" aria-label="Favorite" role="img"><use href="#i-starred"/></svg>` : "";
+  const date = kind === "feed" ? item.time : kind === "book" ? (item.where || "") : item.date;
+  // The name of a place takes the room of the second tag.
+  const tags = kind === "book" ? "" : chipsMarkup(item.tags, kind === "article" && namesPlace(item) ? 1 : 2);
+  return `<div class="item-row${thumb ? "" : " no-thumb"}${summary ? " has-summary" : ""}" role="option" tabindex="${selected ? 0 : -1}" data-item="${item.id}" aria-selected="${selected}"${kind === "article" ? ' draggable="true"' : ""}>
+    <div class="item-meta">${meta}</div>
+    <div class="item-title">${esc(item.title)}</div>${summary}
+    ${thumb}
+    <div class="item-footer">${progressMarkup(item, kind)}${tags}${footerTail}<span class="spacer"></span>${kind === "article" ? placeMarkup(item) : ""}${item.local && kind === "article" && hasAccount() ? NOT_SYNCED : ""}${star}<span class="date">${esc(date)}</span></div>
+  </div>`;
+}
+
+function coverSvg(book) {
+  const [bg, fg] = book.cover;
+  const words = book.title.split(" ");
+  const lines = [];
+  words.forEach((w) => {
+    const last = lines[lines.length - 1];
+    if (last && (last + " " + w).length <= 11) lines[lines.length - 1] = last + " " + w; else lines.push(w);
+  });
+  const tspans = lines.map((l, i) => `<tspan x="60" dy="${i === 0 ? 0 : 19}">${esc(l)}</tspan>`).join("");
+  return `<svg viewBox="0 0 120 180" preserveAspectRatio="xMidYMid slice"><rect width="120" height="180" fill="${bg}"/><rect x="8" y="8" width="104" height="164" fill="none" stroke="${fg}" stroke-opacity=".45" stroke-width="1.5"/><path d="M30 56h60" stroke="${fg}" stroke-opacity=".6"/><text y="${82 - (lines.length - 1) * 9}" text-anchor="middle" font-family="Noto Serif, serif" font-size="16" font-weight="700" fill="${fg}">${tspans}</text><text x="60" y="152" text-anchor="middle" font-family="Adwaita Sans, sans-serif" font-size="9" fill="${fg}" fill-opacity=".8">${esc(book.author)}</text><rect width="6" height="180" fill="#000" opacity=".12"/></svg>`;
+}
+
+function statusPage({ icon: iconName, title, description, primary, secondary }, compact = true, quiet = false) {
+  const actions = primary || secondary
+    ? `<div class="status-actions">${primary ? `<button class="button pill suggested">${esc(primary)}</button>` : ""}${secondary ? `<button class="button flat link-like">${esc(secondary)}</button>` : ""}</div>` : "";
+  return `<div class="status-page${compact ? " compact" : ""}${quiet ? " quiet" : ""}">
+    <svg class="icon status-icon" aria-hidden="true"><use href="#${iconName}"/></svg>
+    <div class="status-text"><h2 class="status-title">${esc(title)}</h2>${description ? `<p class="status-description">${esc(description)}</p>` : ""}</div>
+    ${actions}
+  </div>`;
+}
+
+function renderList() {
+  const area = currentArea();
+  const section = currentSection();
+  const items = visibleItems();
+  const list = $("list");
+  $("list-title").textContent = state.query ? "Search Results" : section.label;
+  $("list-subtitle").textContent = state.empty ? area.title
+    : (state.area === "discover" ? `${items.length} new` : plural(items.length, ...area.noun));
+  // The placeholder says what the search covers.
+  $("search-input").placeholder = `Search ${searchesLibrary() ? area.title : section.label}`;
+
+  if (!items.length) {
+    let page;
+    if (state.query) page = { icon: "i-edit-find", title: "No Results Found", description: searchesLibrary() ? "Try a different search." : `Try a different search, or look in ${state.area === "toread" ? "all of To Read from Inbox" : "another section"}.` };
+    else if (state.empty) page = area.empty;
+    else if (section.empty) page = section.empty;
+    else if (state.area === "discover") page = { ...area.sectionEmpty, description: `New items from ${section.label} appear here.` };
+    else page = area.sectionEmpty;
+    list.innerHTML = statusPage(page, true);
+    return;
+  }
+
+  let html = "";
+  let lastDate = null;
+  items.forEach((item) => {
+    if (state.area === "discover" && item.date !== lastDate) {
+      html += `<div class="list-header" role="presentation">${esc(item.date)}</div>`;
+      lastDate = item.date;
+    }
+    html += rowMarkup(item);
+  });
+  list.innerHTML = html;
+}
+
+function readerActionsMarkup(item, suffix) {
+  return currentArea().actions.map((base) => {
+    const a = base.whenArchived && item && item.archived ? { ...base, ...base.whenArchived } : base;
+    const on = a.toggle && item && item.fav;
+    const name = a.title.replace(/ \(.*\)$/, "");
+    const attrs = a.popover ? ` data-popover="${a.popover}" aria-haspopup="dialog" aria-expanded="false"` : "";
+    const pressed = a.toggle ? ` aria-pressed="${!!on}"` : "";
+    return `<button class="button image" id="action-${a.id}${suffix}" data-reader-action="${a.id}" title="${esc(a.title)}" aria-label="${esc(name)}"${pressed}${attrs}>${icon(on && a.iconOn ? a.iconOn : a.icon)}</button>`;
+  }).join("");
+}
+
+/* What the header has beside Reading Settings and More Actions: the reader's
+   Find in Article and Toggle Annotations, or Discover's Open in Browser. When
+   narrow, they join the item's actions in the bottom bar. */
+function readerToolsMarkup() {
+  const tools = currentArea().kind === "feed"
+    ? [["browser", "i-adw-external-link", "Open in Browser (Ctrl+O)"]]
+    : [["find", "i-edit-find", "Find in Article (Ctrl+F)"], ["annotations", "i-sidebar-show-right", "Toggle Annotations (Ctrl+Shift+A)"]];
+  return tools.map(([id, name, title]) => `<button class="button image" data-command="${id}" title="${title}" aria-label="${title.replace(/ \(.*\)$/, "")}">${icon(name)}</button>`).join("");
+}
+
+/* An archived article whose text was never downloaded (DEC-055): opening it
+   downloads it, and without a connection says so. */
+let downloading = 0;
+function pendingMarkup(item) {
+  window.clearTimeout(downloading);
+  if (offline()) return statusPage({ icon: "i-folder-download", title: "Not Downloaded Yet", description: "Lectern downloads an archived article when you open it. Open this one again when you are back online." }, false);
+  downloading = window.setTimeout(() => {
+    item.pending = false;
+    renderList();
+    renderReader();
+  }, 1500);
+  return '<div class="status-page"><span class="spinner large" aria-hidden="true"></span><div class="status-text"><p class="status-description">Downloading the article…</p></div></div>';
+}
+
+// With nothing open, the item's actions are hidden, not just insensitive.
+function renderActions(item) {
+  $("reader-actions").innerHTML = item ? readerActionsMarkup(item, "") : "";
+  $("reader-tools").innerHTML = item ? readerToolsMarkup() : "";
+  $("reader-bottom-actions").innerHTML = item ? readerActionsMarkup(item, "-bottom") + readerToolsMarkup() : "";
+  $("reader-bottom-actions").hidden = !item;
+}
+
+function renderReader() {
+  const area = currentArea();
+  const id = state.selected[state.area];
+  const item = state.empty || !id || id === "none" ? null : findItem(id);
+  const reader = $("reader");
+  renderActions(item);
+  // Discover's preview has Open in Browser in the place of Reading Settings.
+  $("reading-button").hidden = !item || area.kind === "feed";
+  $("more-button").hidden = !item;
+  $("reader-progress").style.width = "0%";
+  $("reader-scroll").scrollTop = 0;
+  $("reader-pane").classList.remove("undershoot-top");
+
+  if (!item) {
+    $("reader-title").textContent = "Lectern";
+    $("reader-subtitle").textContent = "";
+    const page = { icon: area.icon, title: area.readerEmpty.title, description: visibleItems().length ? area.readerEmpty.description : "" };
+    reader.innerHTML = statusPage(page, false, true);
+    return;
+  }
+
+  $("reader-title").textContent = item.title;
+  const kind = area.kind;
+  if (item.pending) {
+    $("reader-subtitle").textContent = SOURCES[item.source].name;
+    reader.innerHTML = pendingMarkup(item);
+    return;
+  }
+  let source = "";
+  let byline = "";
+  let body = "";
+  if (kind === "article" || kind === "feed") {
+    source = `${favicon(item.source, true)}<span>${esc(SOURCES[item.source].name)}</span>`;
+    byline = `${item.author ? `<span class="author">${esc(item.author)}</span>` : ""}<span class="dim">${esc(item.date)}</span><span class="dim">${item.minutes} min read</span>${item.tags ? `<span class="chips">${item.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</span>` : ""}`;
+    $("reader-subtitle").textContent = kind === "feed" ? SOURCES[item.source].name : remainingText(item);
+  } else if (kind === "document") {
+    source = `<span class="favicon large" style="--tile: ${item.tile}">${icon(sourceIcon(item), "icon small")}</span><span>${esc(DOC_FOLDERS[item.folder])}</span>`;
+    byline = `${item.author ? `<span class="author">${esc(item.author)}</span>` : ""}<span class="dim">${esc(item.kind)} file</span><span class="dim">${item.minutes} min read</span>${item.tags.length ? `<span class="chips">${item.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</span>` : ""}`;
+    $("reader-subtitle").textContent = remainingText(item);
+  } else {
+    $("reader-subtitle").textContent = item.author;
+  }
+
+  if (kind === "book") {
+    body = `<div class="reader-chapter">${esc(item.title)}</div><h1 class="reader-title">${esc(item.chapter)}</h1><div class="reader-body">${item.body.map((p) => `<p>${esc(p)}</p>`).join("")}</div>`;
+    reader.innerHTML = `<article class="reader-page" lang="en">${body}</article>`;
+  } else {
+    const text = item.html || item.body.map((p) => `<p>${esc(p)}</p>`).join("");
+    reader.innerHTML = `<article class="reader-page" lang="en">
+      <div class="reader-source">${source}</div>
+      <h1 class="reader-title">${esc(item.title)}</h1>
+      ${item.dek ? `<p class="reader-dek">${esc(item.dek)}</p>` : ""}
+      <div class="reader-byline">${byline}</div>
+      <div class="reader-body">${text}</div>
+    </article>`;
+  }
+}
+
+function remainingText(item) {
+  if (!item.minutes) return "";
+  if (item.progress >= 1) return "Finished";
+  if (item.progress > 0) return `${Math.max(1, Math.round(item.minutes * (1 - item.progress)))} min left`;
+  return `${item.minutes} min read`;
+}
+
+/* [label, accelerator, command, style]. */
+function menuMarkup(entries) {
+  return entries.map((entry) => entry === "-" ? '<div class="menu-separator"></div>'
+    : entry.section ? `<div class="menu-section-title">${esc(entry.section)}</div>`
+      : `<button class="menu-item${entry[3] ? ` ${entry[3]}` : ""}" role="menuitem"${entry[2] ? ` data-command="${entry[2]}"` : ""}><span class="label">${esc(entry[0])}</span>${entry[1] ? `<span class="accel">${esc(entry[1])}</span>` : ""}</button>`).join("");
+}
+
+function renderMoreMenu() {
+  const kind = currentArea().kind;
+  $("more-menu-items").innerHTML = menuMarkup({
+    article: [["Open in Browser", "Ctrl+O", "browser"], ["Copy Link", "Ctrl+L", "copy-link"], "-", ["Move to Folder…", "", "move"], ["Export Annotations…", ""], "-", ["Delete", "Del", "delete", "destructive"]],
+    feed: [["Open in Browser", "Ctrl+O", "browser"], ["Copy Link", "Ctrl+L", "copy-link"], "-", ["Mute Site", ""], ["Edit Subscription…", ""]],
+    document: [["Open Original File", "Ctrl+O"], ["Show in Folder", ""], "-", ["Send to Instapaper", ""], ["Reconvert with Docling", ""], ["Export Annotations…", ""]],
+    book: [["Book Details", ""], ["Export Annotations…", ""], "-", ["Remove from Library", "", "", "destructive"]],
+  }[kind]);
+}
+
+/* Folders (DEC-052). Instapaper has no way to rename a folder, so one that
+   came from there keeps its name; and an article on Instapaper only goes into
+   a folder on Instapaper, so every app shows it in the same place. */
+const onInstapaper = (thing) => hasAccount() && !thing.local;
+const canTake = (folder, article) => onInstapaper(folder) || !onInstapaper(article);
+const folderOf = (section) => FOLDERS.find((f) => `folder-${f.id}` === section);
+
+function folderEntries(folder) {
+  const entries = [["Delete Folder", "", "delete-folder", "destructive"]];
+  if (!onInstapaper(folder)) entries.unshift(["Rename Folder…", "", "rename-folder"], "-");
+  // The title says why one menu has Rename Folder… and the other does not.
+  if (hasAccount()) entries.unshift({ section: folder.local ? "Only in Lectern" : "On Instapaper" });
+  return entries;
+}
+
+let menuFolder = null;
+function openFolderMenu(section, x, y) {
+  menuFolder = folderOf(section);
+  if (!menuFolder) return;
+  $("folder-menu-items").innerHTML = menuMarkup(folderEntries(menuFolder));
+  Mockup.openMenuAt($("folder-menu"), x, y);
+}
+
+function openRename() {
+  $("rename-name").value = menuFolder.name;
+  Mockup.openPopover("rename-popover", document.querySelector(`[data-section="folder-${menuFolder.id}"]`));
+  $("rename-name").select();
+}
+
+function renameFolder() {
+  const folder = menuFolder;
+  const before = folder.name;
+  const name = $("rename-name").value.trim();
+  Mockup.closePopovers();
+  if (!name || name === before) return;
+  folder.name = name;
+  render();
+  toastWithUndo(`Folder renamed to ${name}`, () => { folder.name = before; render(); });
+}
+
+/* Its articles go back to Inbox, as on Instapaper. */
+function deleteFolder() {
+  const folder = menuFolder;
+  const index = FOLDERS.indexOf(folder);
+  const articles = ARTICLES.filter((a) => a.folder === folder.id);
+  const goBack = returnPoint();
+  FOLDERS.splice(index, 1);
+  articles.forEach((a) => putIn(a, "inbox"));
+  if (state.section.toread === `folder-${folder.id}`) state.section.toread = "inbox";
+  render();
+  toastWithUndo(`Folder ${folder.name} deleted`, () => {
+    FOLDERS.splice(index, 0, folder);
+    articles.forEach((a) => putIn(a, folder.id));
+    goBack();
+  });
+}
+
+/* Move to Folder…: Inbox and the folders that can take the article, the one it
+   is in checked, and why when some are missing. */
+function openMove() {
+  const item = findItem(state.selected.toread);
+  const folders = FOLDERS.filter((f) => canTake(f, item));
+  $("folder-choices").innerHTML = [{ id: "inbox", name: "Inbox" }, ...folders].map((f) => `<button class="menu-item" role="radio" data-move="${f.id}" aria-checked="${placeOf(item) === f.id}"><span class="label">${esc(f.name)}</span></button>`).join("");
+  $("folder-hint").hidden = folders.length === FOLDERS.length;
+  $("folder-hint").textContent = "This article is on Instapaper, so it goes only into the folders there.";
+  Mockup.openPopover("folder-popover", $("more-button"));
+}
+
+/* The toast's Undo, and Ctrl+Z, which reaches the actions before the last one too
+   (question 3 of design/spec/shell.md). */
+const done = [];
+function toastWithUndo(title, revert) {
+  const undo = () => {
+    done.splice(done.indexOf(undo), 1);
+    revert();
+  };
+  done.push(undo);
+  Mockup.toast(title, { action: "Undo", onAction: undo });
+}
+function undoLast() {
+  if (!done.length) return;
+  document.querySelector(".toast-overlay").replaceChildren();
+  done[done.length - 1]();
+}
+
+/* Undo goes back to the section where the action happened, with the same article
+   open. A search typed since then ends if it hides that article. */
+function returnPoint() {
+  const { query, section: { toread: section }, selected: { toread: selected } } = state;
+  return () => {
+    const here = state.area === "toread" && state.section.toread === section;
+    state.area = "toread";
+    state.section.toread = section;
+    if (!here || !visibleItems().some((a) => a.id === selected)) {
+      state.query = query;
+      $("search-input").value = query;
+      $("search-bar").classList.toggle("open", !!query);
+      $("search-button").setAttribute("aria-pressed", String(!!query));
+    }
+    state.selected.toread = selected;
+    render();
+    const row = document.querySelector(`.item-row[data-item="${selected}"]`);
+    if (row) row.scrollIntoView({ block: "nearest" });
+  };
+}
+
+/* After an article left its place, or Lectern: when its row left the list on
+   screen, the next one opens. When the row stayed, so does the reader. */
+function closeGap(item, index) {
+  const rows = visibleItems();
+  const open = state.selected.toread;
+  if (open === item.id && !rows.includes(item)) {
+    const next = rows[Math.min(Math.max(index, 0), rows.length - 1)];
+    state.selected.toread = next ? next.id : "none";
+  }
+  renderSections();
+  renderList();
+  if (open === state.selected.toread && open !== "none") renderActions(findItem(open));
+  else renderReader();
+}
+
+/* Archive, Move to Inbox and Move to Folder… are the same move. */
+function moveTo(item, place) {
+  const before = placeOf(item);
+  if (place === before) return;
+  const goBack = returnPoint();
+  const index = visibleItems().indexOf(item);
+  putIn(item, place);
+  closeGap(item, index);
+  toastWithUndo(place === "archive" ? "Article archived" : `Article moved to ${placeName(place)}`, () => { putIn(item, before); goBack(); });
+}
+
+function renderTagsPopover() {
+  const item = findItem(state.selected[state.area]);
+  const tags = item && item.tags ? item.tags : [];
+  $("tags-current").innerHTML = tags.length
+    ? tags.map((t) => `<button class="chip large button" data-remove-tag="${esc(t)}" title="Remove Tag" aria-label="Remove tag ${esc(t)}">${esc(t)}${icon("i-window-close")}</button>`).join("")
+    : '<span class="dimmed">No tags yet</span>';
+  $("tags-suggested").innerHTML = allTags().map(([t]) => t).filter((t) => !tags.includes(t)).slice(0, 6)
+    .map((t) => `<button class="chip large button" data-add-tag="${esc(t)}">${esc(t)}</button>`).join("");
+  // Its height follows its chips, so it is placed again when they change.
+  const button = document.querySelector("[data-popover='tags-popover'][aria-expanded='true']");
+  if (button) Mockup.fitPopover($("tags-popover"), button);
+}
+
+function render() {
+  renderAreaSwitcher();
+  renderSections();
+  renderList();
+  renderReader();
+  renderMoreMenu();
+  document.querySelectorAll("[data-mock]").forEach((b) => {
+    b.setAttribute("aria-checked", String(b.dataset.mock === "empty" ? state.empty : offline()));
+  });
+  document.querySelector("#main-menu [data-command='sync']").disabled = offline();
+  $("save-button").hidden = state.area !== "toread";
+  // Without sync there is nowhere else to save to: Save is a plain button.
+  const { hint } = INSTAPAPER[state.empty ? "disconnected" : state.instapaper];
+  $("save-hint").hidden = !hint;
+  $("save-hint").textContent = hint || "";
+  $("save-more").hidden = !hint;
+}
+
+/* ===========================================================================
+ * Interaction.
+ * ======================================================================== */
+
+function selectArea(key) {
+  if (!AREAS[key]) return;
+  state.area = key;
+  state.query = "";
+  $("search-input").value = "";
+  render();
+  $("list-scroll").scrollTop = 0;
+}
+
+function selectSection(id) {
+  state.section[state.area] = id;
+  state.query = "";
+  $("search-input").value = "";
+  const first = visibleItems()[0];
+  if (first && !visibleItems().some((i) => i.id === state.selected[state.area])) state.selected[state.area] = first.id;
+  renderSections();
+  renderList();
+  renderReader();
+  $("list-scroll").scrollTop = 0;
+  if (Mockup.media.medium.matches) Mockup.shell.setSidebar(false);
+}
+
+function selectItem(id, open = true) {
+  state.selected[state.area] = id;
+  document.querySelectorAll(".item-row").forEach((row) => {
+    const on = row.dataset.item === id;
+    row.setAttribute("aria-selected", String(on));
+    row.tabIndex = on ? 0 : -1;
+  });
+  renderReader();
+  if (open) Mockup.shell.showContent(true);
+}
+
+function moveSelection(step) {
+  const items = visibleItems();
+  const index = items.findIndex((i) => i.id === state.selected[state.area]);
+  const next = items[Math.min(items.length - 1, Math.max(0, index + step))];
+  if (next) {
+    selectItem(next.id, false);
+    const row = document.querySelector(`.item-row[data-item="${next.id}"]`);
+    if (row) row.scrollIntoView({ block: "nearest" });
+  }
+}
+
+function toggleSearch(open) {
+  const bar = $("search-bar");
+  const shown = open === undefined ? !bar.classList.contains("open") : open;
+  bar.classList.toggle("open", shown);
+  $("search-button").setAttribute("aria-pressed", String(shown));
+  if (shown) {
+    $("search-input").focus();
+  } else {
+    state.query = "";
+    $("search-input").value = "";
+    renderList();
+  }
+}
+
+/* A, and the button: Archive, or Move to Inbox on an archived article. */
+function archiveCurrent() {
+  if (state.area !== "toread") return;
+  const item = findItem(state.selected.toread);
+  if (item) moveTo(item, item.archived ? "inbox" : "archive");
+}
+
+function deleteCurrent() {
+  if (state.area !== "toread") return;
+  const item = findItem(state.selected.toread);
+  const index = ARTICLES.indexOf(item);
+  if (index < 0) return;
+  const goBack = returnPoint();
+  const place = visibleItems().indexOf(item);
+  ARTICLES.splice(index, 1);
+  closeGap(item, place);
+  toastWithUndo("Article deleted", () => { ARTICLES.splice(index, 0, item); goBack(); });
+}
+
+/* Sync Now is one action for the whole app; the status bar of the area on
+   screen shows it, with no toast. */
+function syncNow() {
+  if (offline() || state.area !== "toread" || state.empty || state.instapaper !== "connected") return;
+  state.instapaper = "syncing";
+  renderSections();
+  window.setTimeout(() => {
+    if (state.instapaper !== "syncing") return;
+    state.instapaper = "connected";
+    INSTAPAPER.connected.status.detail = "just now";
+    renderSections();
+  }, 1200);
+}
+
+function dismissItem() {
+  moveSelection(1);
+  Mockup.toast("Item dismissed", { action: "Undo" });
+}
+
+/* The places that have a mockup of their own. */
+function openPreferences(query) {
+  const theme = Mockup.params.get("theme");
+  window.location.href = `preferences.html?${query}${theme ? `&theme=${theme}` : ""}`;
+}
+
+const COMMANDS = {
+  sync: syncNow,
+  accounts: () => openPreferences("page=accounts&instapaper=expired"),
+  preferences: () => openPreferences("page=accounts&instapaper=connected"),
+  shortcuts: () => openPreferences("dialog=shortcuts"),
+  find: () => Mockup.toast("The reader mockup has Find in Article"),
+  annotations: () => Mockup.toast("The annotations mockup has the panel"),
+  browser: () => Mockup.toast("Opened in the web browser"),
+  "copy-link": () => Mockup.toast("Link copied"),
+  move: openMove,
+  delete: deleteCurrent,
+  "rename-folder": openRename,
+  "delete-folder": deleteFolder,
+};
+
+function toggleFavorite() {
+  const item = findItem(state.selected[state.area]);
+  if (!item || !("fav" in item || state.area === "documents")) return;
+  item.fav = !item.fav;
+  renderSections();
+  renderList();
+  document.querySelectorAll("[data-reader-action='fav']").forEach((b) => {
+    b.setAttribute("aria-pressed", String(item.fav));
+    b.innerHTML = icon(item.fav ? "i-starred" : "i-star");
+  });
+}
+
+document.addEventListener("click", (event) => {
+  const t = event.target;
+  const area = t.closest("[data-area]");
+  if (area) return selectArea(area.dataset.area);
+
+  const expand = t.closest("[data-expand]");
+  if (expand) {
+    state.expanded[expand.dataset.expand] = !state.expanded[expand.dataset.expand];
+    return renderSections();
+  }
+  if (t.closest("[data-more-tags]")) {
+    state.showAllTags = !state.showAllTags;
+    return renderSections();
+  }
+  const section = t.closest("[data-section]");
+  if (section) return selectSection(section.dataset.section);
+
+  const row = t.closest("[data-item]");
+  if (row) return selectItem(row.dataset.item);
+
+  if (t.closest("#back-button, #list-back-button")) return Mockup.shell.back();
+  if (t.closest("#search-button")) return toggleSearch();
+
+  const action = t.closest("[data-reader-action]");
+  if (action) {
+    if (action.dataset.readerAction === "archive") archiveCurrent();
+    if (action.dataset.readerAction === "fav") toggleFavorite();
+    if (action.dataset.readerAction === "tags") renderTagsPopover();
+    if (action.dataset.readerAction === "keep") Mockup.toast("Saved to To Read", { action: "Undo" });
+    if (action.dataset.readerAction === "dismiss") dismissItem();
+    if (action.dataset.readerAction === "bookmark") Mockup.toast("Bookmark added", { action: "Undo" });
+    return;
+  }
+
+  const mock = t.closest("[data-mock]");
+  if (mock) {
+    if (mock.dataset.mock === "offline") $("offline-banner").classList.toggle("open");
+    if (mock.dataset.mock === "empty") state.empty = !state.empty;
+    return render();
+  }
+  const command = t.closest("[data-command]");
+  if (command && COMMANDS[command.dataset.command]) return COMMANDS[command.dataset.command]();
+
+  const move = t.closest("[data-move]");
+  if (move) {
+    Mockup.closePopovers();
+    return moveTo(findItem(state.selected.toread), move.dataset.move);
+  }
+  if (t.closest("#rename-confirm")) return renameFolder();
+
+  const removeTag = t.closest("[data-remove-tag]");
+  const addTag = t.closest("[data-add-tag]");
+  if (removeTag || addTag) {
+    const item = findItem(state.selected[state.area]);
+    if (!item.tags) item.tags = [];
+    if (removeTag) item.tags = item.tags.filter((x) => x !== removeTag.dataset.removeTag);
+    if (addTag && !item.tags.includes(addTag.dataset.addTag)) item.tags.push(addTag.dataset.addTag);
+    renderTagsPopover();
+    renderSections();
+    renderList();
+    return;
+  }
+
+  if (t.closest("#save-confirm, #save-local")) {
+    const local = !!t.closest("#save-local");
+    Mockup.closePopovers();
+    $("save-url").value = "";
+    Mockup.toast(local ? "Article saved in Lectern" : "Article saved", { action: "Undo" });
+  }
+});
+
+$("search-input").addEventListener("input", (event) => {
+  state.query = event.target.value;
+  renderList();
+});
+
+$("tag-input").addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  const value = event.target.value.trim().toLowerCase();
+  const item = findItem(state.selected[state.area]);
+  if (value && item) {
+    if (!item.tags) item.tags = [];
+    if (!item.tags.includes(value)) item.tags.push(value);
+    event.target.value = "";
+    renderTagsPopover();
+    renderSections();
+    renderList();
+  }
+});
+
+$("rename-name").addEventListener("keydown", (event) => { if (event.key === "Enter") renameFolder(); });
+
+/* A folder's menu: a secondary click, a long press or the Menu key. */
+document.addEventListener("contextmenu", (event) => {
+  const row = event.target.closest("[data-section^='folder-']");
+  if (!row) return;
+  event.preventDefault();
+  const rect = row.getBoundingClientRect();
+  openFolderMenu(row.dataset.section, event.clientX || rect.left + 40, event.clientY || rect.bottom);
+});
+
+/* Dragging an article onto a folder. While it moves, the folders that cannot
+   take it are dimmed, and they refuse the drop. */
+function markFolders(target) {
+  document.querySelectorAll("[data-section^='folder-']").forEach((row) => {
+    row.classList.toggle("no-drop", !!state.drag && !canTake(folderOf(row.dataset.section), state.drag));
+    row.classList.toggle("drop-target", !!state.drag && row === target && canTake(folderOf(row.dataset.section), state.drag));
+  });
+}
+const folderRow = (event) => event.target.closest && event.target.closest("[data-section^='folder-']");
+document.addEventListener("dragstart", (event) => {
+  const row = event.target.closest(".item-row[draggable]");
+  if (!row) return;
+  state.drag = findItem(row.dataset.item);
+  event.dataTransfer.setData("text/plain", state.drag.title);
+  event.dataTransfer.effectAllowed = "move";
+  row.classList.add("dragging");
+  markFolders(null);
+});
+document.addEventListener("dragover", (event) => {
+  const row = folderRow(event);
+  if (!state.drag) return;
+  markFolders(row);
+  if (row && canTake(folderOf(row.dataset.section), state.drag)) event.preventDefault();
+});
+document.addEventListener("drop", (event) => {
+  const row = folderRow(event);
+  if (!state.drag || !row) return;
+  event.preventDefault();
+  moveTo(state.drag, folderOf(row.dataset.section).id);
+});
+document.addEventListener("dragend", () => {
+  state.drag = null;
+  document.querySelectorAll(".item-row.dragging").forEach((row) => row.classList.remove("dragging"));
+  markFolders(null);
+});
+
+/* ?drag=<article>: the same, held still over the first folder. */
+function showDrag(id) {
+  state.drag = findItem(id);
+  const row = document.querySelector(`.item-row[data-item="${id}"]`);
+  const folders = [...document.querySelectorAll("[data-section^='folder-']")];
+  const target = folders.find((f) => canTake(folderOf(f.dataset.section), state.drag));
+  if (row) row.classList.add("dragging");
+  markFolders(target);
+  const rect = target.getBoundingClientRect();
+  const ghost = document.createElement("div");
+  ghost.className = "drag-icon article";
+  ghost.style.left = `${Math.round(rect.left + 60)}px`;
+  ghost.style.top = `${Math.round(rect.bottom - 10)}px`;
+  ghost.innerHTML = `${favicon(state.drag.source)}<span class="row-text"><span class="row-title">${esc(state.drag.title)}</span><span class="row-subtitle">${esc(SOURCES[state.drag.source].name)}</span></span>`;
+  $("shell").append(ghost);
+}
+
+/* Reading progress follows the scroll position, and the list row follows it. */
+$("reader-scroll").addEventListener("scroll", () => {
+  const el = $("reader-scroll");
+  const max = el.scrollHeight - el.clientHeight;
+  const fraction = max > 0 ? el.scrollTop / max : 0;
+  $("reader-progress").style.width = `${(fraction * 100).toFixed(1)}%`;
+  const item = findItem(state.selected[state.area]);
+  if (item && item.minutes && state.area !== "discover" && fraction > (item.progress || 0) && item.progress < 1) {
+    item.progress = fraction > 0.98 ? 1 : Math.round(fraction * 100) / 100;
+    const row = document.querySelector(`.item-row[data-item="${item.id}"] .item-footer`);
+    if (row) {
+      const fresh = document.createElement("div");
+      fresh.innerHTML = rowMarkup(item);
+      row.replaceWith(fresh.querySelector(".item-footer"));
+    }
+    $("reader-subtitle").textContent = remainingText(item);
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  const typing = event.target.matches("input, textarea");
+  if ((event.ctrlKey || event.altKey) && ["1", "2", "3", "4"].includes(event.key)) {
+    event.preventDefault();
+    return selectArea(AREA_ORDER[Number(event.key) - 1]);
+  }
+  if (event.ctrlKey && event.key.toLowerCase() === "f") {
+    event.preventDefault();
+    return toggleSearch(true);
+  }
+  if (event.key === "Escape" && $("search-bar").classList.contains("open") && !document.querySelector(".popover.open")) {
+    return toggleSearch(false);
+  }
+  if (event.altKey && event.key === "ArrowLeft") return Mockup.shell.back();
+  const open = (id) => {
+    event.preventDefault();
+    if (id === "tags-popover") renderTagsPopover();
+    Mockup.openPopover(id);
+  };
+  if (event.key === "F10") return open("main-menu");
+  if (event.ctrlKey && event.key === "r") { event.preventDefault(); return syncNow(); }
+  if (event.ctrlKey && event.key === "n" && state.area === "toread") return open("save-popover");
+  if (event.ctrlKey && event.key === "z" && !typing) return undoLast();
+  const links = { o: "browser", l: "copy-link" }[event.ctrlKey && event.key];
+  if (links && findItem(state.selected[state.area]) && ["article", "feed"].includes(currentArea().kind)) {
+    event.preventDefault();
+    return COMMANDS[links]();
+  }
+  if (typing || event.ctrlKey || event.metaKey || event.altKey || document.querySelector(".popover.open")) return;
+  const feed = state.area === "discover";
+  if (event.key === "j") moveSelection(1);
+  if (event.key === "k") moveSelection(-1);
+  if (event.key === "a") archiveCurrent();
+  if (event.key === "l" && !feed) toggleFavorite();
+  if (event.key === "t" && ["toread", "documents"].includes(state.area)) open("tags-popover");
+  if (event.key === "r" && !feed) open("reading-popover");
+  if (event.key === "s" && feed) Mockup.toast("Saved to To Read", { action: "Undo" });
+  if (event.key === "x" && feed) dismissItem();
+  // In the list, Enter opens the article or, beside it, goes to its text.
+  const row = event.target.closest(".item-row");
+  if (event.key === "Enter" && row) {
+    selectItem(row.dataset.item);
+    $("reader-scroll").focus({ preventScroll: true });
+  }
+  // With the focus in the sections, Del would be read as Delete Folder.
+  if (event.key === "Delete" && !event.target.closest("#sidebar")) deleteCurrent();
+});
+
+/* ===========================================================================
+ * Start, from the URL (see the comment at the top of this file).
+ * ======================================================================== */
+
+(function start() {
+  const p = Mockup.params;
+  if (AREAS[p.get("area")]) state.area = p.get("area");
+  if (p.get("section")) state.section[state.area] = p.get("section");
+  if (p.get("item")) state.selected[state.area] = p.get("item");
+  if (p.get("state") === "empty") state.empty = true;
+  if (INSTAPAPER[p.get("instapaper")]) state.instapaper = p.get("instapaper");
+  if (p.get("banner") === "offline") $("offline-banner").classList.add("open");
+  const empty = { inbox: (a) => placeOf(a) === "inbox" && putIn(a, "archive"), archive: (a) => placeOf(a) === "archive" && putIn(a, "inbox"), favorites: (a) => { a.fav = false; } }[p.get("emptied")];
+  if (empty) ARTICLES.forEach(empty);
+  render();
+  if (p.get("search") !== null) {
+    $("search-bar").classList.add("open");
+    $("search-button").setAttribute("aria-pressed", "true");
+    $("search-input").value = p.get("search");
+    state.query = p.get("search");
+    renderList();
+  }
+  if (p.get("page") === "sections") Mockup.shell.showItems(false);
+  if (p.get("page") === "reader") Mockup.shell.showContent(true);
+  if (p.get("sidebar") === "open" || p.get("sidebar") === "shown") Mockup.shell.setSidebar(true);
+  if (p.get("sidebar") === "hidden") Mockup.shell.setSidebar(false);
+  if (p.get("toast") === "archived") Mockup.toast("Article archived", { action: "Undo", sticky: true });
+  if (p.get("popover") === "tags-popover") renderTagsPopover();
+  window.addEventListener("load", () => {
+    const row = document.querySelector(`[data-section="${p.get("menu")}"]`);
+    if (row) openFolderMenu(p.get("menu"), row.getBoundingClientRect().left + 90, row.getBoundingClientRect().bottom - 8);
+    if (p.get("popover") === "folder-popover") openMove();
+    if (p.get("savemenu") === "open") Mockup.toggleSplitMenu("save-menu", true);
+    if (p.get("drag")) showDrag(p.get("drag"));
+  });
+  if (p.get("scroll")) {
+    window.addEventListener("load", () => {
+      const el = $("reader-scroll");
+      el.scrollTop = Number(p.get("scroll")) * (el.scrollHeight - el.clientHeight);
+      el.dispatchEvent(new Event("scroll"));
+    });
+  }
+})();
+</script>
+</body>
+</html>

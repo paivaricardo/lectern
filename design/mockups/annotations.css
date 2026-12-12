@@ -1,0 +1,849 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ricardo Paiva
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/*
+ * Lectern design mockups: annotations (TAR-025)
+ * =============================================
+ *
+ * Highlights, the note marker, notes beside the text, the selection and
+ * annotation popovers, the annotations panel and the rich note editor.
+ * Load it after base.css; it uses base.css's tokens and components and
+ * changes none of them.
+ *
+ * Sections 1 to 4 are reader content: in the app they live in the reader's
+ * WebView (foliate-js overlays and Lectern's reader stylesheet), so the
+ * reader mockups can take them as they are. They only need the reader
+ * tokens of base.css (--reader-bg, --reader-fg, --reader-font-family) and
+ * the data-color attribute on each piece. Sections 5 to 10 are GTK widgets.
+ *
+ * Index
+ *    1. Highlights                           (foliate-js overlays)
+ *    2. The note marker                      (reader content)
+ *    3. Notes beside the text                (reader content, wide)
+ *    4. Note previews                        (blocks in small; reader and GTK)
+ *    5. Swatches and the annotation bar      (GtkPopover: selection, highlight)
+ *    6. The reader split                     (AdwOverlaySplitView, end side)
+ *    7. The annotations panel                (AdwToolbarView + GtkListView)
+ *    8. The note editor                      (the content of an AdwDialog)
+ *    9. Sketch block                         (GtkDrawingArea + GtkGestureStylus)
+ *   10. Mind map block                       (custom widget)
+ *   11. Mockup only: the color specimen
+ *
+ * The five highlight colors, the dialog and the Look Up popover are in
+ * base.css (sections 23, 25 and 26), shared with the reader mockup.
+ */
+
+/* Notes beside the text: their column and the gap to the text; then the
+   panel's width beside the reader. */
+:root {
+  --margin-note-width: 264px;
+  --annotations-width: 340px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 1. Highlights
+ *
+ * foliate-js draws a highlight as one rectangle per line box of the range,
+ * under the text. Here a <mark> per text run does the same; the fragments
+ * of a mark that breaks across lines each get the radius (clone).
+ *
+ * Where two highlights overlap, only the newest is drawn: two fills on top
+ * of each other would be too dark or too light for the text. A segment that
+ * hides older ones lists them in data-under; .joins-start and .joins-end
+ * square the corners where a highlight goes on into the next segment.
+ *
+ * States: .active (hovered, focused, or its note is focused) adds a 2 px
+ * underline of the ink; .flash pulses once when the panel jumps to it.
+ * ------------------------------------------------------------------------ */
+
+.hl {
+  background: var(--hl);
+  color: inherit;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: box-shadow var(--duration) var(--ease);
+}
+.hl.joins-start { border-start-start-radius: 0; border-end-start-radius: 0; }
+.hl.joins-end { border-start-end-radius: 0; border-end-end-radius: 0; }
+.hl:focus { outline: none; }
+.hl.active { box-shadow: inset 0 -2px var(--hl-ink); }
+.hl.flash { animation: hl-flash 1.4s var(--ease); }
+@keyframes hl-flash {
+  0%, 60% { box-shadow: inset 0 -2px var(--hl-ink), 0 0 0 3px var(--hl); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl.flash { animation: none; box-shadow: inset 0 -2px var(--hl-ink); }
+}
+
+/* A fresh selection waiting for a color: the browser's own selection color
+   stands in for WebKit's. */
+.hl-pending { background: color-mix(in srgb, var(--accent-bg-color) 30%, transparent); border-radius: 3px; }
+
+/* ---------------------------------------------------------------------------
+ * 2. The note marker
+ *
+ * A 20 px tab in the right margin of the text, on the first line of a
+ * highlight that has a note, in the highlight's fill with a hairline of its
+ * ink. It shows wherever the notes are not beside the text (popover mode),
+ * is a button (Tab reaches it; Enter opens the note) and grows an ink ring
+ * when its highlight is active. Two markers on one line stack downwards.
+ *
+ *   <button class="note-marker" data-color="blue" style="top: 412px"
+ *           title="Open the Annotation (Enter)" aria-label="Blue note on “…”">
+ *     <svg class="icon"><use href="#i-note-marker"/></svg></button>
+ * ------------------------------------------------------------------------ */
+
+/* The reader's margin (Reading Settings: 12 to 72 px) holds the marker. */
+.reader-page { position: relative; }
+.reader-page:focus { outline: none; }
+.measure-probe { position: absolute; visibility: hidden; width: var(--reader-measure); height: 0; }
+
+.note-marker {
+  position: absolute;
+  right: calc(var(--reader-margin) - 22px); /* 2 px after the text */
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--hl);
+  color: var(--reader-fg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hl-ink) 70%, transparent);
+  transition: box-shadow var(--duration) var(--ease);
+}
+.note-marker .icon { width: 12px; height: 12px; }
+.note-marker:hover,
+.note-marker.active { box-shadow: inset 0 0 0 2px var(--hl-ink); }
+.margin-mode .note-marker { display: none; }
+/* A margin under 24 px has no room for the glyph: the marker becomes a 6 px
+   tab of the ink, and its whole strip of margin takes the click. */
+.tight .note-marker {
+  right: 2px;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--hl-ink);
+  box-shadow: none;
+}
+.tight .note-marker::after { content: ""; position: absolute; inset: -4px -2px -4px -4px; }
+.tight .note-marker .icon { display: none; }
+.tight .note-marker:hover,
+.tight .note-marker.active { box-shadow: 0 0 0 2px color-mix(in srgb, var(--hl-ink) 45%, transparent); }
+
+/* ---------------------------------------------------------------------------
+ * 3. Notes beside the text
+ *
+ * When the text column, its margins and the notes fit in the reader (903 px
+ * with the defaults; annotations.js adds it up), the notes leave their
+ * popovers and sit in a column to the right of the text, each at the height of its
+ * highlight's first line, pushed down when it would overlap the one above.
+ * The text column keeps its measure; the pair (text and notes) is centered
+ * in the reader. A note is typeset as marginalia, not a card: small UI
+ * text, a 3 px rule of the highlight's ink, no box until hovered.
+ *
+ *   <div class="reader-layout margin-mode">
+ *     <article class="reader-page">...</article>
+ *     <div class="margin-notes">
+ *       <button class="margin-note" data-color="blue" style="top: 412px">
+ *         <div class="note-preview">...</div></button>
+ *     </div>
+ *   </div>
+ * ------------------------------------------------------------------------ */
+
+.reader-layout {
+  position: relative;
+  font-size: var(--reader-font-size);
+}
+.margin-notes { display: none; }
+
+.reader-layout.margin-mode {
+  display: grid;
+  grid-template-columns: calc(var(--reader-measure) + 2 * var(--reader-margin)) var(--margin-note-width);
+  column-gap: 12px;
+  justify-content: center;
+  align-items: start;
+}
+.reader-layout.margin-mode > .reader-page { margin: 0; max-width: none; }
+.reader-layout.margin-mode > .margin-notes {
+  display: block;
+  position: relative;
+  align-self: stretch;
+}
+
+.margin-note {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  display: block;
+  padding: 3px 10px 5px 14px;
+  border: 0;
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  background: transparent;
+  color: var(--reader-fg);
+  font-family: var(--font-family);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: start;
+  box-shadow: inset 3px 0 var(--hl-ink);
+  transition: background var(--duration) var(--ease);
+}
+.margin-note:hover,
+.margin-note.active { background: color-mix(in srgb, var(--hl) 35%, transparent); }
+.margin-note > .note-preview { max-height: 280px; overflow: hidden; }
+/* Beside the text, thumbnails keep to 132 px of height. */
+.margin-note .block-thumb { width: fit-content; max-width: 100%; }
+.margin-note .block-thumb > svg { width: auto; max-width: 100%; height: 132px; }
+.margin-note.clipped > .note-preview {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. Note previews
+ *
+ * A note's blocks in small, read-only: rendered Markdown, and thumbnails of
+ * images, sketches and mind maps. Used beside the text, in the annotation
+ * popover and (shorter) in the panel's rows.
+ * ------------------------------------------------------------------------ */
+
+.note-preview { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+.md { overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p { margin: 0 0 0.55em; }
+.md ul, .md ol { margin: 0 0 0.55em; padding-left: 1.3em; }
+.md li + li { margin-top: 0.15em; }
+.md h3 { margin: 0 0 0.35em; font-size: 1.05em; font-weight: 700; }
+.md blockquote {
+  margin: 0 0 0.55em;
+  padding-left: 0.8em;
+  border-left: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  opacity: 0.85;
+}
+.md code {
+  font-family: var(--monospace-font-family);
+  font-size: 0.92em;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.md a { color: var(--accent-color); }
+
+/* A thumbnail of an image, sketch or mind map. Sketches and maps sit on a
+   faint paper tint, so their edge shows on any surface. */
+.block-thumb {
+  position: relative;
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.block-thumb > svg { display: block; width: 100%; height: auto; }
+.block-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent);
+  pointer-events: none;
+}
+.block-caption { margin-top: -3px; font-size: 92%; opacity: var(--dim-opacity); }
+
+/* ---------------------------------------------------------------------------
+ * 5. Swatches and the annotation bar
+ *
+ * The popover over a selection (and over a highlight): five color swatches,
+ * then icon buttons. One widget, three uses:
+ *   selection   swatches; Add Note, Copy, Look Up; Copy Quote, Search the
+ *               Web (the same bar as in the reader mockup)
+ *   highlight   the note (if any) on top; swatches with the current one
+ *               checked; Add Note or Edit Note, Copy Passage, Delete
+ *               Annotation
+ *   reattach    one suggested button, "Reattach Here", and Cancel
+ * A swatch is a 34 px round button with a 20 px dot of the ink.
+ * ------------------------------------------------------------------------ */
+
+.annotation-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.annotation-bar > .bar-separator,
+.filter-bar > .bar-separator {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 5px;
+  background: color-mix(in srgb, currentColor var(--border-opacity), transparent);
+}
+.annotation-bar .button { background: transparent; }
+.annotation-bar .button:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.annotation-bar .button.suggested { background: var(--accent-bg-color); }
+
+.swatches { display: flex; gap: 0; }
+.swatch {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  transition: background var(--duration) var(--ease);
+}
+.swatch::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--hl-dot, var(--hl-ink));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hl-ink) 88%, black);
+}
+.swatch:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+/* The current color: a ring and a check, so it never depends on color. */
+.swatch[aria-checked="true"]::before,
+.swatch[aria-pressed="true"]::before {
+  box-shadow: 0 0 0 2px var(--popover-bg-color, var(--window-bg-color)), 0 0 0 4px var(--hl-ink);
+}
+.swatch[aria-checked="true"]::after,
+.swatch[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: rgb(0 0 6 / 80%);
+  clip-path: var(--check-shape);
+}
+/* At least 3:1 with the dot: Blue and Pink are darker in the light style. */
+.swatch:is([data-color="blue"], [data-color="pink"]):is([aria-checked="true"], [aria-pressed="true"])::after { background: light-dark(white, rgb(0 0 6 / 80%)); }
+.swatch[data-color="purple"]:is([aria-checked="true"], [aria-pressed="true"])::after { background: white; }
+.swatch.small { width: 28px; height: 28px; }
+.swatch.small::before { width: 16px; height: 16px; }
+.swatch.small[aria-pressed="true"]::after { width: 12px; height: 12px; }
+
+/* Ten buttons fit a 360 px window with tighter swatches and separators. */
+@media (width <= 500px) {
+  #selection-bar .swatch { width: 28px; }
+  #selection-bar > .bar-separator { margin: 0 1px; }
+  #selection-bar { gap: 0; }
+}
+
+/* The annotation popover: the note on top, the bar below. */
+.annotation-popover { width: min(360px, calc(100vw - 24px)); padding: 6px; }
+.annotation-popover .popover-note {
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  overflow: auto;
+  margin: 0 0 6px;
+  padding: 8px 10px 10px 14px;
+  border: 0;
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  background: transparent;
+  text-align: start;
+  font-size: 13.5px;
+  line-height: 1.45;
+  box-shadow: inset 3px 0 var(--hl-ink);
+}
+.annotation-popover .popover-note:hover { background: color-mix(in srgb, currentColor 5%, transparent); }
+.annotation-popover .popover-note[hidden] + .menu-separator { display: none; }
+.annotation-popover .menu-separator { margin: 0 -6px 6px; }
+.annotation-popover .annotation-bar { justify-content: space-between; }
+.popover-heading { margin: 4px 6px 10px; font-weight: 700; }
+
+/* ---------------------------------------------------------------------------
+ * 6. The reader split
+ *
+ * The reader pane becomes an AdwOverlaySplitView with the sidebar at the
+ * end: the reader is its content, the annotations panel its sidebar. An
+ * AdwBreakpointBin around it decides by the split view's own width, not the
+ * window's:
+ *   960 sp or more    the panel sits beside the reader (.pinned)
+ *   less              the panel slides over the reader (collapsed), with
+ *                     the dimming; Esc or a click on the dimming closes it
+ * Colors, as libadwaita paints them: beside the reader, a sidebar pane
+ * inside the list's content pane takes the secondary sidebar color; over
+ * it, an overlay pane takes the window color.
+ *
+ *   <main class="shell-reader reader-split pinned panel-open">
+ *     <div class="reader-main reader-pane toolbar-view">...</div>
+ *     <div class="annotations-dimming"></div>
+ *     <aside class="annotations-pane toolbar-view">...</aside>
+ *   </main>
+ * ------------------------------------------------------------------------ */
+
+.reader-split {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.reader-split > .reader-main { flex: 1; min-width: 0; height: 100%; }
+.reader-split > .annotations-pane {
+  flex: none;
+  width: var(--annotations-width);
+  height: 100%;
+  display: none;
+  background: var(--secondary-sidebar-bg-color);
+  color: var(--secondary-sidebar-fg-color);
+  box-shadow: inset 1px 0 var(--secondary-sidebar-border-color);
+  --banner-surface: var(--secondary-sidebar-bg-color);
+}
+.reader-split.panel-open > .annotations-pane { display: flex; }
+.annotations-dimming { display: none; }
+/* Under 400 sp the panel gives up 40, to keep some of the page in sight. */
+@media (width < 400px) { :root { --annotations-width: 300px; } }
+
+/* Collapsed: the panel is an overlay from the end edge. */
+.reader-split:not(.pinned) > .annotations-pane {
+  display: flex;
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--annotations-width);
+  background: var(--window-bg-color);
+  color: var(--window-fg-color);
+  --banner-surface: var(--window-bg-color);
+  box-shadow: 0 0 0 1px rgb(0 0 6 / 3%), -4px 0 16px rgb(0 0 6 / 10%);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform var(--duration-slide) var(--ease-slide), visibility 0s linear var(--duration-slide);
+}
+.reader-split:not(.pinned).panel-open > .annotations-pane {
+  transform: none;
+  visibility: visible;
+  transition: transform var(--duration-slide) var(--ease-slide);
+}
+.reader-split:not(.pinned) > .annotations-dimming {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  background: var(--shade-color);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-slide) var(--ease);
+}
+.reader-split:not(.pinned).panel-open > .annotations-dimming { opacity: 1; pointer-events: auto; }
+
+/* Window buttons sit in whichever header is at the top right. */
+.reader-split.pinned.panel-open .reader-main .window-controls { display: none; }
+.reader-split.pinned .annotations-pane .overlay-only { display: none; }
+
+/* The reattach banner sits on the reader. */
+.reader-main .banner { --banner-surface: var(--reader-bg); }
+
+/* ---------------------------------------------------------------------------
+ * 7. The annotations panel
+ *
+ *   header      AdwHeaderBar: "Annotations" and a count; Search, the panel
+ *               menu (sort, export); Hide Annotations when it is an overlay
+ *   filter bar  five color toggles (none pressed = all colors) and a type
+ *               menu button (All Types, Highlights Only, With Notes, then
+ *               one entry per block type)
+ *   list        GtkListView, .navigation-sidebar: rows in reading order,
+ *               under the article's headings; then "Not Found"
+ *
+ * A row: the passage in the reading face, highlighted in its color (three
+ * lines at most); the note's first text, dimmed (two lines); thumbnails of
+ * its other blocks; a footer with the color's name, the date and, when it
+ * did not sync, why. Its menu button sits at the top right.
+ * ------------------------------------------------------------------------ */
+
+.filter-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px 8px 10px;
+}
+.filter-bar > .spacer { flex: 1; }
+.filter-bar .type-button { gap: 4px; padding: 0 6px 0 10px; font-weight: 400; }
+.filter-bar .type-button .icon { opacity: var(--dim-opacity); }
+.filter-bar .type-button.filtered { font-weight: 700; }
+
+.annotation-list { display: flex; flex-direction: column; padding: 4px 0 18px; }
+.annotation-list .list-header { display: flex; align-items: center; gap: 6px; margin: 14px 20px 4px; }
+.annotation-list .list-header:first-child { margin-top: 4px; }
+.annotation-list .list-header .icon { width: 14px; height: 14px; }
+.annotation-list .list-header.warning { color: var(--warning-color); opacity: 1; }
+
+.annotation-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 6px 2px;
+  padding: 9px 40px 9px 12px;
+  border-radius: var(--radius-m);
+  transition: background var(--duration) var(--ease);
+  user-select: none;
+}
+.annotation-row:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.annotation-row[aria-selected="true"] { background: color-mix(in srgb, currentColor 10%, transparent); }
+.annotation-row > .row-menu { position: absolute; top: 6px; right: 6px; }
+
+.annotation-row .quote {
+  font-family: var(--reader-font-family);
+  font-size: 15px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.annotation-row .note-text {
+  font-size: 13px;
+  line-height: 1.4;
+  opacity: 0.78;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.annotation-row .note-text p { display: inline; margin: 0; }
+.annotation-row .thumbs { display: flex; gap: 6px; }
+.annotation-row .thumbs > .block-thumb { width: 84px; flex: none; }
+.annotation-row .thumbs > .block-thumb > svg { aspect-ratio: 4 / 3; height: auto; }
+.annotation-row .row-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 82%;
+  font-variant-numeric: tabular-nums;
+}
+.annotation-row .row-footer > .local .icon { width: 12px; height: 12px; }
+.annotation-row .row-footer > .spacer { flex: 1; }
+.annotation-row .row-footer > .date,
+.annotation-row .row-footer > .color-name { opacity: var(--dim-opacity); }
+.annotation-row .row-footer > .local { display: inline-flex; opacity: var(--dim-opacity); }
+
+.annotation-row.reattaching { box-shadow: inset 0 0 0 2px var(--accent-color); }
+.annotation-row .row-footer > .reattaching-label { font-weight: 700; color: var(--accent-color); }
+
+/* Not found: the passage is no longer in the text. It keeps its color as a
+   rule, not as a highlight (there is nothing to highlight). */
+.annotation-row.not-found .quote {
+  padding-left: 9px;
+  box-shadow: inset 3px 0 color-mix(in srgb, var(--hl-ink) 60%, transparent);
+  opacity: 0.72;
+}
+.not-found-note {
+  margin: 0 20px 8px;
+  font-size: 82%;
+  line-height: 1.4;
+  opacity: var(--dim-opacity);
+}
+
+.annotation-search { padding: 0 8px 8px; }
+.annotation-search > .entry { max-width: none; }
+
+/* The row menu: a swatch row on top of a GtkPopoverMenu (a custom child). */
+.row-menu-popover .swatches { justify-content: space-between; padding: 0 4px 6px; }
+
+/* ---------------------------------------------------------------------------
+ * 8. The note editor
+ *
+ *   header      Undo and Redo, for the whole note; "Note" and when it was
+ *               made; the note menu and Close
+ *   passage     the highlighted passage in the reading face, its color, and
+ *               the sync line when some blocks stay in Lectern
+ *   blocks      in order; each with a slim header (kind, Move Up, Move
+ *               Down, the block menu) and its editor
+ *   bottom bar  Add: Text, Image, Sketch, Mind Map
+ * Changes are saved as they are made; there is no Save button.
+ * ------------------------------------------------------------------------ */
+
+.editor-content { padding: 0 18px 24px; }
+
+.editor-passage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 0 18px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+.editor-passage > .quote {
+  margin: 0;
+  padding-left: 14px;
+  font-family: var(--reader-font-family);
+  font-size: 17px;
+  line-height: 1.55;
+  box-shadow: inset 3px 0 var(--hl-ink);
+}
+.editor-passage > .passage-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.editor-passage > .passage-tools > .sync-note {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 82%;
+  line-height: 1.35;
+  opacity: var(--dim-opacity);
+}
+
+.blocks { display: flex; flex-direction: column; gap: 18px; padding-top: 18px; }
+.block { display: flex; flex-direction: column; gap: 6px; }
+.block-header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+}
+.block-header > .kind {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 82%;
+  font-weight: 700;
+  opacity: var(--dim-opacity);
+}
+.block-header > .kind .icon { width: 14px; height: 14px; }
+.block-header .button:not(:disabled) { opacity: 0.7; }
+.block-header .button:not(:disabled):hover { opacity: 1; }
+.block.focused > .block-header > .kind { opacity: 0.85; }
+
+/* Text: rendered when not focused; when focused, a GtkTextView with the
+   source in the UI's text face and the Markdown marks dimmed. */
+.text-block .md {
+  padding: 8px 12px;
+  margin: -2px 0;
+  border-radius: var(--radius-m);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.text-block .md:hover { background: color-mix(in srgb, currentColor 4%, transparent); }
+.md-editor {
+  position: relative;
+  border-radius: var(--radius-l);
+  background: var(--view-bg-color);
+  color: var(--view-fg-color);
+  box-shadow: var(--shadow-card);
+}
+.md-editor:focus-within { outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent); outline-offset: -2px; }
+.md-source {
+  min-height: calc(3 * 1.5em + 22px);
+  margin: 0;
+  padding: 10px 12px 12px;
+  font-family: var(--font-family);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+  outline: none;
+  caret-color: var(--accent-color);
+}
+.md-source:empty::before { content: attr(data-placeholder); opacity: var(--dim-opacity); }
+.syn-mark { opacity: 0.45; }
+.syn-heading { font-weight: 800; }
+.syn-strong { font-weight: 700; }
+.syn-em { font-style: italic; }
+.syn-code { font-family: var(--monospace-font-family); font-size: 0.92em; color: light-dark(#a51d2d, #ffa348); }
+.syn-link { color: var(--accent-color); }
+.syn-list { color: var(--accent-color); font-weight: 700; }
+.md-hint { font-size: 82%; opacity: var(--dim-opacity); padding: 0 2px; }
+
+/* Image: the picture at its own ratio (at most 360 px tall), a caption
+   entry, Replace and Open. */
+.image-block figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.image-block .picture {
+  position: relative;
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+.image-block .picture > svg { display: block; width: 100%; height: auto; max-height: 360px; }
+.image-block .caption-row { display: flex; gap: 6px; }
+.image-block .caption-row > .entry { flex: 1; }
+/* An empty image block: a drop target. */
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 18px;
+  border-radius: var(--radius-l);
+  border: 2px dashed color-mix(in srgb, currentColor 20%, transparent);
+  text-align: center;
+}
+.drop-zone .icon.large { opacity: var(--dim-opacity); }
+.drop-zone p { margin: 0; line-height: 1.4; opacity: var(--dim-opacity); }
+
+/* The add bar at the bottom of the dialog. */
+.add-bar { justify-content: center; gap: 6px; }
+.add-bar > .label { font-size: 82%; font-weight: 700; opacity: var(--dim-opacity); margin-right: 6px; }
+.add-bar .button { font-weight: 400; }
+@media (width <= 660px) {
+  .add-bar > .label { display: none; }
+  .add-bar .button { flex: 1; flex-direction: column; gap: 2px; padding: 4px 2px; font-size: 75%; font-weight: 700; }
+}
+
+/* ---------------------------------------------------------------------------
+ * 9. Sketch block
+ *
+ * A drawing canvas tied to the passage (not ink over the text). Tools: Pen
+ * and Eraser; four inks (Ink, which follows the style, Blue, Red, Green);
+ * three widths. Strokes keep the pen's pressure; a mouse
+ * draws at a steady middle pressure. Paper: the view color with a 24 px dot
+ * grid; 4:3 by default.
+ * ------------------------------------------------------------------------ */
+
+.sketch-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.sketch-tools > .spacer { flex: 1; }
+.sketch-tools .toggle-group > button { min-width: 32px; padding: 0 6px; }
+.ink-swatches { display: flex; }
+.ink-swatch { --hl-ink: currentColor; }
+.ink-swatch[data-ink="ink"] { --hl-ink: var(--view-fg-color); }
+.ink-swatch[data-ink="blue"] { --hl-ink: var(--sketch-blue); }
+.ink-swatch[data-ink="red"] { --hl-ink: var(--sketch-red); }
+.ink-swatch[data-ink="green"] { --hl-ink: var(--sketch-green); }
+.ink-swatch[aria-pressed="true"]::after { background: var(--dialog-bg-color); }
+.width-dot { display: block; border-radius: 50%; background: currentColor; }
+
+:root {
+  --sketch-blue: light-dark(#1c71d8, #62a0ea);
+  --sketch-red: light-dark(#c01c28, #f66151);
+  --sketch-green: light-dark(#26a269, #57e389);
+}
+
+.sketch-canvas {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-l);
+  background-color: var(--view-bg-color);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--view-fg-color) 18%, transparent) 1px, transparent 1.4px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
+  color: var(--view-fg-color);
+  box-shadow: var(--shadow-card);
+  touch-action: none;
+  cursor: crosshair;
+  overflow: hidden;
+}
+.sketch-canvas.erasing { cursor: cell; }
+.sketch-canvas > svg { display: block; width: 100%; height: 100%; }
+.sketch-tools > .bar-separator {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
+  background: color-mix(in srgb, currentColor var(--border-opacity), transparent);
+}
+/* Narrow: the tools stay on one row. */
+@media (width <= 660px) {
+  .sketch-tools { flex-wrap: nowrap; gap: 2px; }
+  .sketch-tools > .bar-separator { display: none; }
+  .sketch-tools .toggle-group > button { min-width: 28px; padding: 0 4px; }
+  .sketch-tools > .ink-swatches { margin: 0 4px; }
+}
+/* A stroke is a filled outline whose width follows the pressure. Ink is
+   stored as a name, not a color, so it follows the style and the page. */
+.stroke { fill: currentColor; stroke: none; }
+.stroke[data-ink="blue"] { fill: var(--sketch-blue); }
+.stroke[data-ink="red"] { fill: var(--sketch-red); }
+.stroke[data-ink="green"] { fill: var(--sketch-green); }
+
+/* ---------------------------------------------------------------------------
+ * 10. Mind map block
+ *
+ * A tree that grows to the right. The root takes the highlight's color;
+ * the other nodes are quiet pills joined by curves. Keyboard first: Tab
+ * adds a child, Enter a sibling, Delete removes, the arrows move between
+ * nodes, typing renames; a node dragged onto another becomes its child.
+ * ------------------------------------------------------------------------ */
+
+.mindmap-tools { display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
+.mindmap-tools > .spacer { flex: 1; }
+.mindmap-tools > .hint { font-size: 82%; opacity: var(--dim-opacity); margin-right: 4px; }
+
+.mindmap {
+  position: relative;
+  min-height: 220px;
+  border-radius: var(--radius-l);
+  background: var(--view-bg-color);
+  color: var(--view-fg-color);
+  box-shadow: var(--shadow-card);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.mindmap > .mindmap-stage { position: relative; }
+.mindmap > .mindmap-stage > svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.mindmap-link { fill: none; stroke: color-mix(in srgb, currentColor 28%, transparent); stroke-width: 1.5px; }
+.mindmap-node {
+  position: absolute;
+  max-width: 200px;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, currentColor 7%, var(--view-bg-color));
+  font-size: 13.5px;
+  line-height: 1.3;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  user-select: none;
+  touch-action: none;
+}
+.mindmap-node.root { font-weight: 700; background: var(--hl); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hl-ink) 60%, transparent); }
+.mindmap-node.selected { outline-color: color-mix(in srgb, var(--accent-color) 70%, transparent); }
+.mindmap-node[contenteditable="true"] { cursor: text; user-select: text; text-overflow: clip; }
+.mindmap-node.drop-target { outline: 2px dashed var(--accent-color); }
+.mindmap-node.dragging { opacity: 0.5; }
+
+/* Mind map thumbnails (SVG). */
+.mm-thumb-node { fill: color-mix(in srgb, currentColor 9%, transparent); }
+.mm-thumb-root { fill: var(--hl); stroke: var(--hl-ink); stroke-width: 0.8; }
+.mm-thumb-text { fill: currentColor; font-family: var(--font-family); font-size: 11px; }
+.mm-thumb-link { fill: none; stroke: color-mix(in srgb, currentColor 30%, transparent); stroke-width: 1.2; }
+
+/* ---------------------------------------------------------------------------
+ * 11. Mockup only: the color specimen
+ *
+ * The five colors on the five reading backgrounds, with the contrast of the
+ * text on the fill and of the fill on the page, computed by the page from
+ * the colors the browser draws.
+ * ------------------------------------------------------------------------ */
+
+.specimen { padding: 0 18px 18px; display: flex; flex-direction: column; gap: 12px; }
+.specimen > p { margin: 0; line-height: 1.4; opacity: var(--dim-opacity); }
+.specimen-row {
+  display: grid;
+  grid-template-columns: 70px repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  align-items: stretch;
+}
+.specimen-row > .bg-name { align-self: center; font-size: 82%; font-weight: 700; }
+.specimen-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 8px;
+  border-radius: var(--radius-m);
+  background: var(--reader-bg);
+  color: var(--reader-fg);
+  box-shadow: inset 0 0 0 1px rgb(0 0 6 / 8%);
+}
+.specimen-cell > .sample { font-family: var(--reader-font-family); font-size: 15px; line-height: 1.5; }
+.specimen-cell > .ratios { font-family: var(--font-family); font-size: 11px; line-height: 1.35; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.specimen-head { display: grid; grid-template-columns: 70px repeat(5, minmax(0, 1fr)); gap: 6px; font-size: 82%; font-weight: 700; }
+.specimen-head > span { display: flex; align-items: center; gap: 6px; }
+.specimen-head .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--hl-dot, var(--hl-ink)); }

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Lectern app icon, option C: an article page on a reading easel. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- legs -->
+  <g fill="none" stroke="#613583" stroke-width="8" stroke-linecap="round">
+    <path d="M 38 96 L 28 112"/>
+    <path d="M 90 96 L 100 112"/>
+  </g>
+
+  <!-- back plate -->
+  <rect x="24" y="10" width="80" height="84" rx="6" fill="#9141ac"/>
+  <rect x="30" y="10" width="68" height="2" fill="#c061cb"/>
+
+  <!-- page -->
+  <rect x="30" y="16" width="68" height="74" rx="2" fill="#ffffff"/>
+  <rect x="38" y="24" width="38" height="6" rx="3" fill="#3d3846"/>
+  <rect x="36" y="51" width="56" height="16" rx="2" fill="#f6d32d"/>
+  <g fill="#c0bfbc">
+    <rect x="38" y="38" width="52" height="3" rx="1.5"/>
+    <rect x="38" y="46" width="52" height="3" rx="1.5"/>
+    <rect x="38" y="54" width="52" height="3" rx="1.5" fill="#9a9996"/>
+    <rect x="38" y="62" width="52" height="3" rx="1.5" fill="#9a9996"/>
+    <rect x="38" y="70" width="52" height="3" rx="1.5"/>
+    <rect x="38" y="78" width="32" height="3" rx="1.5"/>
+  </g>
+
+  <!-- lip -->
+  <rect x="20" y="90" width="88" height="12" rx="4" fill="#613583"/>
+  <rect x="20" y="86" width="88" height="12" rx="4" fill="#813d9c"/>
+  <rect x="24" y="86" width="80" height="2" fill="#c061cb"/>
+</svg>

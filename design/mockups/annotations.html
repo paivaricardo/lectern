@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!--
+  Lectern: the annotations mockup (TAR-025).
+
+  Highlights in five colors, the note marker in the margin, notes beside the
+  text on a wide reader and in a popover on a narrow one, the annotations
+  panel (reading order, filters by color and type, the "not found" ones),
+  and the rich note editor with its four blocks: text (Markdown), image,
+  sketch and mind map. Built on the shell of TAR-022; plain HTML, CSS and
+  JS, opened straight from disk. All content is made up.
+
+  Select any text in the article to highlight it. The behaviour lives in
+  annotations.js, which lists the URL parameters at its top.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lectern annotations mockup</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="annotations.css">
+<style>
+  #reader-scroll { display: flex; flex-direction: column; }
+</style>
+</head>
+<body>
+
+<script src="icons.js"></script>
+
+<div class="window shell show-items show-content" id="shell">
+
+  <!-- The sections pane, drawn statically (the shell mockup has the live
+       one). -->
+  <aside class="shell-sidebar sidebar-pane toolbar-view" id="sidebar" aria-label="Sections">
+    <header class="headerbar switcher-bar top-bar">
+      <div class="start narrow-only"></div>
+      <nav class="view-switcher wide-only" role="tablist" aria-label="Areas">
+        <button role="tab" aria-selected="false" title="Discover (Ctrl+1)"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg><span>Discover</span></button>
+        <button role="tab" aria-selected="true" title="To Read (Ctrl+2)"><svg class="icon" aria-hidden="true"><use href="#i-user-bookmarks"/></svg><span>To Read</span></button>
+        <button role="tab" aria-selected="false" title="My Documents (Ctrl+3)"><svg class="icon" aria-hidden="true"><use href="#i-text-x-generic"/></svg><span>Documents</span></button>
+        <button role="tab" aria-selected="false" title="Books (Ctrl+4)"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Books</span></button>
+      </nav>
+      <div class="title window-title narrow-only"><span class="title">To Read</span></div>
+      <div class="end narrow-only">
+        <span class="window-controls"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+      </div>
+    </header>
+    <div class="toolbar-content scroll">
+      <div class="navigation-sidebar sidebar" role="listbox" aria-label="To Read sections">
+        <div class="sidebar-section" role="group"><div class="sidebar-items">
+          <button class="sidebar-row" role="option" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span class="label">Inbox</span><span class="count">12</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+          <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-starred"/></svg><span class="label">Favorites</span><span class="count">5</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+          <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span class="label">Archive</span><span class="count">5</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+        </div></div>
+        <div class="sidebar-section" role="group" aria-label="Folders">
+          <div class="sidebar-header"><span>Folders</span><button class="button flat image small" title="New Folder…" aria-label="New Folder…"><svg class="icon" aria-hidden="true"><use href="#i-list-add"/></svg></button></div>
+          <div class="sidebar-items">
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="label">Long Reads</span><span class="count">3</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="label">Programming</span><span class="count">3</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="label">Cooking</span><span class="count">2</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="label">Someday</span><span class="not-synced" title="Only in Lectern" aria-label="Only in Lectern" role="img"><svg class="icon" aria-hidden="true"><use href="#i-cloud-disabled"/></svg></span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+          </div>
+        </div>
+        <div class="sidebar-section" role="group" aria-label="Tags">
+          <div class="sidebar-header"><span>Tags</span></div>
+          <div class="sidebar-items">
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg><span class="label">history</span><span class="count">4</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg><span class="label">outdoors</span><span class="count">3</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg><span class="label">programming</span><span class="count">3</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg><span class="label">cooking</span><span class="count">2</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg><span class="label">design</span><span class="count">2</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row more"><span class="label">Show All Tags (17)</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer class="sidebar-status">
+      <div class="text"><span>Synced with Instapaper</span><span class="dimmed">2 minutes ago</span></div>
+      <button class="button flat image" title="Sync Now (Ctrl+R)" aria-label="Sync Now"><svg class="icon" aria-hidden="true"><use href="#i-view-refresh"/></svg></button>
+    </footer>
+    <footer class="bottom-bar view-switcher-bar narrow-only">
+      <nav class="view-switcher" role="tablist" aria-label="Areas">
+        <button role="tab" aria-selected="false" title="Discover (Ctrl+1)"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg><span>Discover</span></button>
+        <button role="tab" aria-selected="true" title="To Read (Ctrl+2)"><svg class="icon" aria-hidden="true"><use href="#i-user-bookmarks"/></svg><span>To Read</span></button>
+        <button role="tab" aria-selected="false" title="My Documents (Ctrl+3)"><svg class="icon" aria-hidden="true"><use href="#i-text-x-generic"/></svg><span>Documents</span></button>
+        <button role="tab" aria-selected="false" title="Books (Ctrl+4)"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Books</span></button>
+      </nav>
+    </footer>
+  </aside>
+
+  <div class="shell-dimming"></div>
+
+  <div class="shell-content">
+
+    <!-- The list, drawn statically. -->
+    <section class="shell-list list-pane toolbar-view" id="list-pane" aria-label="List">
+      <header class="headerbar top-bar">
+        <div class="start">
+          <button class="button image wide-only" id="sidebar-button" data-action="toggle-sidebar" title="Toggle Sidebar (F9)" aria-label="Toggle Sidebar" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sidebar-show"/></svg></button>
+          <button class="button image narrow-only" data-action="back" title="Back (Alt+Left)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+        </div>
+        <div class="title window-title"><span class="title">Inbox</span><span class="subtitle">12 articles</span></div>
+        <div class="end">
+          <button class="button image" title="Search (Ctrl+F)" aria-label="Search"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button>
+          <button class="button image" title="Save an Article… (Ctrl+N)" aria-label="Save an Article…"><svg class="icon" aria-hidden="true"><use href="#i-list-add"/></svg></button>
+          <button class="button image" id="main-menu-button" data-popover="main-menu" title="Main Menu (F10)" aria-label="Main Menu" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-open-menu"/></svg></button>
+          <span class="window-controls narrow-only"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+        </div>
+      </header>
+      <div class="toolbar-content scroll">
+        <div class="rich-list" id="list" role="listbox" aria-label="Articles">
+          <div class="item-row" role="option" tabindex="-1" aria-selected="true" data-item="open">
+            <div class="item-meta"><span class="favicon" style="--tile: #2190a4" aria-hidden="true">C</span><span class="source">Common Room</span><span class="author">Teodora Vance</span></div>
+            <div class="item-title">The Conversation in the Margins</div>
+            <div class="thumbnail" aria-hidden="true"><svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#f6f5f4"/><rect x="14" y="8" width="30" height="48" rx="2" fill="#fff" stroke="#deddda"/><g stroke="#9a9996" stroke-width="2" stroke-linecap="round"><path d="M19 16h20M19 22h20M19 28h14M19 34h20M19 40h18M19 46h12"/></g><path d="M18 28h16" stroke="#f6d32d" stroke-width="6" opacity=".6" stroke-linecap="round"/><path d="M48 24c3-2 6-1 8 1M48 30h9M48 35h6" stroke="#3584e4" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
+            <div class="item-footer"><span class="progress-ring" style="--value: 0.35" aria-hidden="true"></span><span class="time started">5 min left</span><span class="chips"><span class="chip">books</span><span class="chip">history</span></span><span class="notes-count" id="row-notes-count" title="Annotations" aria-label="Annotations"><svg class="icon" aria-hidden="true"><use href="#i-note"/></svg><span></span></span><span class="spacer"></span><span class="date">Nov 27</span></div>
+          </div>
+          <div class="item-row no-thumb" role="option" tabindex="-1" aria-selected="false">
+            <div class="item-meta"><span class="favicon" style="--tile: #e62d42" aria-hidden="true">S</span><span class="source">Specimen</span><span class="author">Ada Lindqvist</span></div>
+            <div class="item-title">The Forgotten Science of Margins</div>
+            <div class="item-footer"><span class="time">13 min</span><span class="chips"><span class="chip">typography</span></span><span class="spacer"></span><span class="date">Nov 26</span></div>
+          </div>
+          <div class="item-row" role="option" tabindex="-1" aria-selected="false">
+            <div class="item-meta"><span class="favicon" style="--tile: #3a944a" aria-hidden="true">F</span><span class="source">Field Notes</span><span class="author">Ines Carvalho</span></div>
+            <div class="item-title">Learning to Read Rivers</div>
+            <div class="thumbnail" aria-hidden="true"><svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice"><rect width="64" height="64" fill="#8ff0a4"/><path d="M0 40h64v24H0z" fill="#26a269"/><path d="M40 -4c-14 10 10 20-6 30S10 40 26 68" stroke="#62a0ea" stroke-width="9" fill="none" stroke-linecap="round"/></svg></div>
+            <div class="item-footer"><span class="progress-ring" style="--value: 0.6" aria-hidden="true"></span><span class="time started">6 min left</span><span class="chips"><span class="chip">science</span></span><span class="notes-count" title="Annotations" aria-label="Annotations"><svg class="icon" aria-hidden="true"><use href="#i-note"/></svg><span>3</span></span><span class="spacer"></span><span class="date">Nov 24</span></div>
+          </div>
+          <div class="item-row no-thumb" role="option" tabindex="-1" aria-selected="false">
+            <div class="item-meta"><span class="favicon" style="--tile: #986a44" aria-hidden="true">T</span><span class="source">Trail &amp; Ledger</span><span class="author">Mira Okafor</span></div>
+            <div class="item-title">Why Paper Maps Still Win in the Mountains</div>
+            <div class="item-footer"><span class="time">11 min</span><span class="chips"><span class="chip">outdoors</span></span><span class="spacer"></span><span class="date">Nov 22</span></div>
+          </div>
+          <div class="item-row no-thumb" role="option" tabindex="-1" aria-selected="false">
+            <div class="item-meta"><span class="favicon" style="--tile: #3584e4" aria-hidden="true">W</span><span class="source">Workbench Weekly</span><span class="author">Jonah Whitfield</span></div>
+            <div class="item-title">Maintenance Is a Feature</div>
+            <div class="item-footer"><span class="progress-ring" style="--value: 0.15" aria-hidden="true"></span><span class="time started">7 min left</span><span class="chips"><span class="chip">software</span></span><span class="spacer"></span><span class="date">Nov 20</span></div>
+          </div>
+          <div class="item-row no-thumb" role="option" tabindex="-1" aria-selected="false">
+            <div class="item-meta"><span class="favicon" style="--tile: #d56199" aria-hidden="true">L</span><span class="source">The Long Ear</span><span class="author">Samuel Okoro</span></div>
+            <div class="item-title">Ten Thousand Hours of Listening</div>
+            <div class="item-footer"><span class="time">9 min</span><span class="chips"><span class="chip">music</span></span><span class="spacer"></span><span class="date">Nov 18</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- The reader: an AdwOverlaySplitView with the sidebar at the end. Its
+         content is the reader as in the shell; its sidebar is the
+         annotations panel, beside the reader or over it (see the spec). -->
+    <main class="shell-reader reader-split" id="reader-split" aria-label="Reader">
+
+      <div class="reader-main reader-pane toolbar-view" id="reader-pane">
+        <header class="headerbar top-bar">
+          <div class="start">
+            <button class="button image narrow-only" data-action="back" title="Back (Alt+Left)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+            <div class="item-actions wide-only">
+              <button class="button image" title="Archive (A)" aria-label="Archive"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg></button>
+              <button class="button image" title="Favorite (L)" aria-label="Favorite" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button>
+              <button class="button image" title="Edit Tags (T)" aria-label="Edit Tags"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg></button>
+            </div>
+          </div>
+          <div class="title window-title">
+            <span class="title">The Conversation in the Margins</span>
+            <span class="subtitle">5 min left</span>
+          </div>
+          <div class="end">
+            <button class="button image wide-only" data-action="find" title="Find in Article (Ctrl+F)" aria-label="Find in Article"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button>
+            <button class="button image wide-only" id="annotations-button" data-action="toggle-annotations" title="Toggle Annotations (Ctrl+Shift+A)" aria-label="Toggle Annotations" aria-pressed="false" aria-controls="annotations-pane"><svg class="icon" aria-hidden="true"><use href="#i-sidebar-show-right"/></svg></button>
+            <button class="button image" id="reading-button" data-popover="reading-popover" title="Reading Settings (R)" aria-label="Reading Settings" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-font-x-generic"/></svg></button>
+            <button class="button image" id="more-button" data-popover="more-menu" title="More Actions" aria-label="More Actions" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-view-more"/></svg></button>
+            <span class="window-controls"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+          </div>
+          <div class="progress-bar osd" role="progressbar" aria-label="Reading progress"><div class="progress-fill" id="reader-progress"></div></div>
+        </header>
+        <div class="banner top-bar" id="reattach-banner" role="status">
+          <span class="banner-title" id="reattach-title">Select the new passage for this annotation</span>
+          <button class="button" data-action="cancel-reattach">Cancel</button>
+        </div>
+        <div class="toolbar-content scroll" id="reader-scroll">
+          <div class="reader-layout" id="reader-layout">
+            <div class="measure-probe" id="measure-probe" aria-hidden="true"></div>
+            <article class="reader-page" lang="en" id="article" tabindex="-1">
+              <div class="reader-source"><span class="favicon large" style="--tile: #2190a4" aria-hidden="true">C</span><span>Common Room</span></div>
+              <h1 class="reader-title">The Conversation in the Margins</h1>
+              <p class="reader-dek">Readers have always written back to their books. What their pencil marks say about reading well.</p>
+              <div class="reader-byline"><span class="author">Teodora Vance</span><span class="dim">Nov 27</span><span class="dim">7 min read</span><span class="chips"><span class="chip">books</span><span class="chip">history</span></span></div>
+              <!-- An essay written for this mockup. -->
+              <div class="reader-body" id="article-body">
+<p>Open an old library book and you may find someone else’s reading inside it. A line pressed hard under a sentence. A question mark beside a paragraph. A date, a name, a small exclamation in faded ink that says, more plainly than any review, that this part mattered.</p>
+<p>We call these traces marginalia, and for a long time they were treated as damage. Librarians erased them; collectors paid more for clean copies. Yet the habit never went away, because it answers a real need. Reading is not only taking in. It is also answering back, and the margin is where the answer goes.</p>
+<h2>A crowded edge</h2>
+<p>Medieval scribes used the margins of the books they copied for everything the main text had no room for: corrections, glosses, little drawings of snails and knights, and the occasional complaint about cold fingers or bad ink. The page was a shared space. The text sat in the middle, and the conversation grew around it.</p>
+<p>When printing arrived, the conversation moved to the readers. Owners filled their copies with summaries and objections. Some wrote so much that their notes outgrew the book, and a few became more famous than the books themselves. The most quoted margin in history belongs to a seventeenth-century lawyer who claimed, beside a problem in an old treatise on numbers, to have found a marvelous proof that the margin was too narrow to contain.</p>
+<h2>Notes that answer back</h2>
+<p>What makes a margin note useful is its place. A thought written in a separate notebook loses the sentence that provoked it. Written beside the passage, the same thought keeps its context: you can see what you were reacting to, and whether you still agree.</p>
+<p>Good annotators develop a private language. One color for ideas to steal, another for claims to check, a third for lines that are simply beautiful. A circle around a name means look this up. A small sketch can say in a second what a paragraph would labor over: how a room was arranged, how two ideas pull against each other.</p>
+<blockquote><p>A book you have written in is a book you have read.</p></blockquote>
+<p>Not every reaction is a sentence. Sometimes the right answer to a passage is a diagram, a list of branching questions, or a photograph of the place it describes. The margin of a printed page cannot hold those. A screen can, if it is willing to keep them close to the words.</p>
+<h2>Keeping the pencil close</h2>
+<p>The danger is clutter. A page buried under notes is as hard to read as a page with none is easy to forget. The best margins are quiet until you need them: a mark that says there is something here, and the note itself one glance or one tap away.</p>
+<p>That is the balance worth keeping. Let the text stay in the middle, clean and still. Let the conversation grow around it, in colors you chose, in your own hand. And when you come back in a year, let the margin remind you not only of what the author said, but of who you were when you read it.</p>
+              </div>
+            </article>
+            <div class="margin-notes" id="margin-notes" aria-label="Notes"></div>
+          </div>
+        </div>
+        <footer class="bottom-bar narrow-only">
+          <button class="button image" title="Archive (A)" aria-label="Archive"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg></button>
+          <button class="button image" title="Favorite (L)" aria-label="Favorite" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button>
+          <button class="button image" title="Edit Tags (T)" aria-label="Edit Tags"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg></button>
+          <button class="button image" data-action="find" title="Find in Article (Ctrl+F)" aria-label="Find in Article"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button>
+          <button class="button image" id="annotations-button-bottom" data-action="toggle-annotations" title="Toggle Annotations (Ctrl+Shift+A)" aria-label="Toggle Annotations" aria-pressed="false" aria-controls="annotations-pane"><svg class="icon" aria-hidden="true"><use href="#i-sidebar-show-right"/></svg></button>
+        </footer>
+      </div>
+
+      <div class="annotations-dimming" data-action="close-annotations"></div>
+
+      <aside class="annotations-pane toolbar-view" id="annotations-pane" aria-label="Annotations">
+        <header class="headerbar top-bar">
+          <div class="start">
+            <button class="button image overlay-only" data-action="toggle-annotations" title="Toggle Annotations (Ctrl+Shift+A)" aria-label="Toggle Annotations" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sidebar-show-right"/></svg></button>
+          </div>
+          <div class="title window-title"><span class="title">Annotations</span><span class="subtitle" id="panel-subtitle"></span></div>
+          <div class="end">
+            <button class="button image" id="panel-search-button" title="Search Annotations" aria-label="Search Annotations" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button>
+            <button class="button image" id="panel-menu-button" data-popover="panel-menu" title="Annotations Menu" aria-label="Annotations Menu" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-view-more"/></svg></button>
+            <span class="window-controls"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+          </div>
+        </header>
+        <div class="search-bar annotation-search top-bar" id="panel-search">
+          <label class="entry">
+            <svg class="icon" aria-hidden="true"><use href="#i-system-search"/></svg>
+            <input type="search" id="panel-search-input" placeholder="Search Annotations" aria-label="Search Annotations">
+          </label>
+        </div>
+        <div class="filter-bar top-bar" id="filter-bar">
+          <div class="swatches" role="group" aria-label="Colors" id="color-filter"></div>
+          <span class="spacer"></span>
+          <button class="button flat small type-button" id="type-button" data-popover="type-menu" title="Filter by Type" aria-haspopup="menu" aria-expanded="false"><span id="type-label">All Types</span><svg class="icon small" aria-hidden="true"><use href="#i-pan-down"/></svg></button>
+        </div>
+        <div class="toolbar-content scroll" id="panel-scroll">
+          <div class="annotation-list" id="annotation-list" role="listbox" aria-label="Annotations"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Popovers (positioned by mockup.js under their buttons, or by
+       annotations.js at a passage). -->
+
+  <div class="popover" id="main-menu" role="menu" aria-label="Main Menu">
+    <div class="style-switcher" role="radiogroup" aria-label="Style">
+      <button data-style="system" role="radio" title="Follow System Style" aria-label="Follow System Style"></button>
+      <button data-style="light" role="radio" title="Light Style" aria-label="Light Style"></button>
+      <button data-style="dark" role="radio" title="Dark Style" aria-label="Dark Style"></button>
+    </div>
+    <div class="menu">
+      <button class="menu-item" role="menuitem"><span class="label">Sync Now</span><span class="accel">Ctrl+R</span></button>
+      <button class="menu-item" role="menuitem"><span class="label">Preferences</span><span class="accel">Ctrl+,</span></button>
+      <button class="menu-item" role="menuitem"><span class="label">Keyboard Shortcuts</span><span class="accel">Ctrl+?</span></button>
+      <button class="menu-item" role="menuitem"><span class="label">About Lectern</span></button>
+      <div class="menu-separator"></div>
+      <div class="menu-section-title">Mockup Only</div>
+      <button class="menu-item" role="menuitem" data-action="open-specimen"><span class="label">Highlight Colors…</span></button>
+      <button class="menu-item" role="menuitemcheckbox" data-action="toggle-empty" aria-checked="false"><span class="label">No Annotations</span></button>
+    </div>
+  </div>
+
+  <div class="popover reading-popover" id="reading-popover" data-reading-settings role="dialog" aria-label="Reading Settings"></div>
+
+  <div class="popover" id="more-menu" role="menu" aria-label="More Actions">
+    <div class="menu">
+      <button class="menu-item" role="menuitem"><span class="label">Open in Browser</span><span class="accel">Ctrl+O</span></button>
+      <button class="menu-item" role="menuitem"><span class="label">Copy Link</span><span class="accel">Ctrl+L</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item" role="menuitem"><span class="label">Move to Folder…</span></button>
+      <button class="menu-item" role="menuitem" data-action="export"><span class="label">Export Annotations…</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item destructive" role="menuitem"><span class="label">Delete</span><span class="accel">Del</span></button>
+    </div>
+  </div>
+
+  <!-- The annotation bar over a selection. -->
+  <div class="popover" id="selection-popover" role="toolbar" aria-label="Selection">
+    <div class="annotation-bar" id="selection-bar"></div>
+  </div>
+
+  <!-- A highlight's popover: its note (in popover mode), then the bar. -->
+  <div class="popover annotation-popover" id="annotation-popover" role="dialog" aria-label="Annotation">
+    <div class="popover-note" id="popover-note" role="button" tabindex="0" title="Edit Note (E)" aria-label="Edit Note"></div>
+    <div class="menu-separator"></div>
+    <div class="annotation-bar" id="annotation-bar"></div>
+  </div>
+
+  <!-- Look Up: the reader spec's popover, with a word from this article. -->
+  <div class="popover dictionary" id="dictionary-popover" role="dialog" aria-label="Look Up">
+    <div class="toggle-group dict-switcher" role="tablist" aria-label="Source">
+      <button role="tab" data-dict="dictionary" aria-pressed="true" aria-selected="true">Dictionary</button>
+      <button role="tab" data-dict="wikipedia" aria-pressed="false" aria-selected="false">Wikipedia</button>
+    </div>
+    <div class="dict-page active" data-dict-page="dictionary" lang="en">
+      <h2 class="dict-word">marginalia</h2>
+      <div class="dict-meta"><span class="pos">noun, plural</span><span class="ipa">/ˌmɑːr.dʒɪˈneɪ.li.ə/</span></div>
+      <ol class="dict-senses">
+        <li>Notes, marks or drawings made in the margins of a book or manuscript.<span class="example">Her marginalia were longer than the poem.</span></li>
+        <li>Things of minor importance, at the edge of a larger work.</li>
+      </ol>
+      <p class="dict-etymology">From New Latin <i>marginalis</i>, “of the edge”, from Latin <i>margo</i>, “border”.</p>
+    </div>
+    <div class="dict-page" data-dict-page="wikipedia" lang="en">
+      <h2 class="dict-word">Marginalia</h2>
+      <div class="dict-meta"><span class="ipa">Marks made in the margins of a book</span></div>
+      <p class="dict-summary">Marginalia are notes, comments and drawings that readers and scribes leave in the margins of a book or manuscript. Scholars use them to learn how a text was read, and by whom.</p>
+    </div>
+    <div class="dict-footer">
+      <span class="source" id="dict-source">From Wiktionary, in English</span>
+      <button class="button flat" data-action="open-entry">Open in Browser</button>
+    </div>
+  </div>
+
+  <div class="popover row-menu-popover" id="row-menu" role="menu" aria-label="Annotation Menu">
+    <div class="swatches" id="row-menu-swatches" role="radiogroup" aria-label="Color"></div>
+    <div class="menu" id="row-menu-items"></div>
+  </div>
+
+  <div class="popover" id="type-menu" role="menu" aria-label="Filter by Type">
+    <div class="menu" id="type-menu-items"></div>
+  </div>
+
+  <div class="popover" id="panel-menu" role="menu" aria-label="Annotations Menu">
+    <div class="menu">
+      <div class="menu-section-title">Sort</div>
+      <button class="menu-item" role="menuitemradio" data-sort="reading" aria-checked="true" data-keep-open><span class="label">Reading Order</span></button>
+      <button class="menu-item" role="menuitemradio" data-sort="newest" aria-checked="false" data-keep-open><span class="label">Newest First</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item" role="menuitem" data-action="copy-all"><span class="label">Copy All as Markdown</span></button>
+      <button class="menu-item" role="menuitem" data-action="export"><span class="label">Export Annotations…</span></button>
+    </div>
+  </div>
+
+  <div class="popover" id="editor-menu" role="menu" aria-label="Note Menu">
+    <div class="menu">
+      <button class="menu-item" role="menuitem" data-action="copy-note"><span class="label">Copy as Markdown</span></button>
+      <button class="menu-item" role="menuitem" data-action="goto-passage"><span class="label">Go to Passage</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item destructive" role="menuitem" data-action="delete-from-editor"><span class="label">Delete Annotation</span></button>
+    </div>
+  </div>
+
+  <!-- The note editor (AdwDialog). -->
+  <div class="dialog-host" id="editor-host" style="--content-height: 820px" hidden>
+    <div class="dialog-dimming"></div>
+    <div class="dialog toolbar-view" id="editor" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+      <header class="headerbar top-bar">
+        <div class="start">
+          <button class="button image" id="editor-undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg class="icon" aria-hidden="true"><use href="#i-edit-undo"/></svg></button>
+          <button class="button image" id="editor-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><svg class="icon" aria-hidden="true"><use href="#i-edit-redo"/></svg></button>
+        </div>
+        <div class="title window-title"><span class="title" id="editor-title">Note</span><span class="subtitle" id="editor-subtitle"></span></div>
+        <div class="end">
+          <button class="button image" id="editor-menu-button" data-popover="editor-menu" title="Note Menu" aria-label="Note Menu" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-view-more"/></svg></button>
+          <span class="window-controls"><button class="window-button" data-action="close-editor" title="Close (Esc)" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+        </div>
+      </header>
+      <div class="toolbar-content scroll" id="editor-scroll">
+        <div class="editor-content" id="editor-content"></div>
+      </div>
+      <footer class="bottom-bar add-bar">
+        <span class="label">Add</span>
+        <button class="button flat" data-add-block="text" title="Add Text (Ctrl+Shift+T)"><svg class="icon" aria-hidden="true"><use href="#i-insert-text"/></svg><span>Text</span></button>
+        <button class="button flat" data-add-block="image" title="Add Image (Ctrl+Shift+P)"><svg class="icon" aria-hidden="true"><use href="#i-insert-image"/></svg><span>Image</span></button>
+        <button class="button flat" data-add-block="sketch" title="Add Sketch (Ctrl+Shift+S)"><svg class="icon" aria-hidden="true"><use href="#i-brush"/></svg><span>Sketch</span></button>
+        <button class="button flat" data-add-block="mindmap" title="Add Mind Map (Ctrl+Shift+M)"><svg class="icon" aria-hidden="true"><use href="#i-mind-map"/></svg><span>Mind Map</span></button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Mockup only: the color specimen. -->
+  <div class="dialog-host" id="specimen-host" style="--content-width: 880px; --content-height: 590px" hidden>
+    <div class="dialog-dimming"></div>
+    <div class="dialog toolbar-view" id="specimen" role="dialog" aria-modal="true" aria-labelledby="specimen-title">
+      <header class="headerbar top-bar">
+        <div class="start"></div>
+        <div class="title window-title"><span class="title" id="specimen-title">Highlight Colors</span><span class="subtitle">Mockup only</span></div>
+        <div class="end"><span class="window-controls"><button class="window-button" data-action="close-specimen" title="Close (Esc)" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span></div>
+      </header>
+      <div class="toolbar-content scroll">
+        <div class="specimen" id="specimen-content"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="mockup.js"></script>
+<script src="annotations.js"></script>
+</body>
+</html>

@@ -76,6 +76,7 @@ make run [MANIFEST=file]        install, then launch the app (needs Ricardo's OK
 ## Git
 
 - `main` is the main branch. Each stage has a `stage-N` branch cut from `main`; during the stage the main checkout, `~/amb_code/git/lectern`, stays on it.
+- While the Stage 3 core is built during the Stage 2 design (DEC-051), `stage-3` is cut from `stage-2` and the main checkout follows `stage-3`. Design tasks still branch from `stage-2` and are merged into it in its own worktree, `~/amb_code/worktrees/lectern/stage-2`; after each such merge the manager merges `stage-2` into `stage-3`. `stage-3` never goes into `stage-2`, so `main` receives Stage 2 alone.
 - `main` receives only a whole stage, with Ricardo's end-of-stage test and his OK.
 - One worktree per task, in `~/amb_code/worktrees/lectern/`, on a branch `tar-NNN-<english-slug>` (such as `tar-012-manifests`) cut from `stage-N`. Change the repository only there; never two sessions on one branch.
 - Small commits, one subject each, in English Conventional Commits with the task ID: `build: add the Makefile (TAR-011)`.

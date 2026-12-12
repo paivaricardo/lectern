@@ -1,0 +1,2551 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ricardo Paiva
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/*
+ * Lectern design mockups: the base stylesheet
+ * ===========================================
+ *
+ * libadwaita's look in plain CSS, so the clickable mockups in this folder
+ * (shell, discover, reader, annotations, preferences) share one foundation.
+ * Nothing here ships in the app: the app draws with libadwaita itself. When a
+ * value here and libadwaita disagree, libadwaita wins and this file is fixed.
+ *
+ * Where the values come from
+ *   The colors, sizes and radii were read from the stylesheet compiled into
+ *   libadwaita 1.10 in the GNOME 51 runtime (`gresource extract` of
+ *   libadwaita-1.so.0, /org/gnome/Adwaita/styles/gtk.css). The CSS custom
+ *   property names are libadwaita's own (--window-bg-color, --accent-color,
+ *   ...), so a value can be checked against the libadwaita docs by name.
+ *
+ * How to use it
+ *   <link rel="stylesheet" href="base.css">
+ *   <script src="mockup.js" defer></script>
+ *
+ *   - Light and dark: the page follows the system (prefers-color-scheme).
+ *     <html data-theme="light"> or <html data-theme="dark"> forces a style;
+ *     mockup.js sets it from ?theme=light|dark and from the style switcher.
+ *     Every color token is a light-dark() pair, driven by `color-scheme`.
+ *   - Accent: --accent-bg-color is the system accent (blue by default);
+ *     mockup.js takes ?accent=teal|green|yellow|orange|red|pink|purple|slate.
+ *     The text-safe --accent-color is derived from it as libadwaita does.
+ *   - Components are plain classes on plain elements (see the index below).
+ *     Each section names the libadwaita widget it stands for.
+ *
+ * Fonts
+ *   Adwaita Sans and Adwaita Mono ship with GNOME 48 and later. On a host
+ *   without them, copy them next to this file (the folder is git-ignored):
+ *
+ *     mkdir -p design/mockups/fonts
+ *     cp /var/lib/flatpak/runtime/org.gnome.Platform/x86_64/51/active/files/share/fonts/Adwaita/*.ttf \
+ *        design/mockups/fonts/
+ *
+ *   design/mockups/screenshot.sh does this by itself. Without either, the
+ *   stacks fall back to Inter (Adwaita Sans is derived from it) and then to
+ *   the system UI font.
+ *
+ * Index
+ *    1. Fonts
+ *    2. Palette (libadwaita named colors, light and dark)
+ *    3. Type scale
+ *    4. Spacing, radii, shadows and motion
+ *    5. Base elements, focus ring, scrollbars, icons
+ *    6. Toolbar view and header bar          (AdwToolbarView, AdwHeaderBar)
+ *    7. Buttons                              (GtkButton and its style classes)
+ *    8. View switcher and toggle group       (AdwViewSwitcher, AdwToggleGroup)
+ *    9. Entries and the search bar           (GtkEntry, GtkSearchEntry, GtkSearchBar)
+ *   10. Navigation sidebar                   (AdwSidebar, GtkTreeExpander lists)
+ *   11. Boxed lists, rows and cards          (.boxed-list, AdwActionRow, .card)
+ *   12. Popovers and menus                   (GtkPopover, GtkPopoverMenu)
+ *   13. Toast                                (AdwToast in AdwToastOverlay)
+ *   14. Banner                               (AdwBanner)
+ *   15. Status page                          (AdwStatusPage)
+ *   16. Progress                             (GtkProgressBar, .osd)
+ *   17. Tooltip                              (GtkTooltip)
+ *   18. Switch                               (GtkSwitch, for the preferences)
+ *   19. Lectern: chips, favicons, thumbnails (custom widgets, app CSS)
+ *   20. Lectern: the list row                (GtkListView row widget)
+ *   21. Lectern: the reading page            (the reader's WebView content)
+ *   22. Lectern: the shell frame             (AdwMultiLayoutView + split views)
+ *   23. Dialogs                              (AdwDialog: floating, or a bottom sheet)
+ *   24. Spinner                              (AdwSpinner)
+ *   25. Lectern: highlight colors            (the annotations' five)
+ *   26. Lectern: popovers more than one mockup opens (GtkPopover)
+ *   27. Utilities
+ */
+
+/* ---------------------------------------------------------------------------
+ * 1. Fonts
+ * ------------------------------------------------------------------------ */
+
+@font-face {
+  font-family: "Adwaita Sans";
+  src: local("Adwaita Sans"), url("fonts/AdwaitaSans-Regular.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Adwaita Sans";
+  src: local("Adwaita Sans Italic"), url("fonts/AdwaitaSans-Italic.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: italic;
+}
+
+@font-face {
+  font-family: "Adwaita Mono";
+  src: local("Adwaita Mono"), url("fonts/AdwaitaMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Adwaita Mono";
+  src: local("Adwaita Mono Bold"), url("fonts/AdwaitaMono-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+}
+
+/* The six faces Lectern ships for reading (all under the SIL Open Font License
+   1.1), variable where upstream offers it, so weights and optical sizes come
+   from one file. The app serves them from lectern://fonts/; the mockups read
+   the copies that fetch-fonts.sh downloads first, and an installed copy
+   second. Without either, the stacks below fall back to a face the system
+   has. Why these six: design/spec/reader.md. */
+
+@font-face {
+  font-family: "Literata";
+  src: url("fonts/reader/Literata-VF.ttf") format("truetype"), local("Literata");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("fonts/reader/Literata-Italic-VF.ttf") format("truetype"), local("Literata Italic");
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("fonts/reader/SourceSerif4-VF.woff2") format("woff2"), local("Source Serif 4");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("fonts/reader/SourceSerif4-Italic-VF.woff2") format("woff2"), local("Source Serif 4 Italic");
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("fonts/reader/Newsreader-VF.woff2") format("woff2"), local("Newsreader");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("fonts/reader/Newsreader-Italic-VF.woff2") format("woff2"), local("Newsreader Italic");
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+/* Charis has no variable font: one file per weight and style. */
+@font-face {
+  font-family: "Charis";
+  src: url("fonts/reader/Charis-Regular.woff2") format("woff2"), local("Charis"), local("Charis SIL");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Charis";
+  src: url("fonts/reader/Charis-Italic.woff2") format("woff2"), local("Charis Italic"), local("Charis SIL Italic");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Charis";
+  src: url("fonts/reader/Charis-SemiBold.woff2") format("woff2"), local("Charis SemiBold");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Charis";
+  src: url("fonts/reader/Charis-Bold.woff2") format("woff2"), local("Charis Bold"), local("Charis SIL Bold");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Charis";
+  src: url("fonts/reader/Charis-BoldItalic.woff2") format("woff2"), local("Charis Bold Italic"), local("Charis SIL Bold Italic");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/reader/Inter-VF.woff2") format("woff2"), local("Inter Variable"), local("Inter");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/reader/Inter-Italic-VF.woff2") format("woff2"), local("Inter Variable Italic"), local("Inter Italic");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("fonts/reader/AtkinsonHyperlegibleNext-VF.ttf") format("truetype"), local("Atkinson Hyperlegible Next");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("fonts/reader/AtkinsonHyperlegibleNext-Italic-VF.ttf") format("truetype"), local("Atkinson Hyperlegible Next Italic");
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* Hidden text in every face, so the browser loads them with the page and
+   the font lists and screenshots never catch a face still loading. */
+.font-warmup {
+  position: absolute;
+  top: -100px;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+:root {
+  --font-literata: "Literata", "Noto Serif", "Georgia", serif;
+  --font-source-serif: "Source Serif 4", "Source Serif Pro", "Noto Serif", "Georgia", serif;
+  --font-newsreader: "Newsreader", "Noto Serif", "Georgia", serif;
+  --font-charis: "Charis", "Charis SIL", "Noto Serif", "Georgia", serif;
+  --font-atkinson: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", "Adwaita Sans", sans-serif;
+  --font-inter: "Inter", "Inter Variable", "Adwaita Sans", sans-serif;
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Palette
+ *
+ * libadwaita 1.6+ named colors, as CSS custom properties with libadwaita's
+ * names. light-dark(<light>, <dark>) picks the value from `color-scheme`.
+ * The "fg" colors are translucent near-black in light and white in dark, as
+ * in libadwaita: text takes some of the surface color under it.
+ * ------------------------------------------------------------------------ */
+
+:root {
+  color-scheme: light dark;
+
+  /* The nine system accent colors (GNOME Settings > Appearance). */
+  --accent-blue: #3584e4;
+  --accent-teal: #2190a4;
+  --accent-green: #3a944a;
+  --accent-yellow: #c88800;
+  --accent-orange: #ed5b00;
+  --accent-red: #e62d42;
+  --accent-pink: #d56199;
+  --accent-purple: #9141ac;
+  --accent-slate: #6f8396;
+
+  /* Accent: the background of suggested buttons and selected toggles. */
+  --accent-bg-color: var(--accent-blue);
+  --accent-fg-color: #ffffff;
+  /* Accent as text or a thin line on a neutral surface (links, progress):
+     darkened in light, lightened in dark, as libadwaita computes it. */
+  --accent-color: light-dark(
+    oklab(from var(--accent-bg-color) min(l, 0.5) a b),
+    oklab(from var(--accent-bg-color) max(l, 0.85) a b)
+  );
+
+  /* State colors: *-bg on buttons and badges, *-color as text. */
+  --destructive-bg-color: light-dark(#e01b24, #c01c28);
+  --destructive-fg-color: #ffffff;
+  --destructive-color: light-dark(
+    oklab(from var(--destructive-bg-color) min(l, 0.5) a b),
+    oklab(from var(--destructive-bg-color) max(l, 0.85) a b)
+  );
+  --success-bg-color: light-dark(#2ec27e, #26a269);
+  --success-fg-color: #ffffff;
+  --success-color: light-dark(
+    oklab(from var(--success-bg-color) min(l, 0.5) a b),
+    oklab(from var(--success-bg-color) max(l, 0.85) a b)
+  );
+  --warning-bg-color: light-dark(#e5a50a, #cd9309);
+  --warning-fg-color: rgb(0 0 0 / 80%);
+  --warning-color: light-dark(
+    oklab(from var(--warning-bg-color) min(l, 0.5) a b),
+    oklab(from var(--warning-bg-color) max(l, 0.85) a b)
+  );
+  --error-bg-color: light-dark(#e01b24, #c01c28);
+  --error-fg-color: #ffffff;
+  --error-color: light-dark(
+    oklab(from var(--error-bg-color) min(l, 0.5) a b),
+    oklab(from var(--error-bg-color) max(l, 0.85) a b)
+  );
+
+  /* Surfaces. In Lectern's shell: sidebar = sections pane, secondary
+     sidebar = list pane, view = the reading page. */
+  --window-bg-color: light-dark(#fafafb, #222226);
+  --window-fg-color: light-dark(rgb(0 0 6 / 80%), #ffffff);
+  --view-bg-color: light-dark(#ffffff, #1d1d20);
+  --view-fg-color: light-dark(rgb(0 0 6 / 80%), #ffffff);
+  --headerbar-bg-color: light-dark(#ffffff, #2e2e32);
+  --headerbar-fg-color: light-dark(rgb(0 0 6 / 80%), #ffffff);
+  --headerbar-border-color: light-dark(rgb(0 0 6 / 80%), #ffffff);
+  --headerbar-backdrop-color: var(--window-bg-color);
+  --headerbar-shade-color: light-dark(rgb(0 0 6 / 12%), rgb(0 0 6 / 36%));
+  --headerbar-darker-shade-color: light-dark(rgb(0 0 6 / 12%), rgb(0 0 12 / 90%));
+  --sidebar-bg-color: light-dark(#ebebed, #2e2e32);
+  --sidebar-fg-color: light-dark(rgb(0 0 6 / 80%), #ffffff);
+  --sidebar-backdrop-color: light-dark(#f2f2f4, #28282c);
+  --sidebar-border-color: light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 36%));
+  --sidebar-shade-color: light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 25%));
+  --secondary-sidebar-bg-color: light-dark(#f3f3f5, #28282c);
+  --secondary-sidebar-fg-color: light-dark(rgb(0 0 6 / 80%), #ffffff);
+  --secondary-sidebar-backdrop-color: light-dark(#f6f6fa, #252529);
+  --secondary-sidebar-border-color: light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 36%));
+  --secondary-sidebar-shade-color: light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 25%));
+  --card-bg-color: light-dark(#ffffff, rgb(255 255 255 / 8%));
+  --card-fg-color: light-dark(rgb(0 0 6 / 80%), #ffffff);
+  --card-shade-color: light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 36%));
+  --dialog-bg-color: light-dark(#fafafb, #36363a);
+  --dialog-fg-color: light-dark(rgb(0 0 6 / 80%), #ffffff);
+  --popover-bg-color: light-dark(#ffffff, #36363a);
+  --popover-fg-color: light-dark(rgb(0 0 6 / 80%), #ffffff);
+  --popover-shade-color: light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 25%));
+  --thumbnail-bg-color: light-dark(#ffffff, #39393d);
+  --thumbnail-fg-color: light-dark(rgb(0 0 6 / 80%), #ffffff);
+  --shade-color: light-dark(rgb(0 0 6 / 7%), rgb(0 0 6 / 25%));
+  --active-toggle-bg-color: light-dark(#ffffff, rgb(255 255 255 / 20%));
+  --active-toggle-fg-color: light-dark(rgb(0 0 6 / 80%), #ffffff);
+  --toast-bg-color: #505053;
+  --banner-color: #7d7d83;
+
+  /* Opacities, used with color-mix() on currentColor. */
+  --border-opacity: 15%;
+  --dim-opacity: 55%;
+  --disabled-opacity: 50%;
+  --border-color: color-mix(in srgb, currentColor var(--border-opacity), transparent);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* High contrast, as libadwaita does it: stronger borders and dim text. */
+@media (prefers-contrast: more) {
+  :root {
+    --border-opacity: 50%;
+    --dim-opacity: 90%;
+    --disabled-opacity: 40%;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. Type scale
+ *
+ * GNOME's interface font is Adwaita Sans 11 pt (14.67 px at 96 dpi), and the
+ * libadwaita classes scale from it in percent. The classes below use
+ * libadwaita's names, so a mockup label maps to a GtkLabel style class.
+ *
+ *   .title-1    181 %  800   page titles, status pages      26.5 px
+ *   .title-2    136 %  800   compact status pages           20 px
+ *   .title-3    136 %  700   section titles in content      20 px
+ *   .title-4    118 %  700   small section titles           17.3 px
+ *   .heading    100 %  700   header bar titles, row titles  14.7 px
+ *   .body       100 %  400   running text, line-height 140%
+ *   .caption-heading 82 % 700 small labels with weight      12 px
+ *   .caption     82 %  400   secondary text, counts         12 px
+ *   .monospace  Adwaita Mono 11 pt
+ *   .numeric    tabular figures, for counts, times and dates
+ * ------------------------------------------------------------------------ */
+
+:root {
+  --font-family: "Adwaita Sans", "Inter", "Cantarell", system-ui, sans-serif;
+  --document-font-family: var(--font-family);
+  --monospace-font-family: "Adwaita Mono", "Source Code Pro", "DejaVu Sans Mono", monospace;
+  --font-size: 11pt;
+  --document-font-size: 11pt;
+  --monospace-font-size: 11pt;
+  font-size: var(--font-size);
+}
+
+.title-1 { font-weight: 800; font-size: 181%; line-height: 1.2; }
+.title-2 { font-weight: 800; font-size: 136%; line-height: 1.2; }
+.title-3 { font-weight: 700; font-size: 136%; line-height: 1.2; }
+.title-4 { font-weight: 700; font-size: 118%; line-height: 1.25; }
+.heading { font-weight: 700; }
+.body { font-weight: 400; line-height: 140%; }
+.caption-heading { font-weight: 700; font-size: 82%; }
+.caption { font-weight: 400; font-size: 82%; line-height: 140%; }
+.document { font-family: var(--document-font-family); font-size: var(--document-font-size); line-height: 140%; }
+.monospace { font-family: var(--monospace-font-family); font-size: var(--monospace-font-size); }
+.numeric { font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------------------
+ * 4. Spacing, radii, shadows and motion
+ *
+ * GNOME spaces in steps of 6 px: 6 between related controls, 12 around
+ * groups and as the content margin, 18 and 24 between sections, 36 and 48
+ * for the airy pages (status pages, the reader).
+ * ------------------------------------------------------------------------ */
+
+:root {
+  --space-xxs: 3px;
+  --space-xs: 6px;
+  --space-s: 12px;
+  --space-m: 18px;
+  --space-l: 24px;
+  --space-xl: 36px;
+  --space-xxl: 48px;
+
+  --radius-s: 6px;     /* toggles inside a group, small thumbnails, chips */
+  --radius-m: 9px;     /* buttons, entries, sidebar and list rows, tooltips */
+  --radius-l: 12px;    /* cards, boxed lists, frames, thumbnails >= 64 px */
+  --radius-xl: 15px;   /* popovers, dialogs, the window */
+  --radius-full: 9999px; /* pills, circular buttons, toasts */
+
+  --header-height: 47px;
+
+  /* The check mark of menus, check boxes and swatches, as a clip-path on a
+     colored box. An SVG in url() would decode after the first paint, and a
+     screenshot would miss it. */
+  --check-shape: polygon(23.2% 48.7%, 18.8% 46.9%, 14.3% 48.7%, 12.5% 53.1%, 14.3% 57.5%, 33.1% 76.3%, 37.5% 78.1%, 41.9% 76.3%, 85.7% 32.5%, 87.5% 28.1%, 85.7% 23.7%, 81.2% 21.9%, 76.8% 23.7%, 37.5% 63%);
+
+  /* Cards and boxed lists. */
+  --shadow-card: 0 0 0 1px rgb(0 0 6 / 3%), 0 1px 3px 1px rgb(0 0 6 / 7%), 0 2px 6px 2px rgb(0 0 6 / 3%);
+  /* Popovers and menus. */
+  --shadow-popover: 0 0 0 1px rgb(0 0 0 / 5%), 0 1px 5px 1px rgb(0 0 0 / 9%), 0 2px 14px 3px rgb(0 0 0 / 5%);
+  /* The raised segment of a toggle group, and toasts. */
+  --shadow-raised: 0 1px 3px 1px rgb(0 0 6 / 7%), 0 2px 6px 2px rgb(0 0 6 / 3%);
+  /* Floating sheets and dialogs. */
+  --shadow-sheet: 0 0 14px 2px rgb(0 0 6 / 3%), 0 0 5px 2px rgb(0 0 6 / 10%), 0 0 0 1px rgb(0 0 0 / 5%);
+
+  /* libadwaita's easing and duration for state changes. */
+  --ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --duration: 200ms;
+  /* Pages and sidebars slide with a spring; this curve is close to it. */
+  --ease-slide: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --duration-slide: 250ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration: 0ms; --duration-slide: 0ms; }
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. Base elements, focus ring, scrollbars, icons
+ * ------------------------------------------------------------------------ */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+  line-height: 1.2;
+  color: var(--window-fg-color);
+  background: var(--window-bg-color);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11" 0; /* keep Adwaita Sans' default glyphs */
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button { cursor: default; }
+
+/* The hidden attribute wins over every component's display. */
+[hidden] { display: none !important; }
+
+a { color: var(--accent-color); }
+
+::selection {
+  background: color-mix(in srgb, var(--accent-bg-color) 30%, transparent);
+}
+
+/* The keyboard focus ring: 2 px of the accent at half strength, drawn
+   inside the widget, as libadwaita does. Only for keyboard focus. */
+:focus { outline: none; }
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent);
+  outline-offset: -2px;
+}
+
+/* Overlay scrollbars: thin and quiet until hovered. */
+.scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent;
+}
+
+/* Symbolic icons: 16 px, in currentColor. icons.js holds the drawings, one per
+   icon of the list. A larger or smaller icon is the same drawing scaled,
+   strokes included. */
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  vertical-align: middle;
+}
+.icon.small { width: 12px; height: 12px; }
+.icon.large { width: 32px; height: 32px; }
+
+/* ---------------------------------------------------------------------------
+ * 6. Toolbar view and header bar
+ *
+ * AdwToolbarView stacks top bars, the content and bottom bars. Its header
+ * bars are flat (they take the pane's own background); a 1 px shade line
+ * appears under the top bar only when the content is scrolled
+ * (.undershoot-top, set by mockup.js).
+ *
+ *   <div class="toolbar-view">
+ *     <header class="headerbar">
+ *       <div class="start">...</div>
+ *       <div class="title window-title"><span class="title">T</span>
+ *                                       <span class="subtitle">S</span></div>
+ *       <div class="end">...</div>
+ *     </header>
+ *     <div class="toolbar-content scroll">...</div>
+ *     <footer class="bottom-bar">...</footer>
+ *   </div>
+ * ------------------------------------------------------------------------ */
+
+.toolbar-view {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+
+.toolbar-view > .toolbar-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* The scrolled child fills the view, so a status page can center in it. */
+.toolbar-view > .toolbar-content > * { flex: 1 0 auto; }
+
+.top-bar { position: relative; z-index: 1; flex: none; }
+
+.toolbar-view.undershoot-top > .top-bar::after,
+.toolbar-view.undershoot-top > .headerbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--headerbar-shade-color);
+}
+
+.headerbar {
+  position: relative;
+  flex: none;
+  display: grid;
+  /* Start and end keep their natural width; the title takes what is left,
+     centered when it can be, and ellipsizes (as AdwHeaderBar does). */
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content) minmax(min-content, 1fr);
+  align-items: center;
+  min-height: var(--header-height);
+  padding: 6px 7px 7px;
+  gap: 6px;
+  user-select: none;
+}
+
+.headerbar > .start,
+.headerbar > .end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.headerbar > .end { justify-content: flex-end; }
+
+.headerbar > .title { min-width: 0; }
+
+/* A header bar that holds only a view switcher, edge to edge. */
+.headerbar.switcher-bar { display: flex; padding: 6px 6px 7px; }
+.headerbar.switcher-bar > .view-switcher { flex: 1; }
+
+/* AdwWindowTitle: a bold title and an optional dimmed subtitle. */
+.window-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.window-title > .title,
+.window-title > .subtitle {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.window-title > .title { font-weight: 700; }
+.window-title > .subtitle {
+  font-size: 82%;
+  line-height: 1.3;
+  opacity: var(--dim-opacity);
+}
+
+/* Window controls (GtkWindowControls). Their set and side follow the
+   system's decoration layout: GNOME shows only Close, Ubuntu shows
+   Minimize, Maximize and Close. Each button is a 24 px circle in a 34 px
+   slot, 3 px apart. The markup holds the close button; mockup.js adds the
+   other two with ?controls=all.
+
+     <span class="window-controls">
+       <button class="window-button" data-window="close" title="Close"
+               aria-label="Close"><svg class="icon">..</svg></button>
+     </span> */
+.window-controls { display: inline-flex; align-items: center; gap: 3px; }
+.window-button {
+  width: 24px;
+  height: 24px;
+  margin: 0 5px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  display: inline-grid;
+  place-items: center;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  transition: background var(--duration) var(--ease);
+}
+.window-button:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+.window-button:active { background: color-mix(in srgb, currentColor 30%, transparent); }
+
+/* A bottom bar (AdwToolbarView bottom bar, or an AdwHeaderBar moved there
+   by a breakpoint). Buttons spread out evenly. */
+.bottom-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  min-height: 46px;
+  padding: 6px;
+  box-shadow: inset 0 1px var(--headerbar-shade-color);
+}
+
+/* ---------------------------------------------------------------------------
+ * 7. Buttons
+ *
+ *   .button                 raised: a 10 % tint of the text color
+ *   .button.flat            no background until hovered (the default in
+ *                           header bars, toolbars and bottom bars)
+ *   .button.image           icon only, 34 x 34 (always with a tooltip)
+ *   .button.circular        round, 34 x 34
+ *   .button.pill            large rounded call to action (status pages)
+ *   .button.suggested       the accent: the one primary action of a view
+ *   .button.destructive     red text on a red tint: an action that loses data
+ *   .button.osd             over content (dark translucent)
+ *   [aria-pressed="true"] or .checked marks a toggle that is on.
+ * ------------------------------------------------------------------------ */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  min-width: 34px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--radius-m);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  transition: background var(--duration) var(--ease), color var(--duration) var(--ease), outline-color var(--duration) var(--ease);
+}
+.button:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+.button:active { background: color-mix(in srgb, currentColor 30%, transparent); }
+.button[aria-pressed="true"], .button.checked { background: color-mix(in srgb, currentColor 25%, transparent); }
+.button:disabled { opacity: var(--disabled-opacity); }
+
+.button.image { padding: 5px; }
+
+.button.flat,
+.headerbar .button:not(.raised):not(.suggested):not(.destructive),
+.bottom-bar .button:not(.raised):not(.suggested):not(.destructive) {
+  background: transparent;
+}
+.button.flat:hover,
+.headerbar .button:not(.raised):not(.suggested):not(.destructive):hover,
+.bottom-bar .button:not(.raised):not(.suggested):not(.destructive):hover {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.button.flat:active,
+.headerbar .button:not(.raised):not(.suggested):not(.destructive):active,
+.bottom-bar .button:not(.raised):not(.suggested):not(.destructive):active {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+/* A flat toggle that is on, or a button whose popover is open. The :not()s
+   repeat those above: without them the flat rules are more specific. */
+.button.flat:is([aria-pressed="true"], .checked, [aria-expanded="true"]),
+:is(.headerbar, .bottom-bar) .button:not(.raised):not(.suggested):not(.destructive):is([aria-pressed="true"], .checked, [aria-expanded="true"]) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.button.flat:is([aria-pressed="true"], .checked, [aria-expanded="true"]):hover,
+:is(.headerbar, .bottom-bar) .button:not(.raised):not(.suggested):not(.destructive):is([aria-pressed="true"], .checked, [aria-expanded="true"]):hover {
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+.button.flat:is([aria-pressed="true"], .checked, [aria-expanded="true"]):active,
+:is(.headerbar, .bottom-bar) .button:not(.raised):not(.suggested):not(.destructive):is([aria-pressed="true"], .checked, [aria-expanded="true"]):active {
+  background: color-mix(in srgb, currentColor 19%, transparent);
+}
+
+.button.circular { width: 34px; padding: 0; border-radius: var(--radius-full); }
+.button.pill { padding: 10px 32px; border-radius: var(--radius-full); }
+.button.small { min-height: 24px; min-width: 24px; padding: 0 6px; }
+.button.small.image { padding: 4px; }
+
+.button.suggested {
+  background: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+}
+.button.suggested:hover { background: color-mix(in srgb, var(--accent-bg-color), currentColor 10%); }
+.button.suggested:active { background: color-mix(in srgb, var(--accent-bg-color), black 20%); }
+
+/* Since libadwaita 1.10 a destructive button is tinted, not filled. */
+.button.destructive {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  color: var(--destructive-color);
+}
+.button.destructive:hover { background: color-mix(in srgb, currentColor 20%, transparent); }
+.button.destructive:active { background: color-mix(in srgb, currentColor 35%, transparent); }
+
+/* A flat button whose text is the accent: links in banners and toasts. */
+.button.link-like { background: transparent; color: var(--accent-color); }
+
+.button.osd {
+  background: rgb(0 0 6 / 70%);
+  color: white;
+}
+.button.osd:hover { background: rgb(0 0 6 / 80%); }
+
+/* Linked buttons share edges (GtkBox.linked). */
+.linked { display: inline-flex; }
+.linked > .button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.linked > .button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.linked > .button + .button { margin-left: 1px; }
+
+/* ---------------------------------------------------------------------------
+ * 8. View switcher and toggle group
+ *
+ * .view-switcher is AdwViewSwitcher with the narrow policy: icon above a
+ * small bold label, each page an equal share of the width. It switches the
+ * pages of an AdwViewStack.
+ *
+ *   <nav class="view-switcher" role="tablist">
+ *     <button role="tab" aria-selected="true"><svg class="icon">..</svg>
+ *       <span>Label</span></button> ...
+ *   </nav>
+ *
+ * .toggle-group is AdwToggleGroup (and AdwInlineViewSwitcher): a tinted
+ * track with the active segment raised. Use it for 2 to 5 short choices.
+ * ------------------------------------------------------------------------ */
+
+.view-switcher {
+  display: flex;
+  gap: 3px;
+  width: 100%;
+  margin: -3px 0;
+}
+.view-switcher > button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 3px 3px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: background var(--duration) var(--ease);
+}
+.view-switcher > button > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.view-switcher > button:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.view-switcher > button:active { background: color-mix(in srgb, currentColor 16%, transparent); }
+.view-switcher > button[aria-selected="true"] { background: color-mix(in srgb, currentColor 10%, transparent); }
+.view-switcher > button[aria-selected="true"]:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
+
+.toggle-group {
+  display: inline-flex;
+  gap: 0;
+  padding: 3px;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.toggle-group.round { border-radius: 17px; }
+.toggle-group > button {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 34px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  font-weight: 700;
+  transition: background var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+}
+.toggle-group.round > button { border-radius: 14px; }
+.toggle-group > button:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.toggle-group > button[aria-pressed="true"] {
+  background: var(--active-toggle-bg-color);
+  color: var(--active-toggle-fg-color);
+  box-shadow: var(--shadow-raised);
+}
+
+/* ---------------------------------------------------------------------------
+ * 9. Entries and the search bar
+ *
+ * GtkEntry and GtkSearchEntry: a 10 % tint, 34 px tall, radius 9. The search
+ * bar (GtkSearchBar) slides in under the header bar of its pane, with the
+ * entry clamped to a comfortable width.
+ * ------------------------------------------------------------------------ */
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 9px;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  transition: outline-color var(--duration) var(--ease);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+.entry:focus-within { outline-color: color-mix(in srgb, var(--accent-color) 50%, transparent); }
+.entry > input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  outline: none;
+}
+.entry > input::placeholder { color: inherit; opacity: var(--dim-opacity); }
+.entry > .icon { opacity: var(--dim-opacity); }
+
+.search-bar {
+  display: none;
+  padding: 0 6px 7px;
+}
+.search-bar.open { display: block; }
+.search-bar > .entry { max-width: 400px; margin: 0 auto; }
+
+/* ---------------------------------------------------------------------------
+ * 10. Navigation sidebar
+ *
+ * 36 px rows with a 16 px icon, the label and an optional suffix (a count
+ * or a warning), grouped in sections under a dimmed bold title. The
+ * selected row gets a 10 % tint, not the accent: in a sidebar, selection is
+ * position, not emphasis. Two widgets draw these rows:
+ *
+ *   .sidebar       AdwSidebar (libadwaita 1.10+). Flat sections of items;
+ *                  an item has no children and no expanded state. The
+ *                  item's suffix holds its count or warning; the section's
+ *                  suffix holds its button ("+"). With mode=page, which a
+ *                  narrow breakpoint sets, the sections become boxed lists
+ *                  with an arrow on each row: add .page.
+ *   .tree-list     A GtkListView of a GtkTreeListModel, styled
+ *                  .navigation-sidebar, each row a GtkTreeExpander: for a
+ *                  tree such as Discover's Group > Site > Feed, which
+ *                  AdwSidebar cannot hold. Rows are 0 8 px padded, as in
+ *                  any .navigation-sidebar list view; each level indents by
+ *                  the 16 px expander and its 4 px gap; a row with children
+ *                  starts with the arrow, a leaf with an empty slot
+ *                  (indent-for-icon). Section titles come from the list
+ *                  view's header factory. It has no page mode.
+ *
+ *   <div class="navigation-sidebar sidebar" role="listbox">
+ *     <div class="sidebar-section">
+ *       <div class="sidebar-header"><span>Folders</span> [suffix button]</div>
+ *       <div class="sidebar-items">
+ *         <button class="sidebar-row" role="option" aria-selected="true">
+ *           <svg class="icon">..</svg><span class="label">Inbox</span>
+ *           <span class="count">12</span>
+ *           <svg class="icon arrow">..</svg></button>
+ *       </div>
+ *     </div>
+ *   </div>
+ *
+ *   In a .tree-list, a row is <button class="sidebar-row tree-row"
+ *   style="--depth: 1"> and starts with <svg class="icon expander"> (or
+ *   <span class="expander"></span> on a leaf).
+ * ------------------------------------------------------------------------ */
+
+.navigation-sidebar {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0 4px;
+}
+.sidebar-section,
+.sidebar-items { display: flex; flex-direction: column; }
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin: 12px 12px 2px 20px;
+  font-size: 82%;
+  font-weight: 700;
+}
+.navigation-sidebar > .sidebar-section:first-child > .sidebar-header:first-child,
+.navigation-sidebar > .sidebar-header:first-child { margin-top: 0; }
+.sidebar-header > span { flex: 1; opacity: var(--dim-opacity); }
+.sidebar-header > .button { margin-right: -2px; }
+
+.sidebar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  margin: 0 6px 2px;
+  padding: 3px 14px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  text-align: start;
+  transition: background var(--duration) var(--ease);
+}
+.sidebar-row:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.sidebar-row:active { background: color-mix(in srgb, currentColor 16%, transparent); }
+.sidebar-row[aria-selected="true"] { background: color-mix(in srgb, currentColor 10%, transparent); }
+.sidebar-row[aria-selected="true"]:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
+.sidebar-row > .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Counts are quiet: small, dimmed, tabular. */
+.sidebar-row > .count {
+  font-size: 82%;
+  font-variant-numeric: tabular-nums;
+  opacity: var(--dim-opacity);
+}
+/* An item that needs attention shows the warning color instead of a count. */
+.sidebar-row > .alert { color: var(--warning-color); }
+/* The arrow of page mode; hidden in a sidebar. */
+.sidebar-row > .arrow { display: none; }
+/* A row that is an action (Show All Tags): dimmed text, aligned with the
+   labels above it. */
+.sidebar-row.more { opacity: var(--dim-opacity); padding-left: 42px; }
+.sidebar-row.more:hover { opacity: 1; }
+
+/* The tree list (GtkListView + GtkTreeListModel + GtkTreeExpander). */
+.tree-list .sidebar-row.tree-row { padding: 0 8px 0 calc(8px + var(--depth, 0) * 20px); }
+.tree-row > .expander {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: -8px;
+  opacity: var(--dim-opacity);
+  transition: transform var(--duration) var(--ease);
+}
+.tree-row[aria-expanded="true"] > .expander { transform: rotate(90deg); }
+
+/* AdwSidebar in page mode: each section a boxed list under its title, on a
+   page with 24 px margins and gaps (as AdwPreferencesPage); 50 px rows with
+   the arrow at the end. No selection is shown: a row opens a page. */
+.sidebar.page { padding: 24px 12px; gap: 24px; }
+.sidebar.page > .sidebar-section { gap: 12px; }
+.sidebar.page .sidebar-header {
+  min-height: 0;
+  margin: 0;
+  font-size: 100%;
+}
+.sidebar.page .sidebar-header > span { opacity: 1; }
+.sidebar.page .sidebar-items {
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  background: var(--card-bg-color);
+  color: var(--card-fg-color);
+  box-shadow: var(--shadow-card);
+}
+.sidebar.page .sidebar-row {
+  min-height: 50px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 0;
+}
+.sidebar.page .sidebar-row + .sidebar-row { box-shadow: inset 0 1px var(--card-shade-color); }
+.sidebar.page .sidebar-row[aria-selected="true"] { background: transparent; }
+.sidebar.page .sidebar-row:hover { background: color-mix(in srgb, currentColor 3%, transparent); }
+.sidebar.page .sidebar-row:active { background: color-mix(in srgb, currentColor 8%, transparent); }
+.sidebar.page .sidebar-row > .arrow { display: block; flex: none; }
+.sidebar.page .sidebar-row.more { padding-left: 40px; }
+
+/* ---------------------------------------------------------------------------
+ * 11. Boxed lists, rows and cards
+ *
+ * .boxed-list is a GtkListBox with .boxed-list: rows inside a rounded card,
+ * separated by 1 px lines. .row is AdwActionRow: optional prefix, a title
+ * and a dimmed subtitle, optional suffix widgets. Used in preferences and
+ * dialogs (the preferences mockup), not in the shell's main lists.
+ * ------------------------------------------------------------------------ */
+
+.boxed-list,
+.card {
+  background: var(--card-bg-color);
+  color: var(--card-fg-color);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
+}
+.boxed-list { display: flex; flex-direction: column; overflow: hidden; }
+.boxed-list > .row + .row { border-top: 1px solid var(--card-shade-color); }
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 8px 12px;
+}
+.row.activatable:hover { background: color-mix(in srgb, currentColor 3%, transparent); }
+.row > .row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row .row-title { line-height: 1.3; }
+.row .row-subtitle { font-size: 82%; line-height: 1.3; opacity: var(--dim-opacity); }
+
+.preferences-group-title {
+  margin: 0 0 12px;
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------------------
+ * 12. Popovers and menus
+ *
+ * GtkPopover: radius 15, 8 px padding, a soft shadow and an arrow toward
+ * the button. GtkPopoverMenu items are 32 px tall with radius 9; the
+ * keyboard accelerator sits at the end, dimmed. Sections are separated by
+ * a 1 px line. mockup.js positions .popover under its button.
+ * ------------------------------------------------------------------------ */
+
+.popover {
+  position: absolute;
+  z-index: 40;
+  min-width: 120px;
+  padding: 8px;
+  border-radius: var(--radius-xl);
+  background: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  box-shadow: var(--shadow-popover);
+  display: none;
+}
+.popover.open { display: block; }
+/* The arrow: a rotated square under the top edge, at --arrow-x. */
+.popover::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: calc(var(--arrow-x, 50%) - 7px);
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  border-radius: 3px 0 0 0;
+  transform: rotate(45deg);
+  box-shadow: -1px -1px 0 0 rgb(0 0 0 / 5%);
+}
+/* A popover above its button points down: mockup.js puts it there when there
+   is no room below, as GTK does. */
+.popover.above::before {
+  top: auto;
+  bottom: -6px;
+  border-radius: 0 0 3px 0;
+  box-shadow: 1px 1px 0 0 rgb(0 0 0 / 5%);
+}
+/* A context menu, opened at the pointer, has no arrow. Neither has a popover
+   that mockup.js had to crop to a small window: its content scrolls. */
+.popover.no-arrow::before,
+.popover.cropped::before { display: none; }
+.popover.cropped { overflow-y: auto; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .popover::before { box-shadow: none; }
+}
+:root[data-theme="dark"] .popover::before { box-shadow: none; }
+
+.menu { display: flex; flex-direction: column; min-width: 220px; }
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  text-align: start;
+  white-space: nowrap;
+}
+.menu-item:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.menu-item:active { background: color-mix(in srgb, currentColor 19%, transparent); }
+.menu-item > .label { flex: 1; }
+.menu-item > .accel { opacity: var(--dim-opacity); font-variant-numeric: tabular-nums; }
+.menu-item.destructive { color: var(--destructive-color); }
+.menu-item[aria-checked="true"]::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  margin-right: -4px;
+  background: currentColor;
+  clip-path: var(--check-shape);
+}
+.menu-item:disabled { opacity: var(--disabled-opacity); }
+.menu-item:disabled:hover { background: transparent; }
+.menu-separator {
+  height: 1px;
+  margin: 6px 0;
+  background: color-mix(in srgb, currentColor var(--border-opacity), transparent);
+}
+.menu-section-title {
+  padding: 6px 12px 3px;
+  font-size: 82%;
+  font-weight: 700;
+  opacity: var(--dim-opacity);
+}
+
+/* The name of a popover that holds more than a menu. */
+.popover-heading { margin: 4px 6px 10px; font-weight: 700; }
+
+/* The style switcher at the top of a primary menu (as in Text Editor and
+   Ptyxis): follow the system, light, dark. */
+.style-switcher {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  padding: 6px 12px 12px;
+}
+.style-switcher > button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1px rgb(0 0 6 / 15%);
+}
+.style-switcher > button[data-style="system"] { background: linear-gradient(-45deg, #1d1d20 50%, #ffffff 50%); }
+.style-switcher > button[data-style="light"] { background: #ffffff; }
+.style-switcher > button[data-style="dark"] { background: #1d1d20; }
+.style-switcher > button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--accent-bg-color); }
+.style-switcher > button[aria-checked="true"]::before {
+  content: "";
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: var(--accent-bg-color);
+}
+.style-switcher > button[aria-checked="true"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  background: var(--accent-fg-color);
+  clip-path: var(--check-shape);
+}
+
+/* ---------------------------------------------------------------------------
+ * 13. Toast
+ *
+ * AdwToast in an AdwToastOverlay: a dark pill near the bottom of the view,
+ * a short title, at most one button, and a close button. Lectern uses a
+ * toast with Undo instead of asking for confirmation.
+ * ------------------------------------------------------------------------ */
+
+.toast-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 50;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 12px 24px;
+  padding: 6px 6px 6px 18px;
+  border-radius: var(--radius-full);
+  background: var(--toast-bg-color);
+  color: white;
+  box-shadow: var(--shadow-raised);
+  pointer-events: auto;
+  animation: toast-in var(--duration) var(--ease);
+}
+.toast > .toast-title { margin-right: 6px; font-weight: 700; }
+.toast .button { color: white; }
+.toast .button.toast-action { background: rgb(255 255 255 / 10%); }
+.toast .button.toast-action:hover { background: rgb(255 255 255 / 15%); }
+.toast .button.toast-close { border-radius: var(--radius-full); background: transparent; }
+.toast .button.toast-close:hover { background: rgb(255 255 255 / 10%); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+/* ---------------------------------------------------------------------------
+ * 14. Banner
+ *
+ * AdwBanner: a full-width strip under the header bar for a lasting state of
+ * the view (offline, a failed sync), with an optional button.
+ * ------------------------------------------------------------------------ */
+
+.banner {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-height: 46px;
+  padding: 6px 12px;
+  text-align: center;
+  background: color-mix(in srgb, var(--banner-color) 30%, var(--banner-surface, var(--window-bg-color)));
+}
+.banner.open { display: flex; }
+.banner > .banner-title { flex: 0 1 auto; }
+
+/* ---------------------------------------------------------------------------
+ * 15. Status page
+ *
+ * AdwStatusPage: a large dimmed symbolic icon (128 px), a title-1 title, a
+ * description and actions, centered. .compact (title-2, 24 px gaps, a 96 px
+ * icon, as libadwaita's statuspage.compact) suits a narrow pane such as the
+ * list. Empty states always say what
+ * to do next, never only that something is missing.
+ * ------------------------------------------------------------------------ */
+
+.status-page {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+  padding: 36px 12px;
+  text-align: center;
+}
+.status-page > .status-icon {
+  width: 128px;
+  height: 128px;
+  opacity: var(--dim-opacity);
+}
+.status-page > .status-text {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 360px;
+}
+.status-page .status-title { margin: 0; font-weight: 800; font-size: 181%; line-height: 1.2; }
+.status-page .status-description { margin: 0; line-height: 1.4; }
+.status-page > .status-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.status-page.compact { gap: 24px; padding: 24px 12px; }
+.status-page.compact > .status-icon { width: 96px; height: 96px; }
+.status-page.compact .status-title { font-size: 136%; }
+/* .quiet: for a pane that only waits for a choice made elsewhere (the
+   reader with nothing open). Faint icon, dimmed smaller text, no actions,
+   so it never competes with the list's own empty state. */
+.status-page.quiet { gap: 24px; }
+.status-page.quiet > .status-icon { width: 96px; height: 96px; opacity: 0.2; }
+.status-page.quiet .status-title { font-size: 136%; opacity: var(--dim-opacity); }
+.status-page.quiet .status-description { opacity: var(--dim-opacity); }
+
+/* ---------------------------------------------------------------------------
+ * 16. Progress
+ *
+ * .progress-bar is GtkProgressBar: an 8 px rounded trough. With .osd it is
+ * the 2 px line that runs along the bottom edge of a header bar (reading
+ * progress). .progress-ring is Lectern's 16 px ring for a list row (a small
+ * custom widget drawn with GtkSnapshot); set --value from 0 to 1. The hole
+ * is cut with a mask, so the ring sits on any row: plain, hovered or
+ * selected.
+ * ------------------------------------------------------------------------ */
+
+.progress-bar {
+  position: relative;
+  height: 8px;
+  min-width: 150px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  overflow: hidden;
+}
+.progress-bar > .progress-fill {
+  height: 100%;
+  width: calc(var(--value, 0) * 100%);
+  border-radius: inherit;
+  background: var(--accent-bg-color);
+  transition: width var(--duration) var(--ease);
+}
+.progress-bar.osd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  min-width: 0;
+  border-radius: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.progress-bar.osd > .progress-fill { border-radius: 0; transition: none; }
+
+.progress-ring {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent-color) calc(var(--value, 0) * 360deg),
+                             color-mix(in srgb, currentColor 18%, transparent) 0);
+  mask: radial-gradient(closest-side, transparent 62%, #000 64%);
+}
+
+/* ---------------------------------------------------------------------------
+ * 17. Tooltip
+ *
+ * GtkTooltip: dark translucent, radius 9, 6 x 10 px padding, white text.
+ * Every icon-only button has one (its name, then the shortcut, dimmed).
+ * In the mockups: a `title` and an `aria-label` on the button; mockup.js
+ * draws this tooltip instead of the browser's.
+ * ------------------------------------------------------------------------ */
+
+.tooltip {
+  position: fixed;
+  z-index: 100;
+  max-width: 320px;
+  padding: 6px 10px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: var(--radius-m);
+  background: rgb(0 0 6 / 80%);
+  background-clip: padding-box;
+  color: white;
+  font-size: var(--font-size);
+  line-height: 1.3;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.tooltip .accel { margin-left: 8px; opacity: 0.6; }
+
+/* ---------------------------------------------------------------------------
+ * 18. Switch
+ *
+ * GtkSwitch, for the preferences mockup. <button class="switch"
+ * role="switch" aria-checked="true">.
+ * ------------------------------------------------------------------------ */
+
+.switch {
+  position: relative;
+  width: 48px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  transition: background var(--duration) var(--ease);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 2px 4px rgb(0 0 6 / 20%);
+  transition: transform var(--duration) var(--ease);
+}
+.switch[aria-checked="true"] { background: var(--accent-bg-color); }
+.switch[aria-checked="true"]::after { transform: translateX(22px); }
+
+/* ---------------------------------------------------------------------------
+ * 19. Lectern: chips, favicons, thumbnails
+ *
+ * Small custom widgets with no libadwaita equivalent, styled in the app's
+ * own CSS with the same tokens.
+ *
+ * .chip: a tag. A 6 px radius pill of 8 % tint, caption size, never colored
+ * (Instapaper tags have no colors, and color would compete with content).
+ * .chip.button is a removable or clickable chip; .chip.more counts the rest.
+ * ------------------------------------------------------------------------ */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 82%;
+  line-height: 1;
+  white-space: nowrap;
+}
+.chip.large { height: 26px; padding: 0 9px; font-size: 100%; }
+.chip.button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.chip .icon { margin: 0 -3px; opacity: var(--dim-opacity); }
+.chip.more { background: transparent; opacity: var(--dim-opacity); padding: 0 2px; }
+
+/* A site's icon. Real favicons when the site has one; otherwise a tile
+   with the initial on one of the palette colors (picked from the name). */
+.favicon {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 4px;
+  background: var(--tile, var(--accent-slate));
+  color: white;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+.favicon.large { width: 24px; height: 24px; border-radius: 6px; font-size: 14px; }
+
+/* An article's lead image, cropped square, with a hairline so a white image
+   keeps its edge on a white surface. */
+.thumbnail {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  background: var(--thumbnail-bg-color);
+}
+.thumbnail::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(0 0 6 / 8%);
+  pointer-events: none;
+}
+.thumbnail > svg { display: block; width: 100%; height: 100%; }
+/* A book cover keeps the 2:3 shape of a book. */
+.thumbnail.cover { width: 48px; height: 72px; border-radius: 4px; }
+/* A document shows its kind instead of an image. The label takes the tile
+   color through libadwaita's accent formula (darkened in light, lightened in
+   dark), which keeps it at 4.5:1 or more on the tinted tile. */
+.thumbnail.file {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--tile, var(--accent-slate)) 14%, var(--view-bg-color));
+  color: light-dark(
+    oklab(from var(--tile, var(--accent-slate)) min(l, 0.5) a b),
+    oklab(from var(--tile, var(--accent-slate)) max(l, 0.85) a b)
+  );
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* ---------------------------------------------------------------------------
+ * 20. Lectern: the list row
+ *
+ * One item in the middle pane (GtkListView, a custom row widget). Anatomy:
+ *
+ *   [favicon] Source  Author                       +--------+
+ *   Title of the item, bold, up to two lines,       | thumb  |
+ *   then an ellipsis                                +--------+
+ *   (o) 5 min left   [tag] [tag] +2               * Dec 7
+ *
+ * - meta: the site icon, the source and the author (the author ellipsizes
+ *   first);
+ * - title: heading weight 600 (lighter than .heading, so a long list stays
+ *   calm), two lines at most;
+ * - footer: progress (nothing when unread, a ring with the minutes left
+ *   when started, a check when finished), the tags, then the favorite star
+ *   and the date at the end;
+ * - thumbnail: 64 px square on the right, top-aligned with the text, so the
+ *   titles keep one left edge whether or not an item has an image.
+ * The row selects like a sidebar row (a 10 % tint), with no separators.
+ * ------------------------------------------------------------------------ */
+
+.rich-list {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0 12px;
+}
+
+.list-header {
+  margin: 12px 20px 4px;
+  font-size: 82%;
+  font-weight: 700;
+  opacity: var(--dim-opacity);
+}
+.list-header:first-child { margin-top: 2px; }
+
+.item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "meta   thumb"
+    "title  thumb"
+    "footer footer";
+  grid-template-rows: auto auto auto;
+  column-gap: 12px;
+  row-gap: 3px;
+  margin: 0 6px 2px;
+  padding: 10px 12px 9px;
+  border-radius: var(--radius-m);
+  text-align: start;
+  transition: background var(--duration) var(--ease);
+  user-select: none;
+}
+.item-row:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.item-row[aria-selected="true"] { background: color-mix(in srgb, currentColor 10%, transparent); }
+.item-row[aria-selected="true"]:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
+
+.item-row > .thumbnail { grid-area: thumb; align-self: start; margin-top: 2px; }
+.item-row.no-thumb { grid-template-columns: minmax(0, 1fr); grid-template-areas: "meta" "title" "footer"; }
+.item-row.has-summary { grid-template-areas: "meta thumb" "title thumb" "summary thumb" "footer footer"; grid-template-rows: auto auto auto auto; }
+.item-row.has-summary.no-thumb { grid-template-areas: "meta" "title" "summary" "footer"; }
+
+.item-meta {
+  grid-area: meta;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 82%;
+  line-height: 16px;
+}
+.item-meta > .source { font-weight: 700; white-space: nowrap; flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.item-meta > .author { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: var(--dim-opacity); }
+
+.item-title {
+  grid-area: title;
+  font-weight: 600;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* A summary under the title, for Discover and documents (two lines): full
+   strength, since it is what one reads to choose, and dimmed at this size it
+   measures only about 3.1:1 in light. The title's weight keeps the order. */
+.item-summary {
+  grid-area: summary;
+  font-size: 82%;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.item-footer {
+  grid-area: footer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 4px;
+  font-size: 82%;
+  font-variant-numeric: tabular-nums;
+}
+.item-footer > .time { white-space: nowrap; opacity: var(--dim-opacity); margin-right: 4px; }
+.item-footer > .time.started { opacity: 1; }
+.item-footer > .done { color: var(--success-color); opacity: 1; }
+.item-footer > .chips { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
+.item-footer > .spacer { flex: 1; }
+.item-footer > .star { width: 12px; height: 12px; opacity: var(--dim-opacity); }
+.item-footer > .date { white-space: nowrap; opacity: var(--dim-opacity); }
+/* The annotation count (question 9 of annotations.md). */
+.item-footer > .notes-count { display: inline-flex; align-items: center; gap: 3px; opacity: var(--dim-opacity); white-space: nowrap; }
+.item-footer > .notes-count .icon { width: 12px; height: 12px; }
+/* Only in Lectern, while an account is connected: on a row and on a folder. */
+.not-synced { display: inline-flex; opacity: var(--dim-opacity); }
+.item-footer > .not-synced .icon { width: 13px; height: 13px; }
+
+/* ---------------------------------------------------------------------------
+ * 21. Lectern: the reading page
+ *
+ * The article as the reader draws it (WebKitGTK with foliate-js), in every
+ * mockup that shows one. The values are the reader's defaults, from
+ * design/spec/reader.md, and this is their only copy; reader.css adds what
+ * only its mockup has (tables, footnotes, code, paged layouts) and changes
+ * the tokens as the reading settings do. Tokens, on .window, so the
+ * popovers, which live outside the reader pane, see the same fonts:
+ *
+ *   --reader-font-family          the text face (Literata by default)
+ *   --reader-heading-font-family  the heading face (the text face by default)
+ *   --reader-code-font-family     the code face (the system monospace)
+ *   --reader-font-size            18 px at 100 %
+ *   --reader-line-height          1.6
+ *   --reader-paragraph-spacing    1 (em)
+ *   --reader-word-spacing         0 em, added to the font's space
+ *   --reader-letter-spacing       0 em
+ *   --reader-measure              the column width: 65 characters of the text
+ *                                 face. The app measures the face; reader.js
+ *                                 does it too, and found 555 px for Literata
+ *                                 at 18 px, which is the value here, in em.
+ *   --reader-margin               24 px, the least space beside the column
+ *   --reader-text-align           start, or justify
+ *   --reader-hyphens              auto, or manual
+ *   --reader-wrap                 wrap; pretty only with Justify and Hyphenate
+ *                                 both off: in WebKit it cancels the
+ *                                 hyphenation and opens gaps in justified
+ *                                 lines
+ *   --reader-x-height             font-size-adjust, so that every face shows
+ *                                 the same x-height at the same size and a
+ *                                 font switch does not make the text jump
+ * ------------------------------------------------------------------------ */
+
+.window {
+  --reader-font-family: var(--font-literata);
+  --reader-heading-font-family: var(--reader-font-family);
+  --reader-code-font-family: var(--monospace-font-family);
+  --reader-font-size: 18px;
+  --reader-line-height: 1.6;
+  --reader-paragraph-spacing: 1;
+  --reader-word-spacing: 0em;
+  --reader-letter-spacing: 0em;
+  --reader-measure: 30.83em;
+  --reader-margin: 24px;
+  --reader-top: 40px;
+  --reader-text-align: start;
+  --reader-hyphens: auto;
+  --reader-wrap: wrap;
+  --reader-x-height: 0.5;
+}
+
+/* Five backgrounds for the reader pane only, as data-bg on .reader-pane
+   (or on .reader-bg, for a sample outside it). System, the default, follows
+   the style: it is Light in the light style and Dark in the dark one, on
+   libadwaita's view colors. Each background fixes the text and the secondary
+   text (byline, captions: at least 4.5:1); links, progress and search matches
+   take the system accent through libadwaita's formula, darkened on the light
+   backgrounds and lightened on the dark ones (color-scheme picks the branch
+   of light-dark()). The contrast table is in design/spec/reader.md.
+
+     background  page      text      secondary  text contrast
+     Light       #ffffff   #29292e   #69696d    14.5:1
+     Sepia       #f5edda   #3f3122   #726656    10.8:1
+     Dark        #1d1d20   #e4e4e4   #a8a8a9    13.2:1
+     Black       #000000   #cccccc   #8f8f8f    13.1:1  */
+:is(.reader-pane, .reader-bg) {
+  --reader-bg: var(--view-bg-color);
+  --reader-fg: light-dark(#29292e, #e4e4e4);
+  --reader-dim: light-dark(#69696d, #a8a8a9);
+  --reader-rule: color-mix(in srgb, var(--reader-fg) 13%, transparent);
+  --reader-code-bg: color-mix(in srgb, var(--reader-fg) 6%, transparent);
+  /* Light text on a dark page looks heavier than dark text on a light one
+     (halation), so dark backgrounds take 30 units off the text weight.
+     Only variable fonts can; Charis keeps 400. */
+  --reader-weight: 400;
+}
+:is(.reader-pane, .reader-bg)[data-bg="light"] {
+  color-scheme: light;
+  --reader-bg: #ffffff;
+  --reader-fg: #29292e;
+  --reader-dim: #69696d;
+}
+:is(.reader-pane, .reader-bg)[data-bg="sepia"] {
+  color-scheme: light;
+  --reader-bg: #f5edda;
+  --reader-fg: #3f3122;
+  --reader-dim: #726656;
+}
+:is(.reader-pane, .reader-bg)[data-bg="dark"] {
+  color-scheme: dark;
+  --reader-bg: #1d1d20;
+  --reader-fg: #e4e4e4;
+  --reader-dim: #a8a8a9;
+  --reader-weight: 370;
+}
+:is(.reader-pane, .reader-bg)[data-bg="black"] {
+  color-scheme: dark;
+  --reader-bg: #000000;
+  --reader-fg: #cccccc;
+  --reader-dim: #8f8f8f;
+  --reader-rule: rgb(255 255 255 / 14%);
+  --reader-weight: 370;
+}
+:root[data-theme="dark"] .reader-pane:not([data-bg]),
+:root[data-theme="dark"] .reader-pane[data-bg="system"] { --reader-weight: 370; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .reader-pane:not([data-bg]),
+  :root:not([data-theme="light"]) .reader-pane[data-bg="system"] { --reader-weight: 370; }
+}
+
+.reader-page {
+  width: 100%;
+  max-width: calc(var(--reader-measure) + 2 * var(--reader-margin));
+  margin: 0 auto;
+  padding: var(--reader-top) var(--reader-margin) 120px;
+  font-family: var(--reader-font-family);
+  font-size: var(--reader-font-size);
+  font-size-adjust: var(--reader-x-height);
+  font-weight: var(--reader-weight);
+  line-height: var(--reader-line-height);
+  word-spacing: var(--reader-word-spacing);
+  letter-spacing: var(--reader-letter-spacing);
+  font-kerning: normal;
+  font-optical-sizing: auto;
+  font-variant-ligatures: common-ligatures;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  hanging-punctuation: first allow-end last;
+  hyphens: var(--reader-hyphens);
+  text-wrap: var(--reader-wrap);
+  overflow-wrap: break-word; /* a long address breaks instead of widening the page */
+  color: var(--reader-fg);
+}
+
+/* The source line, the byline and the captions use the UI face: they are
+   labels, not text, so they take no text figures. Secondary text uses the
+   background's secondary color, not an opacity, so it keeps 4.5:1 on every
+   background. */
+.reader-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: normal;
+  line-height: 1.3;
+  letter-spacing: 0;
+  word-spacing: 0;
+  color: var(--accent-color);
+}
+
+.reader-title {
+  margin: 0;
+  font-family: var(--reader-heading-font-family);
+  font-size: 2.2em;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.012em;
+  word-spacing: 0;
+  text-align: start;
+  text-wrap: balance;
+  hyphens: manual;
+}
+
+.reader-dek {
+  margin: 0.7em 0 0;
+  font-size: 1.15em;
+  font-style: italic;
+  line-height: 1.42;
+  color: var(--reader-dim);
+  text-align: start;
+  hyphens: manual;
+}
+
+.reader-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 26px 0 0;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--reader-rule);
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: normal;
+  line-height: 1.3;
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+.reader-byline > .author { font-weight: 700; }
+.reader-byline > .dim { color: var(--reader-dim); }
+.reader-byline > .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+
+.reader-body { margin-top: 30px; }
+.reader-body p {
+  margin: 0 0 calc(var(--reader-paragraph-spacing) * 1em);
+  text-align: var(--reader-text-align);
+}
+
+/* Six levels: h2 and h3 by size, h4 by weight alone, h5 and h6 smaller, the
+   last one in the secondary color. The scale is a variable because the
+   paged layout needs the body's line height inside a heading. */
+.reader-body :is(h2, h3, h4, h5, h6) {
+  --heading-scale: 1.36;
+  margin: 1.8em 0 0.55em;
+  font-family: var(--reader-heading-font-family);
+  font-size: calc(var(--heading-scale) * 1em);
+  font-weight: 650;
+  line-height: 1.22;
+  letter-spacing: -0.005em;
+  word-spacing: 0;
+  text-align: start;
+  hyphens: manual;
+}
+.reader-body h3 { --heading-scale: 1.18; margin-top: 1.7em; }
+.reader-body h4 { --heading-scale: 1; margin-top: 1.7em; margin-bottom: 0.45em; font-weight: 700; }
+.reader-body :is(h5, h6) { --heading-scale: 0.9; margin-top: 1.7em; margin-bottom: 0.45em; font-weight: 700; letter-spacing: 0; }
+.reader-body h6 { color: var(--reader-dim); }
+/* A heading right under another one is its subtitle. */
+.reader-body :is(h2, h3, h4, h5) + :is(h3, h4, h5, h6) { margin-top: 0.8em; }
+.reader-body strong { font-weight: 700; }
+
+.reader-body blockquote {
+  margin: 1.5em 0;
+  padding-block: 0;
+  padding-inline: 1.1em 0;
+  border: 0 solid var(--reader-rule);
+  border-inline-start-width: 3px;
+  font-size: 1.12em;
+  font-style: italic;
+  line-height: 1.5;
+}
+.reader-body blockquote p { margin: 0; text-align: start; }
+
+.reader-body :is(ul, ol) {
+  margin: 0 0 calc(max(var(--reader-paragraph-spacing), 0.6) * 1em);
+  padding-inline: 1.3em 0;
+}
+.reader-body :is(ul, ol) :is(ul, ol) { margin-bottom: 0; }
+.reader-body li { margin: 0.3em 0; padding-inline-start: 0.2em; }
+.reader-body li::marker { color: var(--reader-dim); }
+
+.reader-body figure { margin: 1.6em 0; }
+.reader-body figure svg { display: block; width: 100%; height: auto; border-radius: var(--radius-l); }
+.reader-body figcaption {
+  margin-top: 8px;
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-variant-numeric: normal;
+  line-height: 1.4;
+  letter-spacing: 0;
+  word-spacing: 0;
+  color: var(--reader-dim);
+}
+
+.reader-body hr {
+  width: 4em;
+  margin: 2.2em auto;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--reader-fg) 30%, transparent);
+}
+
+.reader-body a { color: var(--accent-color); text-decoration-thickness: 1px; text-underline-offset: 0.15em; }
+
+/* The book's title over a chapter's. */
+.reader-chapter {
+  margin: 0 0 0.3em;
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: normal;
+  letter-spacing: 0;
+  word-spacing: 0;
+  color: var(--reader-dim);
+}
+
+/* ---------------------------------------------------------------------------
+ * 22. Lectern: the shell frame
+ *
+ * Three panes: sections | list | reader. In libadwaita, an
+ * AdwMultiLayoutView with two layouts that share three children, the
+ * sections pane, the list and the reader:
+ *
+ *   "split" (wide, medium)  AdwOverlaySplitView
+ *                             sidebar = sections
+ *                             content = AdwNavigationSplitView (list | reader)
+ *   "pages" (narrow)        AdwNavigationSplitView, collapsed
+ *                             sidebar = AdwNavigationSplitView, collapsed
+ *                                       (sections | list)
+ *                             content = reader
+ *
+ * The markup keeps one tree for both layouts; the state classes below give
+ * the same pages.
+ *
+ * Markup:
+ *   <div class="window shell show-items">
+ *     <div class="shell-sidebar sidebar-pane toolbar-view">...</div>
+ *     <div class="shell-dimming"></div>
+ *     <div class="shell-content">
+ *       <section class="shell-list list-pane toolbar-view">...</section>
+ *       <main class="shell-reader reader-pane toolbar-view">...</main>
+ *     </div>
+ *   </div>
+ *
+ * Breakpoints (AdwBreakpoint, in sp; 1 sp = 1 px at the default text size):
+ *   wide    > 1180 sp  all three panes; the sidebar can be hidden (F9).
+ *   medium <= 1180 sp  the sidebar collapses into an overlay over the list,
+ *                      opened by the sidebar button (.sidebar-open); list
+ *                      and reader stay side by side.
+ *   narrow <=  860 sp  the "pages" layout, with both split views collapsed:
+ *                      three pages, sections, then list (.show-items),
+ *                      then reader (.show-content), each with a back
+ *                      button. The sidebar switches to mode=page (.page on
+ *                      .sidebar), the area switcher moves to a bottom bar,
+ *                      and the reader's item actions move to a bottom bar.
+ * State classes on .shell (set by mockup.js): .sidebar-hidden (wide),
+ * .sidebar-open (medium), .show-items and .show-content (narrow).
+ * ------------------------------------------------------------------------ */
+
+:root {
+  /* 296 px fits the area switcher's four equal buttons with "Documents"
+     unclipped (11 px bold). */
+  --shell-sidebar-width: 296px;
+  /* The list: AdwNavigationSplitView with sidebar-width-fraction 0.35,
+     min-sidebar-width 320 and max-sidebar-width 400 (sp). The fraction is of
+     the split view's own width, which is the window minus the sections pane
+     when that pane is shown, and the whole window otherwise. A percentage
+     column of .shell-content does the same. */
+  --shell-list-width: clamp(320px, 35%, 400px);
+  --shell-overlay-width: min(296px, calc(100vw - 48px));
+}
+
+.window {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--window-bg-color);
+  color: var(--window-fg-color);
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
+}
+.shell.sidebar-hidden { grid-template-columns: 0 minmax(0, 1fr); }
+.shell.sidebar-hidden > .shell-sidebar { visibility: hidden; }
+
+.sidebar-pane {
+  background: var(--sidebar-bg-color);
+  color: var(--sidebar-fg-color);
+  box-shadow: inset -1px 0 var(--sidebar-border-color);
+  --banner-surface: var(--sidebar-bg-color);
+}
+.list-pane {
+  background: var(--secondary-sidebar-bg-color);
+  color: var(--secondary-sidebar-fg-color);
+  box-shadow: inset -1px 0 var(--secondary-sidebar-border-color);
+  --banner-surface: var(--secondary-sidebar-bg-color);
+}
+.reader-pane {
+  background: var(--reader-bg);
+  color: var(--reader-fg);
+  --banner-surface: var(--reader-bg);
+}
+
+.shell-sidebar,
+.shell-list,
+.shell-reader { height: 100vh; overflow: hidden; }
+
+.shell-content {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--shell-list-width) minmax(0, 1fr);
+  min-width: 0;
+}
+
+.shell-dimming { display: none; }
+
+/* The item actions at the end of the reader's header. */
+.item-actions { display: flex; gap: 6px; }
+
+/* The sections pane's bottom bar: where the area's source stands (a line,
+   a dimmed one under it, a warning) and its button. */
+.sidebar-status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 6px 6px 6px 20px;
+  box-shadow: inset 0 1px var(--sidebar-border-color);
+  font-size: 82%;
+}
+.sidebar-status > .text { flex: 1; min-width: 0; line-height: 1.3; }
+.sidebar-status > .text > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sidebar-status > .text > .dimmed { font-variant-numeric: tabular-nums; }
+.sidebar-status > .text > .warning { color: var(--warning-color); }
+.sidebar-status > .spinner { margin: 0 9px; }
+.sidebar-status > .button.warning { color: var(--warning-color); }
+
+/* The area selector when narrow (AdwViewSwitcherBar). */
+.view-switcher-bar { padding: 6px 6px 7px; }
+
+/* Helpers that show or hide a widget per layout, as AdwBreakpoint setters
+   do: .collapsed-only (medium and narrow), .narrow-only, .wide-only (not
+   narrow). Hidden with display: none, so the element keeps its own display
+   value when shown. */
+@media (width > 1180px) {
+  .shell .collapsed-only { display: none !important; }
+}
+@media (width > 860px) {
+  .shell .narrow-only { display: none !important; }
+}
+@media (width <= 860px) {
+  .shell .wide-only { display: none !important; }
+}
+
+/* Medium: the sections pane becomes an overlay. */
+@media (width <= 1180px) {
+  .shell,
+  .shell.sidebar-hidden { grid-template-columns: minmax(0, 1fr); }
+  .shell.sidebar-hidden > .shell-sidebar { visibility: visible; }
+
+  .shell > .shell-sidebar {
+    position: absolute;
+    z-index: 20;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--shell-overlay-width);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform var(--duration-slide) var(--ease-slide), visibility 0s linear var(--duration-slide);
+    box-shadow: 0 0 0 1px rgb(0 0 6 / 3%), 4px 0 16px rgb(0 0 6 / 10%);
+  }
+  /* libadwaita's colors once collapsed, with no app CSS: the overlay split
+     view puts the sections in .overlay-pane, which takes the window color;
+     the list's .sidebar-pane, no longer under a .content-pane, takes the
+     primary sidebar color instead of the secondary one. */
+  .shell > .shell-sidebar {
+    background: var(--window-bg-color);
+    color: var(--window-fg-color);
+    --banner-surface: var(--window-bg-color);
+  }
+  .shell .shell-list {
+    background: var(--sidebar-bg-color);
+    color: var(--sidebar-fg-color);
+    box-shadow: inset -1px 0 var(--sidebar-border-color);
+    --banner-surface: var(--sidebar-bg-color);
+  }
+  .shell.sidebar-open > .shell-sidebar {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--duration-slide) var(--ease-slide);
+  }
+  .shell > .shell-dimming {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    background: var(--shade-color);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-slide) var(--ease);
+  }
+  .shell.sidebar-open > .shell-dimming { opacity: 1; pointer-events: auto; }
+}
+
+/* Narrow: three pages. The sections pane fills the window; the items slide
+   in over it (.show-items); inside them, the reader slides in over the
+   list (.show-content). */
+@media (width <= 860px) {
+  .shell > .shell-dimming { display: none; }
+  .shell > .shell-sidebar,
+  .shell.sidebar-open > .shell-sidebar {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: auto;
+    transform: none;
+    visibility: visible;
+    box-shadow: none;
+    transition: transform var(--duration-slide) var(--ease-slide);
+  }
+  .shell.show-items > .shell-sidebar,
+  .shell.show-items.sidebar-open > .shell-sidebar {
+    transform: translateX(-30%);
+    visibility: hidden;
+    transition: transform var(--duration-slide) var(--ease-slide), visibility 0s linear var(--duration-slide);
+  }
+  .shell > .shell-content {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform var(--duration-slide) var(--ease-slide), visibility 0s linear var(--duration-slide);
+  }
+  .shell.show-items > .shell-content {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--duration-slide) var(--ease-slide);
+  }
+  /* Collapsed navigation split views put their pages straight into a
+     navigation view, with no .sidebar-pane or .content-pane: the sections
+     and list pages show the window color (boxed lists on it, as page mode
+     is meant to look). The reader paints its own background. */
+  .shell > .shell-sidebar,
+  .shell .shell-list {
+    background: var(--window-bg-color);
+    color: var(--window-fg-color);
+    --banner-surface: var(--window-bg-color);
+  }
+
+  /* The sections header drops the area switcher for a title (the switcher
+     moves to a bottom bar), so it is a normal three-part header bar. */
+  .shell .headerbar.switcher-bar { display: grid; padding: 6px 7px 7px; }
+
+  .shell-content { grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+  .shell-list,
+  .shell-reader {
+    grid-area: 1 / 1;
+    transition: transform var(--duration-slide) var(--ease-slide), visibility 0s linear var(--duration-slide);
+  }
+  .shell .shell-list { box-shadow: none; }
+  .shell-reader { transform: translateX(100%); visibility: hidden; z-index: 2; }
+  .shell.show-content .shell-reader {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--duration-slide) var(--ease-slide);
+  }
+  .shell.show-content .shell-list { transform: translateX(-30%); visibility: hidden; }
+  /* The reader is a page now, not a neighbour: rows show no selection. */
+  .shell .item-row[aria-selected="true"] { background: transparent; }
+  .shell .item-row[aria-selected="true"]:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+}
+
+/* ---------------------------------------------------------------------------
+ * 23. Dialogs
+ *
+ * AdwDialog presented over the window: the window dims (the shade color at
+ * twice its alpha) and the dialog floats in the middle, radius 15, on the
+ * window color, with the sheet shadow and a 1 px light outline inside. In a
+ * window at most 450 px wide or 360 px high it is a bottom sheet: full
+ * width, as tall as its content asks, rounded only at the top, with no drag
+ * handle (AdwDialog turns the handle off; it closes with a swipe down, Esc
+ * or its Close button). AdwAlertDialog and the parts of the preferences
+ * dialogs are in preferences.css.
+ *
+ *   <div class="dialog-host" hidden style="--content-width: 600px">
+ *     <div class="dialog-dimming"></div>
+ *     <div class="dialog" role="dialog" aria-modal="true">...</div>
+ *   </div>
+ * ------------------------------------------------------------------------ */
+
+.dialog-host {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+}
+.dialog-dimming {
+  position: absolute;
+  inset: 0;
+  background: light-dark(rgb(0 0 6 / 14%), rgb(0 0 6 / 50%));
+  animation: dialog-dim-in var(--duration) var(--ease);
+}
+.dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--content-width, 640px), 100%);
+  height: min(var(--content-height, 700px), 100%);
+  border-radius: var(--radius-xl);
+  background: var(--window-bg-color);
+  color: var(--window-fg-color);
+  box-shadow: var(--shadow-sheet);
+  overflow: hidden;
+  /* The breakpoints inside a dialog follow the dialog's width. */
+  container-type: inline-size;
+  animation: dialog-in var(--duration) var(--ease);
+}
+/* The light outline inside the sheet, over its content. */
+.dialog::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%);
+  pointer-events: none;
+}
+.dialog:focus { outline: none; }
+/* Its header bar holds one window button, Close. */
+.dialog .window-controls { margin-right: -1px; }
+
+@keyframes dialog-dim-in { from { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+
+@media (width <= 450px), (height <= 360px) {
+  .dialog-host:not(.alert-host) { align-items: flex-end; padding: 30px 0 0; }
+  .dialog:not(.alert) {
+    width: 100%;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    animation: sheet-in var(--duration-slide) var(--ease-slide);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 24. Spinner
+ * ------------------------------------------------------------------------ */
+
+/* AdwSpinner (a rotating arc). Still when the user asks for less motion. */
+.spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-top-color: currentColor;
+  animation: spin 900ms linear infinite;
+}
+.spinner.large { width: 32px; height: 32px; border-width: 3px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+}
+
+/* ---------------------------------------------------------------------------
+ * 25. Lectern: highlight colors
+ *
+ * Five colors. Each has a fill (the highlight under the text) and an ink
+ * (rules, swatches, the focus underline). The fill is a tint at a set
+ * opacity, drawn under the text, so it takes the page's own color: one
+ * value works on System, Light and Sepia (light) and another on Dark and
+ * Black (dark). light-dark() picks the pair from the color-scheme of the
+ * reading background (section 21 sets it per background).
+ *
+ *            fill, light pages     fill, dark pages      ink light  ink dark
+ *   Yellow   #f6d32d at 62 %       #f6d32d at 30 %       #e5a50a    #f6d32d
+ *   Green    #57e389 at 55 %       #33d17a at 34 %       #2ec27e    #57e389
+ *   Blue     #62a0ea at 46 %       #3584e4 at 48 %       #3584e4    #62a0ea
+ *   Pink     #f17cac at 48 %       #e66aa0 at 42 %       #d56199    #f17cac
+ *   Purple   #a050e6 at 55 %       #884599 at 45 %       #9141ac    #a347ba
+ *
+ * On light pages, Yellow's swatch is #f5c211 with a ring of its ink: the ink
+ * alone reads as orange beside the highlight.
+ *
+ * Purple is the darkest fill on purpose. Readers who do not see red or
+ * green see purple as a blue, so lightness is what tells the two apart.
+ *
+ * The inks come from the GNOME palette (pink from the pink accent). The
+ * contrast of the text on each fill, on each background, is in
+ * design/spec/annotations.md and in the mockup's color specimen.
+ *
+ *   <mark class="hl" data-color="blue">...</mark>
+ * ------------------------------------------------------------------------ */
+
+:root {
+  --hl-yellow: light-dark(rgb(246 211 45 / 62%), rgb(246 211 45 / 30%));
+  --hl-green: light-dark(rgb(87 227 137 / 55%), rgb(51 209 122 / 34%));
+  --hl-blue: light-dark(rgb(98 160 234 / 46%), rgb(53 132 228 / 48%));
+  --hl-pink: light-dark(rgb(241 124 172 / 48%), rgb(230 106 160 / 42%));
+  --hl-purple: light-dark(rgb(160 80 230 / 55%), rgb(136 69 153 / 45%));
+  --hl-yellow-ink: light-dark(#e5a50a, #f6d32d);
+  --hl-green-ink: light-dark(#2ec27e, #57e389);
+  --hl-blue-ink: light-dark(#3584e4, #62a0ea);
+  --hl-pink-ink: light-dark(#d56199, #f17cac);
+  --hl-purple-ink: light-dark(#9141ac, #a347ba);
+}
+[data-color="yellow"] { --hl: var(--hl-yellow); --hl-ink: var(--hl-yellow-ink); --hl-dot: light-dark(#f5c211, #f6d32d); }
+[data-color="green"] { --hl: var(--hl-green); --hl-ink: var(--hl-green-ink); }
+[data-color="blue"] { --hl: var(--hl-blue); --hl-ink: var(--hl-blue-ink); }
+[data-color="pink"] { --hl: var(--hl-pink); --hl-ink: var(--hl-pink-ink); }
+[data-color="purple"] { --hl: var(--hl-purple); --hl-ink: var(--hl-purple-ink); }
+
+/* ---------------------------------------------------------------------------
+ * 26. Lectern: popovers more than one mockup opens
+ *
+ * Save an Article (preferences.md owns its choice of where to save), Edit
+ * Tags, and Look Up and the first page of Reading Settings, which reader.md
+ * owns; the reader mockup has the pages under the first.
+ * ------------------------------------------------------------------------ */
+
+/* Save an Article: the link, a caption that says where the article goes, and
+   Save as an AdwSplitButton whose arrow opens a menu with "Save Only in
+   Lectern". Without sync there is nowhere else to save to, so Save is a plain
+   button and the caption goes away. */
+.save-form { position: relative; display: flex; flex-direction: column; gap: 10px; width: 300px; padding: 4px; }
+.save-form .actions { display: flex; justify-content: flex-end; }
+.save-hint { margin: -2px 6px 0; font-size: 82%; line-height: 1.3; opacity: var(--dim-opacity); }
+
+/* AdwSplitButton: the arrow half is narrow, with a 1 px gap that reads as
+   the separator. */
+.split-button > .button.image.arrow { min-width: 0; width: auto; padding: 0 6px; }
+.split-button > .button.image.arrow .icon { width: 16px; }
+/* Nowhere else to save to: Save is a plain button, round on both sides. */
+.split-button > .button:has(+ .arrow[hidden]) { border-radius: var(--radius-m); }
+
+/* The arrow's menu: a GtkPopoverMenu of its own, under the arrow. */
+.popover.split-menu { z-index: 46; }
+.popover.split-menu .menu { min-width: 0; }
+
+/* Edit Tags: the tags as chips, an entry, the recent ones. */
+.tags-editor { display: flex; flex-direction: column; gap: 10px; width: 280px; padding: 4px; }
+.tags-editor .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tags-editor .hint { margin: 2px 2px -4px; font-size: 82%; opacity: var(--dim-opacity); }
+
+/* Look Up: a GtkPopover at the word, with an AdwInlineViewSwitcher for
+   Dictionary (Wiktionary, in the article's language) and Wikipedia (the
+   article's summary). The headword is set in the reading face; the rest in
+   the UI face, like any popover. The footer names the source and opens it in
+   the browser. */
+.popover.dictionary { width: min(380px, calc(100vw - 12px)); padding: 0; }
+.dict-switcher { display: flex; margin: 8px 8px 0; }
+.dict-switcher.toggle-group { display: flex; }
+.dict-page { display: none; padding: 16px 18px 14px; }
+.dict-page.active { display: block; }
+.dict-word {
+  margin: 0;
+  font-family: var(--reader-font-family);
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-optical-sizing: auto;
+}
+.dict-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 5px;
+  font-size: 82%;
+}
+.dict-meta > .pos { font-style: italic; opacity: var(--dim-opacity); }
+.dict-meta > .ipa { opacity: var(--dim-opacity); }
+.dict-senses {
+  margin: 12px 0 0;
+  padding-left: 1.3em;
+  line-height: 1.45;
+}
+.dict-senses > li + li { margin-top: 8px; }
+.dict-senses > li::marker { font-variant-numeric: tabular-nums; opacity: var(--dim-opacity); }
+.dict-senses .example { display: block; margin-top: 2px; font-style: italic; opacity: var(--dim-opacity); }
+.dict-etymology {
+  margin: 12px 0 0;
+  font-size: 82%;
+  line-height: 1.45;
+  opacity: var(--dim-opacity);
+}
+.dict-summary { margin: 10px 0 0; line-height: 1.5; }
+.dict-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 6px 8px 6px 18px;
+  box-shadow: inset 0 1px color-mix(in srgb, currentColor var(--border-opacity), transparent);
+  font-size: 82%;
+}
+.dict-footer > .source { flex: 1; opacity: var(--dim-opacity); }
+.dict-footer .button { font-size: var(--font-size); }
+
+/* Reading Settings: a GtkPopover with pages. The first holds what changes
+   often (background, size, font, page layout) and the view modes. */
+.popover.reading-popover { width: min(332px, calc(100vw - 12px)); padding: 0; }
+.popover-pages { border-radius: inherit; overflow: hidden; }
+.popover-page { display: none; flex-direction: column; gap: 10px; padding: 12px; }
+.popover-page.active { display: flex; animation: page-forward var(--duration-slide) var(--ease-slide); }
+.popover-page.active.from-back { animation-name: page-back; }
+@keyframes page-forward { from { opacity: 0; transform: translateX(28px); } }
+@keyframes page-back { from { opacity: 0; transform: translateX(-28px); } }
+.popover-page .menu-separator { margin: 2px -12px; }
+.popover-page .menu { min-width: 0; margin: 0 -4px; }
+
+/* Backgrounds: five swatches with their names under them. Each shows "Aa"
+   in its own text color; the System swatch is split light and dark. */
+.bg-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 2px 0 0;
+}
+.bg-swatches > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.bg-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1px rgb(0 0 6 / 15%);
+  font-family: var(--reader-font-family);
+  font-size: 16px;
+  font-weight: 500;
+  transition: box-shadow var(--duration) var(--ease);
+}
+.bg-swatches > button:hover .bg-swatch { box-shadow: inset 0 0 0 1px rgb(0 0 6 / 15%), 0 0 0 3px color-mix(in srgb, currentColor 10%, transparent); }
+.bg-swatches > button[aria-checked="true"] .bg-swatch { box-shadow: 0 0 0 2px var(--accent-bg-color); }
+.bg-swatch > .badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+}
+.bg-swatches > button[aria-checked="true"] .badge { display: block; }
+.bg-swatches > button > .name { opacity: var(--dim-opacity); }
+.bg-swatches > button[aria-checked="true"] > .name { opacity: 1; font-weight: 700; }
+.bg-swatch.system { background: linear-gradient(-45deg, #1d1d20 50%, #ffffff 50%); color: transparent; }
+.bg-swatch.light { background: #ffffff; color: #29292e; }
+.bg-swatch.sepia { background: #f5edda; color: #3f3122; }
+.bg-swatch.dark { background: #1d1d20; color: #e4e4e4; }
+.bg-swatch.black { background: #000000; color: #cccccc; }
+.bg-swatch.system::before {
+  content: "Aa";
+  background: linear-gradient(-45deg, #e4e4e4 50%, #29292e 50%);
+  background-clip: text;
+  color: transparent;
+}
+
+/* Text size: smaller, the size (reset), larger. */
+.size-row { display: flex; width: 100%; }
+.size-row > .button { flex: 1; }
+.size-row > .smaller { font-family: var(--reader-font-family); font-size: 13px; font-weight: 500; }
+.size-row > .larger { font-family: var(--reader-font-family); font-size: 20px; font-weight: 500; }
+
+/* A row that opens a page: name, current value, arrow. */
+.settings-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  text-align: start;
+  transition: background var(--duration) var(--ease);
+}
+.settings-nav:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.settings-nav:active { background: color-mix(in srgb, currentColor 16%, transparent); }
+.settings-nav > .label { flex: none; }
+.settings-nav > .value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: var(--dim-opacity);
+}
+.settings-nav > .value.font-preview { font-size: 16px; opacity: 0.8; }
+.settings-nav > .icon { opacity: var(--dim-opacity); }
+.settings-group { display: flex; flex-direction: column; margin: 0 -4px; }
+
+/* Page layout: an AdwToggleGroup with an icon over each label. */
+.layout-toggle { display: flex; width: 100%; }
+.layout-toggle > button {
+  flex-direction: column;
+  gap: 3px;
+  min-height: 52px;
+  padding: 6px 4px 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.layout-toggle > button .icon { width: 16px; height: 16px; }
+
+/* ---------------------------------------------------------------------------
+ * 27. Utilities
+ * ------------------------------------------------------------------------ */
+
+/* What follows the pointer in a drag: a copy of the row (GtkDragIcon). */
+.drag-icon {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 8px 12px;
+  border-radius: var(--radius-l);
+  background: var(--card-bg-color);
+  color: var(--card-fg-color);
+  box-shadow: var(--shadow-popover), 0 6px 18px rgb(0 0 6 / 14%);
+  pointer-events: none;
+}
+:root[data-theme="dark"] .drag-icon { background: #48484c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .drag-icon { background: #48484c; }
+}
+.drag-icon > .row-text { display: flex; flex-direction: column; gap: 2px; }
+.drag-icon .row-subtitle { font-size: 82%; line-height: 1.3; opacity: var(--dim-opacity); }
+
+.dimmed { opacity: var(--dim-opacity); }
+.accent { color: var(--accent-color); }
+.spacer { flex: 1; }
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

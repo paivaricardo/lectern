@@ -77,3 +77,10 @@ SPDX-FileCopyrightText = [
   "2026 Ricardo Paiva",
 ]
 SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
+
+# The design work of Stage 2: rendered screenshots of the mockups and the
+# icon previews, which are images and cannot hold a header.
+[[annotations]]
+path = ["design/**/*.png"]
+SPDX-FileCopyrightText = "2026 Ricardo Paiva"
+SPDX-License-Identifier = "GPL-3.0-or-later"

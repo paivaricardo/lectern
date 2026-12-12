@@ -1,0 +1,458 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ricardo Paiva
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/*
+ * Lectern design mockups: the preferences stylesheet
+ * ==================================================
+ *
+ * The pieces only the preferences mockup needs, on top of base.css (load
+ * this file after it). Like base.css, nothing here ships: the app draws
+ * with libadwaita, and when a value here and libadwaita disagree,
+ * libadwaita wins and this file is fixed.
+ *
+ * Where the values come from
+ *   libadwaita 1.10 in the GNOME 51 runtime: the stylesheet
+ *   (/org/gnome/Adwaita/styles/gtk.css) and the templates of
+ *   AdwPreferencesDialog, AdwPreferencesPage, AdwPreferencesGroup and
+ *   AdwShortcutsDialog (/org/gnome/Adwaita/ui/), read with `gresource
+ *   extract` from libadwaita-1.so.0.
+ *
+ *   - AdwPreferencesDialog: content-width 640; the view switcher moves to
+ *     a bottom bar when the dialog is 600 px wide or less.
+ *   - AdwShortcutsDialog: content-width 600; a search entry is the title.
+ *   - AdwDialog: a floating sheet (radius 15) over a dimmed window; a
+ *     bottom sheet when the window is 450 px wide or less, or 360 px tall
+ *     or less.
+ *   - AdwPreferencesPage: a clamp of 600 px, 24 / 12 px margins, 24 px
+ *     between groups. AdwPreferencesGroup: 6 px between title and
+ *     description, 12 px from the header to the boxed list.
+ *
+ * Index
+ *    1. The window behind (a quiet copy of the shell)
+ *    2. The alert dialog              (AdwAlertDialog)
+ *    3. Dialog header, view switcher, search
+ *    4. Subpages                      (AdwNavigationView inside the dialog)
+ *    5. Page and group                (AdwPreferencesPage, AdwPreferencesGroup)
+ *    6. Rows                          (AdwActionRow, AdwSwitchRow, AdwComboRow,
+ *                                      AdwSpinRow, AdwEntryRow,
+ *                                      AdwPasswordEntryRow, AdwButtonRow)
+ *    7. Avatar and status icons
+ *    8. Combo popovers                (AdwComboRow's GtkPopover.menu)
+ *    9. The shortcuts dialog          (AdwShortcutsDialog, keycaps)
+ */
+
+/* ---------------------------------------------------------------------------
+ * 1. The window behind
+ *
+ * A static copy of the shell (To Read, Inbox, one article open), drawn
+ * with base.css's shell classes. It is only the backdrop of the dialogs
+ * and the anchor of the Save popover; shell.html is the real mockup.
+ * ------------------------------------------------------------------------ */
+
+.backdrop #reader-body { display: flex; flex-direction: column; }
+
+/* ---------------------------------------------------------------------------
+ * 2. The alert dialog
+ *
+ * base.css section 23 has AdwDialog. The view stack of the preferences gives
+ * every page the same height (vhomogeneous), so without a limit the long
+ * Reading page would stretch Accounts and General to the whole window: both
+ * dialogs ask for content-height 700.
+ *
+ * AdwAlertDialog is always floating, 18 px round, on the dialog color, as
+ * tall as its text. Above another dialog it dims that one too. A title-2
+ * heading and the body, centered, then the responses side by side, or
+ * stacked when they do not fit.
+ * ------------------------------------------------------------------------ */
+
+.dialog-host.alert-host { z-index: 35; }
+.dialog.alert {
+  width: min(400px, 100%);
+  height: auto;
+  max-height: 100%;
+  border-radius: 18px;
+  background: var(--dialog-bg-color);
+  color: var(--dialog-fg-color);
+  container-type: normal;
+}
+.alert > .message-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 32px 24px 9px;
+  overflow-y: auto;
+  text-align: center;
+}
+.alert h2, .alert p { margin: 0; }
+.alert p { line-height: 1.4; overflow-wrap: anywhere; }
+.alert > .response-area { display: flex; flex-wrap: wrap-reverse; gap: 12px; padding: 12px 24px 24px; }
+/* The basis makes two responses share a row in a 400 px dialog and stack in
+   a narrower one, where AdwAlertDialog puts the first response last. */
+.alert > .response-area > .button { flex: 1 1 164px; min-height: 44px; padding: 10px 20px; border-radius: var(--radius-l); }
+
+/* ---------------------------------------------------------------------------
+ * 3. Dialog header, view switcher, search
+ *
+ * The header bar is flat. Preferences: the search toggle at the start, the
+ * view switcher (wide policy: icon beside label, equal widths) as the
+ * title, the dialog's close button at the end. When the dialog is 600 px
+ * wide or less, the title is "Preferences" and the switcher moves to an
+ * AdwViewSwitcherBar at the bottom. While searching, a search entry
+ * clamped to 400 px replaces the title.
+ * ------------------------------------------------------------------------ */
+
+.dialog .headerbar > .title { display: flex; justify-content: center; min-width: 0; }
+
+.view-switcher.wide {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: auto;
+  margin: 0;
+  gap: 3px;
+}
+.view-switcher.wide > button {
+  flex-direction: row;
+  gap: 6px;
+  min-height: 34px;
+  padding: 2px 12px;
+  font-size: inherit;
+}
+
+.dialog .narrow-title { display: none; }
+.dialog .dialog-switcher-bar { display: none; padding: 7px 0 6px; }
+.dialog .dialog-switcher-bar > .view-switcher { padding: 0 6px; }
+
+@container (width <= 600px) {
+  .dialog .view-switcher.wide { display: none; }
+  .dialog .narrow-title { display: flex; }
+  .dialog .dialog-switcher-bar { display: flex; }
+}
+
+.dialog .headerbar.searching > .title > :not(.search-entry) { display: none !important; }
+.dialog .search-entry { display: none; width: min(400px, 100%); }
+.dialog .headerbar.searching > .title > .search-entry { display: flex; }
+.dialog .headerbar.searching { grid-template-columns: minmax(34px, auto) minmax(0, 1fr) minmax(34px, auto); }
+
+
+/* ---------------------------------------------------------------------------
+ * 4. Subpages
+ *
+ * AdwPreferencesDialog.push_subpage(): an AdwNavigationPage with its own
+ * header (Back, title, close) slides in over the pages.
+ * ------------------------------------------------------------------------ */
+
+.navigation-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+}
+.navigation-view > .nav-page {
+  grid-area: 1 / 1;
+  min-height: 0;
+  background: var(--window-bg-color);
+  isolation: isolate; /* a page covers the header of the one below */
+}
+.navigation-view > .nav-page.entering { animation: page-in var(--duration-slide) var(--ease-slide); }
+@keyframes page-in { from { transform: translateX(100%); } }
+
+/* ---------------------------------------------------------------------------
+ * 5. Page and group
+ *
+ *   <div class="preferences-page">
+ *     <div class="clamp">
+ *       <p class="page-description">...</p>
+ *       <section class="group">
+ *         <div class="group-header"><div class="labels">
+ *           <h2 class="group-title">T</h2><p class="group-description">D</p>
+ *         </div> [suffix]</div>
+ *         <div class="boxed-list">rows</div>
+ *       </section>
+ *     </div>
+ *   </div>
+ *
+ * Each page scrolls on its own and keeps its position, as the pages of an
+ * AdwViewStack do.
+ * ------------------------------------------------------------------------ */
+
+.dialog .toolbar-content { position: relative; }
+.dialog .view-stack > .preferences-page,
+.dialog .nav-page > .toolbar-content > .preferences-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 25%, transparent) transparent;
+}
+
+.preferences-page > .clamp {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 24px 12px;
+}
+
+.page-description { margin: 0; line-height: 1.4; opacity: var(--dim-opacity); }
+
+.group { display: flex; flex-direction: column; }
+.group-header { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+.group-header > .labels { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.group-title { margin: 0; font-size: inherit; font-weight: 700; line-height: 1.3; }
+.group-description { margin: 0; line-height: 1.4; opacity: var(--dim-opacity); }
+.group-description code,
+.page-description code { font-family: var(--monospace-font-family); font-size: 95%; }
+
+/* ---------------------------------------------------------------------------
+ * 6. Rows
+ *
+ * base.css section 11 has the boxed list and AdwActionRow (.row). Here:
+ *
+ *   .row.activatable        a row that does something when clicked: hover
+ *                           3 %, press 8 % (a <button> or a <div>)
+ *   .switch-row             AdwSwitchRow: the whole row toggles the switch
+ *   .combo-row              AdwComboRow: the value and a dropdown arrow;
+ *                           opens a popover with the choices
+ *   .spin-row               AdwSpinRow: the value, then − and + (30 px
+ *                           circles)
+ *   .entry-row              AdwEntryRow: the title sits in the field while
+ *                           it is empty and unfocused, and moves above the
+ *                           text, small and dimmed, otherwise; a pencil at
+ *                           the end, an Apply button once edited
+ *   .entry-row.password     AdwPasswordEntryRow: bullets and a peek button
+ *   .button-row             AdwButtonRow: a centered bold label;
+ *                           .suggested fills it with the accent,
+ *                           .destructive makes the text red
+ *   .insensitive            a row that cannot be used right now
+ * ------------------------------------------------------------------------ */
+
+/* The first and last rows on screen: some lists hide rows by state. */
+.dialog .boxed-list > :nth-child(1 of .row:not([hidden])) { border-top: 0; border-top-left-radius: var(--radius-l); border-top-right-radius: var(--radius-l); }
+.dialog .boxed-list > :nth-last-child(1 of .row:not([hidden])) { border-bottom-left-radius: var(--radius-l); border-bottom-right-radius: var(--radius-l); }
+
+button.row,
+.dialog button.row {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+}
+.dialog .row { gap: 12px; transition: background var(--duration) var(--ease), outline-color var(--duration) var(--ease); }
+.dialog .row.activatable:hover { background: color-mix(in srgb, currentColor 3%, transparent); }
+.dialog .row.activatable:active { background: color-mix(in srgb, currentColor 8%, transparent); }
+.dialog .row.activatable[aria-expanded="true"] { background: color-mix(in srgb, currentColor 3%, transparent); }
+.dialog .row .row-title { overflow-wrap: anywhere; }
+.dialog .row > .icon { flex: none; }
+.dialog .row > .icon.dimmed { opacity: var(--dim-opacity); }
+
+.row.insensitive { pointer-events: none; }
+.row.insensitive > * { opacity: var(--disabled-opacity); }
+
+/* The keyboard focus ring of a row, inside its rounded corners. */
+.dialog .row:focus-visible { outline-offset: -2px; }
+
+/* AdwSwitchRow. */
+.switch-row > .switch { flex: none; }
+
+/* AdwComboRow. */
+.combo-suffix {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  max-width: 55%;
+}
+.combo-value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* AdwSpinRow: GtkSpinButton with the text first, then − and +. */
+.spin-button { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.spin-button > .spin-value {
+  width: 4.5em;
+  border: 0;
+  padding: 0 6px 0 0;
+  background: transparent;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.spin-row[data-spin="width"] .spin-value { width: 8em; }
+.spin-button > .spin-value:focus { outline: none; }
+.spin-button > .button.circular { width: 30px; min-width: 30px; min-height: 30px; height: 30px; }
+.spin-row:focus-within { outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent); outline-offset: -1px; }
+
+/* AdwEntryRow and AdwPasswordEntryRow. */
+.entry-row { padding: 0 12px; gap: 6px; cursor: text; }
+.entry-row > .editable-area {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  cursor: text;
+}
+.entry-row .entry-title {
+  font-size: 82%;
+  line-height: 1.3;
+  opacity: var(--dim-opacity);
+  transition: font-size var(--duration) var(--ease), opacity var(--duration) var(--ease);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.entry-row input {
+  width: 100%;
+  height: 20px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  outline: none;
+  transition: height var(--duration) var(--ease);
+}
+.entry-row input::placeholder { color: transparent; }
+.entry-row.monospace input { font-family: var(--monospace-font-family); font-size: 95%; }
+/* Empty and unfocused: the title is the row's title, and the field folds. */
+.entry-row:not(:focus-within):has(input:placeholder-shown) .entry-title { font-size: 100%; opacity: 1; }
+.entry-row:not(:focus-within):has(input:placeholder-shown) input { height: 0; }
+.entry-row:focus-within { outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent); outline-offset: -1px; }
+.entry-row:disabled,
+.entry-row.insensitive { cursor: default; }
+.entry-row.error { color: var(--error-color); }
+.entry-row.error:focus-within { outline-color: color-mix(in srgb, var(--error-color) 50%, transparent); }
+.entry-row.error .entry-title { opacity: 1; }
+
+.entry-suffixes { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.entry-suffixes > .edit-icon { opacity: var(--dim-opacity); margin: 0 5px; }
+.entry-row:focus-within .edit-icon { display: none; }
+.entry-suffixes > .button.image { min-width: 34px; }
+.apply-button.button.circular { width: 30px; min-width: 30px; min-height: 30px; height: 30px; }
+
+/* AdwButtonRow. */
+.dialog .row.button-row {
+  justify-content: center;
+  min-height: 44px;
+  font-weight: 700;
+  gap: 6px;
+}
+.dialog .button-row:not(:disabled):hover { background: color-mix(in srgb, currentColor 3%, transparent); }
+.dialog .button-row:not(:disabled):active { background: color-mix(in srgb, currentColor 8%, transparent); }
+.dialog .button-row.suggested { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.boxed-list > .row + .button-row.suggested { border-top-color: transparent; }
+.dialog .button-row.suggested:not(:disabled):hover { background: color-mix(in srgb, var(--accent-bg-color), currentColor 10%); }
+.dialog .button-row.suggested:not(:disabled):active { background: color-mix(in srgb, var(--accent-bg-color), black 20%); }
+.dialog .button-row.destructive { color: var(--destructive-color); }
+.button-row:disabled { opacity: var(--disabled-opacity); }
+
+/* The reading backgrounds: the swatches of Reading Settings (base.css section
+   26) at the row's scale, with no name under them. */
+.dialog .bg-swatches { display: flex; gap: 10px; flex: none; margin: 0; }
+.dialog .bg-swatch { width: 32px; height: 32px; font-size: 13px; }
+.dialog .bg-swatch > .badge { right: -3px; bottom: -3px; width: 15px; height: 15px; }
+
+.dialog .row > .toggle-group { flex: none; }
+.dialog .row > .toggle-group > button { flex: none; }
+
+/* ---------------------------------------------------------------------------
+ * 7. Avatar and status icons
+ * ------------------------------------------------------------------------ */
+
+/* AdwAvatar without an image: a gradient from libadwaita's avatar
+   palette and a symbolic icon. */
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.avatar.color3 { background: linear-gradient(#8de6b1, #29ae74); color: #cef8d8; }
+.avatar.color7 { background: linear-gradient(#ffa95a, #ed5b00); color: #ffe5c5; }
+.avatar > .icon { width: 16px; height: 16px; }
+
+/* AdwSpinner: a ring with a turning arc. */
+/* A status icon at the end of a row: a check when a service answers, a
+   warning when it does not. */
+.status-indicator { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; }
+.status-indicator.ok { color: var(--success-color); }
+.status-indicator.warning { color: var(--warning-color); }
+
+/* ---------------------------------------------------------------------------
+ * 8. Combo popovers
+ *
+ * AdwComboRow's popover has the .menu style: 32 px items, a check on the
+ * chosen one. It points at the row's value and opens above the row when
+ * there is no room below. A font list draws each name in its own face.
+ * ------------------------------------------------------------------------ */
+
+.popover.combo-popover { z-index: 45; }
+.combo-popover .menu { min-width: 160px; max-height: 60vh; overflow-y: auto; }
+.combo-popover .menu-item > .label { font-family: var(--face, inherit); }
+.font-loader { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+
+/* ---------------------------------------------------------------------------
+ * 9. The shortcuts dialog
+ *
+ * AdwShortcutsDialog: the search entry is the title; each section is a
+ * group with a boxed list of 36 px rows (9 / 12 px padding), the title on
+ * the left and the accelerator on the right. A key is a keycap: a 10 %
+ * tint, radius 6, 6 px padding and a 2 px shade at its bottom edge. Keys
+ * of one shortcut are joined by "+", alternatives by "/".
+ * ------------------------------------------------------------------------ */
+
+.shortcuts-dialog { --content-width: 600px; }
+.shortcuts-dialog .preferences-page > .clamp { gap: 18px; }
+.shortcuts-dialog .group + .group .group-header { margin-top: 6px; }
+.shortcuts-dialog .search-entry { display: flex; }
+
+/* From four sections and twenty shortcuts on, AdwShortcutsDialog starts with
+   a button for each section, which scrolls to it. */
+.navigation-box { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -12px; }
+.navigation-box > .button { min-height: 30px; padding: 3px 12px; border-radius: 99px; }
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding: 9px 12px;
+}
+.shortcut-row > .title-box { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.shortcut-row .subtitle { font-size: 82%; line-height: 1.4; opacity: var(--dim-opacity); }
+
+.shortcut-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  max-width: 60%;
+}
+.keycap {
+  display: inline-block;
+  min-width: 20px;
+  padding: 6px;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  box-shadow: inset 0 -2px var(--card-shade-color);
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-contrast: more) {
+  .keycap { box-shadow: inset 0 -2px var(--card-shade-color), 0 0 0 1px var(--border-color); }
+}
+.shortcut-label > .separator { opacity: var(--dim-opacity); }

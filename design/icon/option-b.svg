@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Lectern app icon, option B: an open book resting in a book cradle. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="pages" x1="14" x2="114" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f6f5f4"/>
+      <stop offset="0.12" stop-color="#ffffff"/>
+      <stop offset="0.42" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#deddda"/>
+      <stop offset="0.58" stop-color="#ffffff"/>
+      <stop offset="0.88" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f6f5f4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- cradle: profile, the top faces of the two wings, front -->
+  <path d="M 10 78 L 64 96 L 118 78 V 112 Q 118 116 114 116 H 102 Q 100 116 99 114 L 98 112 Q 97 110 94 110 H 34 Q 31 110 30 112 L 29 114 Q 28 116 26 116 H 14 Q 10 116 10 112 Z" fill="#1a5fb4"/>
+  <path d="M 10 68 L 64 86 L 118 68 V 74 L 64 92 L 10 74 Z" fill="#62a0ea"/>
+  <path d="M 10 74 L 64 92 L 118 74 V 108 Q 118 112 114 112 H 102 Q 100 112 99 110 L 98 108 Q 97 106 94 106 H 34 Q 31 106 30 108 L 29 110 Q 28 112 26 112 H 14 Q 10 112 10 108 Z" fill="#3584e4"/>
+
+  <!-- open book: cover, page edges, pages; the 2 px edge around the pages
+       keeps them from melting into a light background -->
+  <path d="M 14 70 C 32 74 52 74 64 88 C 76 74 96 74 114 70 V 75 C 96 79 76 79 64 93 C 52 79 32 79 14 75 Z" fill="#c01c28"/>
+  <path d="M 12 32 C 32 36 52 36 64 50 C 76 36 96 36 116 32 V 70 H 12 Z" fill="#c0bfbc"/>
+  <path d="M 14 68 C 32 72 52 72 64 86 C 76 72 96 72 114 68 V 72 C 96 76 76 76 64 90 C 52 76 32 76 14 72 Z" fill="#c0bfbc"/>
+  <path d="M 14 34 C 32 38 52 38 64 52 C 76 38 96 38 114 34 V 68 C 96 72 76 72 64 86 C 52 72 32 72 14 68 Z" fill="url(#pages)"/>
+  <g fill="none" stroke="#c0bfbc" stroke-width="2" stroke-linecap="round">
+    <path d="M 21 43 C 35 46 47 46 56 53"/>
+    <path d="M 21 50 C 35 53 47 53 56 60"/>
+    <path d="M 21 57 C 35 60 47 60 56 67"/>
+    <path d="M 21 64 C 31 66 39 66 44 68"/>
+    <path d="M 107 43 C 93 46 81 46 72 53"/>
+    <path d="M 107 50 C 93 53 81 53 72 60"/>
+    <path d="M 107 57 C 93 60 81 60 72 67"/>
+    <path d="M 107 64 C 97 66 89 66 84 68"/>
+  </g>
+
+  <!-- ribbon bookmark -->
+  <path d="M 61 86 H 67 V 102 L 64 99 L 61 102 Z" fill="#f6d32d"/>
+</svg>

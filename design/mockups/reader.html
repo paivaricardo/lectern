@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!--
+  Lectern: the reader mockup (TAR-024).
+
+  The reader in the shell of TAR-022: continuous scroll and paged mode (one
+  and two columns), fullscreen with the header that slides in at the top
+  edge, Zen mode, the selection bar and context menu, the dictionary
+  popover, the find bar, the progress line and the time left, and the
+  reading settings popover. Plain HTML, CSS and a little JS; open it
+  straight from disk. The essay is original, written for this mockup.
+
+  Fonts: run design/mockups/fetch-fonts.sh once to see the six embedded
+  faces; without them, the page falls back to the system's fonts.
+
+  URL parameters (see also mockup.js):
+    theme=light|dark  accent=<name>  controls=all  tooltip=<id>
+    mode=fullscreen|zen  bars=shown (fullscreen: header revealed)
+    layout=scrolled|paged|two  page=<n> (paged)  scroll=<0..1> (scrolled)
+    bg=system|light|sepia|dark|black  font=<id>  size=<percent>
+    lineheight=<n>  paragraph=<n>  width=<chars>  margins=<px>
+    justify=on  hyphens=off  heading=<id>
+    settings=main|font|layout|advanced|heading|code (open the popover)
+    content=specimen|arabic (another article)
+    select=quote|word (the selection bar)  menu=context (the context menu)
+    dict=dictionary|wikipedia  find=<text>  sidebar=hidden|open
+    toast=zen|font-missing  highlight=on
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lectern reader mockup</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="reader.css">
+</head>
+<body>
+
+<script src="icons.js"></script>
+
+<div class="font-warmup" aria-hidden="true">
+  <span style="font-family: var(--font-literata)">Aa <i>Aa</i> <b>Aa</b></span>
+  <span style="font-family: var(--font-source-serif)">Aa <i>Aa</i> <b>Aa</b></span>
+  <span style="font-family: var(--font-newsreader)">Aa <i>Aa</i> <b>Aa</b></span>
+  <span style="font-family: var(--font-charis)">Aa <i>Aa</i> <b>Aa</b> <span style="font-weight: 600">Aa</span></span>
+  <span style="font-family: var(--font-atkinson)">Aa <i>Aa</i> <b>Aa</b></span>
+  <span style="font-family: var(--font-inter)">Aa <i>Aa</i> <b>Aa</b></span>
+  <span style="font-family: var(--font-family)"><i>Aa</i> <b>Aa</b></span>
+  <span style="font-family: var(--monospace-font-family)">Aa <b>Aa</b></span>
+</div>
+
+<div class="window shell show-items show-content" id="shell">
+
+  <!-- The sections pane, a stand-in for the shell's (see shell.html). -->
+  <aside class="shell-sidebar sidebar-pane toolbar-view" id="sidebar" aria-label="Sections">
+    <header class="headerbar switcher-bar top-bar">
+      <nav class="view-switcher" id="area-switcher" role="tablist" aria-label="Areas"></nav>
+    </header>
+    <div class="toolbar-content scroll">
+      <div class="navigation-sidebar sidebar" id="sections" role="listbox" aria-label="Sections"></div>
+    </div>
+    <footer class="sidebar-status">
+      <div class="text"><span>Synced with Instapaper</span><span class="dimmed">2 minutes ago</span></div>
+      <button class="button image flat" title="Sync Now (Ctrl+R)" aria-label="Sync Now"><svg class="icon" aria-hidden="true"><use href="#i-view-refresh"/></svg></button>
+    </footer>
+  </aside>
+
+  <div class="shell-dimming"></div>
+
+  <div class="shell-content">
+
+    <!-- The list, a stand-in for the shell's. -->
+    <section class="shell-list list-pane toolbar-view" id="list-pane" aria-label="List">
+      <header class="headerbar top-bar">
+        <div class="start">
+          <button class="button image wide-only" data-action="toggle-sidebar" title="Toggle Sidebar (F9)" aria-label="Toggle Sidebar" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sidebar-show"/></svg></button>
+        </div>
+        <div class="title window-title"><span class="title">Inbox</span><span class="subtitle">12 articles</span></div>
+        <div class="end">
+          <button class="button image" title="Search (Ctrl+F)" aria-label="Search"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button>
+          <button class="button image" title="Save an Article… (Ctrl+N)" aria-label="Save an Article…"><svg class="icon" aria-hidden="true"><use href="#i-list-add"/></svg></button>
+          <button class="button image" title="Main Menu (F10)" aria-label="Main Menu"><svg class="icon" aria-hidden="true"><use href="#i-open-menu"/></svg></button>
+        </div>
+      </header>
+      <div class="toolbar-content scroll">
+        <div class="rich-list" id="list" role="listbox" aria-label="Items"></div>
+      </div>
+    </section>
+
+    <!-- The reader: the shell's reader pane (AdwToolbarView), with the
+         reading page standing for the WebView. -->
+    <main class="shell-reader reader-pane toolbar-view" id="reader-pane" data-bg="system" aria-label="Reader">
+      <div class="reveal-zone" id="reveal-zone"></div>
+
+      <header class="headerbar top-bar reader-header" id="reader-header">
+        <div class="start">
+          <button class="button image narrow-only windowed-only" id="back-button" title="Back (Alt+Left)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+          <div class="item-actions wide-only">
+            <button class="button image" data-command="archive" title="Archive (A)" aria-label="Archive"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg></button>
+            <button class="button image" data-command="favorite" title="Favorite (L)" aria-label="Favorite" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button>
+            <button class="button image" data-popover="tags-popover" title="Edit Tags (T)" aria-label="Edit Tags" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg></button>
+          </div>
+        </div>
+        <div class="title window-title">
+          <span class="title" id="reader-title">In Praise of the Reading Stand</span>
+          <span class="subtitle numeric" id="reader-subtitle"></span>
+        </div>
+        <div class="end">
+          <button class="button image wide-only" id="find-button" data-command="find" title="Find in Article (Ctrl+F)" aria-label="Find in Article" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button>
+          <button class="button image wide-only" data-command="annotations" title="Toggle Annotations (Ctrl+Shift+A)" aria-label="Toggle Annotations"><svg class="icon" aria-hidden="true"><use href="#i-sidebar-show-right"/></svg></button>
+          <button class="button image" id="reading-button" data-popover="reading-popover" title="Reading Settings (R)" aria-label="Reading Settings" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-font-x-generic"/></svg></button>
+          <button class="button image" id="more-button" data-popover="more-menu" title="More Actions" aria-label="More Actions" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-view-more"/></svg></button>
+          <button class="button image fullscreen-only" id="leave-fullscreen" data-command="fullscreen" title="Leave Fullscreen (F11)" aria-label="Leave Fullscreen"><svg class="icon" aria-hidden="true"><use href="#i-view-restore"/></svg></button>
+          <span class="window-controls windowed-only"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+        </div>
+        <div class="progress-bar osd" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><div class="progress-fill" id="progress-fill"></div></div>
+      </header>
+
+      <div class="search-bar top-bar find-bar" id="find-bar" role="search">
+        <div class="find-box">
+          <label class="entry">
+            <svg class="icon" aria-hidden="true"><use href="#i-system-search"/></svg>
+            <input type="search" id="find-input" placeholder="Find in article" aria-label="Find in article" autocomplete="off">
+            <span class="find-count" id="find-count" aria-live="polite"></span>
+          </label>
+          <div class="linked">
+            <button class="button image" id="find-prev" title="Previous Match (Ctrl+Shift+G)" aria-label="Previous Match"><svg class="icon" aria-hidden="true"><use href="#i-go-up"/></svg></button>
+            <button class="button image" id="find-next" title="Next Match (Ctrl+G)" aria-label="Next Match"><svg class="icon" aria-hidden="true"><use href="#i-go-down"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar-content scroll reader-view" id="reader-view" tabindex="0" role="document" aria-label="Article">
+        <div class="page-clip" id="page-clip">
+          <article class="reader-page" id="article" lang="en">
+            <div class="reader-source"><span class="favicon large" style="--tile: #3a944a" aria-hidden="true">F</span><span>Field Notes</span></div>
+            <h1 class="reader-title">In Praise of the Reading Stand</h1>
+            <p class="reader-dek">Long before screens, readers built furniture to hold a text still. What the humble lectern teaches about attention.</p>
+            <div class="reader-byline">
+              <span class="author">Ines Carvalho</span>
+              <span class="dim">Today</span>
+              <span class="dim" id="read-time">6 min read</span>
+              <span class="chips"><span class="chip">design</span><span class="chip">history</span></span>
+            </div>
+            <div class="reader-body" id="article-body">
+              <p>Every reading room I have loved had one piece of furniture in common. It was not the chair, nor the lamp, but the stand: a slanted board at the height of the chest, with a lip at the bottom to stop the book from sliding away. You stood at it, or pulled a stool close, and the text came up to meet you.</p>
+              <p>Monks copied manuscripts at desks like these, and preachers read from them in cold stone halls. Later the same shape turned up in libraries, where heavy atlases and dictionaries rested open for anyone who passed. The stand did one thing well. It held the page still, so that the reader could stop holding it.</p>
+              <h2>Holding still</h2>
+              <p>That small mercy matters more than it seems. A book in the hands asks for constant, tiny negotiations: a thumb to keep the page down, a wrist that tires, an elbow that looks for a table. None of it is hard, yet all of it competes with the sentence you are trying to follow. Take the work of holding away and something opens up. The eyes slow down. The mind follows.</p>
+              <blockquote><p id="quote-text">A good reading stand is a kind of silence you can put in a room.</p></blockquote>
+              <p>Screens have made us forget the lesson. We read on devices built for everything at once, where the page is never quite still: a banner slides in, a counter ticks, a sidebar offers ten other things to read. The text is there, but so is the room around it, and the room is loud.</p>
+              <figure>
+                <svg viewBox="0 0 640 300" role="img" aria-label="A reading stand with an open book beside a library window">
+                  <defs>
+                    <linearGradient id="fig-sky" x2="0" y2="1"><stop offset="0" stop-color="#99c1f1"/><stop offset="1" stop-color="#ffbe6f"/></linearGradient>
+                    <linearGradient id="fig-beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+                  </defs>
+                  <rect width="640" height="300" fill="#d9d2c7"/>
+                  <rect y="236" width="640" height="64" fill="#b9a68c"/>
+                  <path d="M70 214V118a75 75 0 0 1 150 0v96z" fill="url(#fig-sky)"/>
+                  <path d="M145 44v170M70 140h150" stroke="#d9d2c7" stroke-width="6"/>
+                  <path d="M70 214h150l250 86H250z" fill="url(#fig-beam)"/>
+                  <g>
+                    <rect x="512" y="70" width="104" height="8" fill="#865e3c"/>
+                    <rect x="512" y="150" width="104" height="8" fill="#865e3c"/>
+                    <rect x="520" y="30" width="12" height="40" fill="#1a5fb4"/><rect x="534" y="38" width="10" height="32" fill="#e5a50a"/><rect x="546" y="26" width="14" height="44" fill="#a51d2d"/><rect x="562" y="34" width="9" height="36" fill="#26a269"/><rect x="573" y="30" width="12" height="40" fill="#613583"/><rect x="590" y="40" width="22" height="30" fill="#5e5c64" transform="rotate(-12 600 70)"/>
+                    <rect x="520" y="112" width="10" height="38" fill="#c64600"/><rect x="532" y="106" width="14" height="44" fill="#3d3846"/><rect x="548" y="116" width="11" height="34" fill="#1c71d8"/><rect x="561" y="110" width="13" height="40" fill="#865e3c"/><rect x="576" y="118" width="10" height="32" fill="#2ec27e"/><rect x="588" y="108" width="12" height="42" fill="#c01c28"/>
+                  </g>
+                  <path d="M318 124l158-30 8 34-158 30z" fill="#865e3c"/>
+                  <path d="M334 120l68-13 4 23-68 13zM402 107l66-12 5 22-67 13z" fill="#fafafb"/>
+                  <path d="M402 107l4 23" stroke="#c0bfbc" stroke-width="2"/>
+                  <g stroke="#c0bfbc" stroke-width="2" stroke-linecap="round"><path d="M345 122l46-9M347 128l46-9M349 134l30-6M413 109l46-8M415 115l46-8M417 121l34-6"/></g>
+                  <path d="M326 158l158-30 2 8-158 30z" fill="#63452c"/>
+                  <path d="M360 152l40-7" stroke="#f5c211" stroke-width="4" stroke-linecap="round"/>
+                  <rect x="392" y="150" width="18" height="88" fill="#63452c"/>
+                  <rect x="358" y="234" width="86" height="10" rx="3" fill="#4a3424"/>
+                </svg>
+                <figcaption>A library stand with a book rest, and a ledge that keeps a pencil within reach.</figcaption>
+              </figure>
+              <h2>A lectern for the eyes</h2>
+              <p>The word <span id="word-lectern">lectern</span> comes from <em>legere</em>, the Latin for reading, and the furniture earns its name. A lectern does not decorate the text or comment on it. It lifts the page to a comfortable angle, keeps it at a steady distance, and then disappears from your attention. If you notice the stand while you read, something is wrong with it.</p>
+              <p>A reading screen can make the same promise. It cannot change the weight of a book, but it can decide where the words sit, how long each line runs, how much air surrounds a paragraph and how bright the page is against the room. Those are furniture decisions, and like a good stand, they work best when nobody has to think about them.</p>
+              <h2>The length of a line</h2>
+              <p>Typographers have argued about line length for centuries, and they keep arriving at the same place. Somewhere between forty-five and seventy-five characters, the eye travels comfortably from the end of one line to the start of the next. Shorter, and the reading turns choppy, with the eyes jumping back every few words. Longer, and the return trip grows so wide that you land on the wrong line and read it twice.</p>
+              <p>Old books solved this with paper and ink. A screen has to solve it with arithmetic, because a window can be any width at all. The trick is to stop thinking in pixels and count characters instead, then let everything else follow from the size of the type:</p>
+<pre><code><span class="tok-sel">article</span> <span class="tok-punct">{</span>
+  <span class="tok-prop">font-size</span><span class="tok-punct">:</span> <span class="tok-val">1.125rem</span><span class="tok-punct">;</span>
+  <span class="tok-prop">line-height</span><span class="tok-punct">:</span> <span class="tok-val">1.6</span><span class="tok-punct">;</span>
+  <span class="tok-prop">max-width</span><span class="tok-punct">:</span> <span class="tok-val">66ch</span><span class="tok-punct">;</span>
+  <span class="tok-prop">hyphens</span><span class="tok-punct">:</span> <span class="tok-val">auto</span><span class="tok-punct">;</span>
+<span class="tok-punct">}</span></code></pre>
+              <p>Four lines, and a whole tradition hides inside them. The line height gives each row of text its own lane. The width keeps the measure near the middle of the comfortable range. And <code>hyphens</code> evens out the right edge without stretching the spaces between words, which matters more than it seems once the column gets narrow.</p>
+              <h2>Margins are not empty</h2>
+              <p>Medieval scribes drew their margins with compasses before they wrote a single letter. The space was not left over; it was planned, because white space frames the text the way a mat frames a print. It gives the thumbs somewhere to rest, the notes somewhere to go, and the eye a quiet border that says: the reading happens here. <a href="#">The Forgotten Science of Margins</a> tells that story in full.</p>
+              <p>On a screen, generous margins do the same work. They keep the column from touching the edges of the window, and they tell you, without a word, that nothing else is competing for this space. A comfortable page asks for very little:</p>
+              <ul>
+                <li>type large enough to read without leaning in;</li>
+                <li>lines short enough to follow without losing your place;</li>
+                <li>space between paragraphs, or an indent, but never both;</li>
+                <li>a background that does not glare when the room is dark.</li>
+              </ul>
+              <h2>Light</h2>
+              <p>The last decision is the oldest one. Monks read by windows, and libraries were built around them. We read at midnight under a lamp, or in bed with the room dark, and a white screen at full brightness turns the page into a lamp pointed at the face. A sepia page softens the glare in a warm room. A black page lets the text float in the dark. Neither is more correct than the other; what matters is that the page can change with the room.</p>
+              <p>The answer is not to throw the screen away. It is to ask the screen to behave like good furniture. Hold the text still. Get out of the way. Make the type large enough and the line short enough that the eye does not have to hunt for the next sentence. Keep your notes close to the passage that prompted them, the way a ledge under the book rest once kept a pencil within reach.</p>
+              <p>None of this is new. Typesetters knew it, librarians knew it, carpenters knew it. A comfortable page is a set of old, patient decisions about margins, measure and light. When they are made well, nobody notices them, and that is the point. The reader notices only the reading.<span id="article-end"></span></p>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <button class="page-turn prev" id="page-prev" title="Previous Page (Left)" aria-label="Previous Page"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+      <button class="page-turn next" id="page-next" title="Next Page (Right)" aria-label="Next Page"><svg class="icon" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+      <div class="edge-progress" id="edge-progress" aria-hidden="true"><div class="progress-fill"></div></div>
+      <div class="reader-status" id="reader-status" aria-live="off"></div>
+      <button class="button leave-zen" id="leave-zen" data-command="zen">Leave Zen Mode</button>
+
+      <footer class="bottom-bar narrow-only" id="reader-bottom">
+        <button class="button image" data-command="archive" title="Archive (A)" aria-label="Archive"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg></button>
+        <button class="button image" data-command="favorite" title="Favorite (L)" aria-label="Favorite" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button>
+        <button class="button image" data-popover="tags-popover" title="Edit Tags (T)" aria-label="Edit Tags" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg></button>
+        <button class="button image" data-command="find" title="Find in Article (Ctrl+F)" aria-label="Find in Article" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button>
+        <button class="button image" data-command="annotations" title="Toggle Annotations (Ctrl+Shift+A)" aria-label="Toggle Annotations"><svg class="icon" aria-hidden="true"><use href="#i-sidebar-show-right"/></svg></button>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Popovers (GtkPopover). mockup.js places the header's under their
+       buttons; reader.js places the selection bar, the dictionary and the
+       context menu at the text. -->
+
+  <div class="popover reading-popover" id="reading-popover" role="dialog" aria-label="Reading Settings">
+    <div class="popover-pages">
+
+      <section class="popover-page active" data-page="main" aria-label="Reading Settings">
+        <div class="bg-swatches" role="radiogroup" aria-label="Background">
+          <button role="radio" data-bg="system" aria-checked="true" title="System Background" aria-label="System Background"><span class="bg-swatch system"><svg class="icon badge" aria-hidden="true"><use href="#i-object-select"/></svg></span><span class="name">System</span></button>
+          <button role="radio" data-bg="light" aria-checked="false" title="Light Background" aria-label="Light Background"><span class="bg-swatch light">Aa<svg class="icon badge" aria-hidden="true"><use href="#i-object-select"/></svg></span><span class="name">Light</span></button>
+          <button role="radio" data-bg="sepia" aria-checked="false" title="Sepia Background" aria-label="Sepia Background"><span class="bg-swatch sepia">Aa<svg class="icon badge" aria-hidden="true"><use href="#i-object-select"/></svg></span><span class="name">Sepia</span></button>
+          <button role="radio" data-bg="dark" aria-checked="false" title="Dark Background" aria-label="Dark Background"><span class="bg-swatch dark">Aa<svg class="icon badge" aria-hidden="true"><use href="#i-object-select"/></svg></span><span class="name">Dark</span></button>
+          <button role="radio" data-bg="black" aria-checked="false" title="Black Background" aria-label="Black Background"><span class="bg-swatch black">Aa<svg class="icon badge" aria-hidden="true"><use href="#i-object-select"/></svg></span><span class="name">Black</span></button>
+        </div>
+        <div class="linked size-row" role="group" aria-label="Text Size">
+          <button class="button smaller" data-size="-1" title="Smaller Text (Ctrl+−)" aria-label="Smaller Text">A</button>
+          <button class="button numeric" data-size="0" id="size-label" title="Reset Text Size (Ctrl+0)" aria-label="Reset Text Size">100%</button>
+          <button class="button larger" data-size="1" title="Larger Text (Ctrl+=)" aria-label="Larger Text">A</button>
+        </div>
+        <div class="settings-group">
+          <button class="settings-nav" data-goto="font"><span class="label">Font</span><span class="value font-preview" id="font-value">Literata</span><svg class="icon" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+        </div>
+        <div class="toggle-group layout-toggle" role="radiogroup" aria-label="Page Layout">
+          <button role="radio" data-layout="scrolled" aria-pressed="true" title="Scrolled" aria-label="Scrolled"><svg class="icon" aria-hidden="true"><use href="#i-view-continuous"/></svg><span>Scrolled</span></button>
+          <button role="radio" data-layout="paged" aria-pressed="false" title="Paged" aria-label="Paged"><svg class="icon" aria-hidden="true"><use href="#i-view-paged"/></svg><span>Paged</span></button>
+          <button role="radio" data-layout="two" aria-pressed="false" title="Two Columns" aria-label="Two Columns"><svg class="icon" aria-hidden="true"><use href="#i-view-dual"/></svg><span>Two Columns</span></button>
+        </div>
+        <div class="settings-group">
+          <button class="settings-nav" data-goto="layout"><span class="label">Text Layout</span><span class="value" id="layout-value"></span><svg class="icon" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+          <button class="settings-nav" data-goto="advanced"><span class="label">Advanced</span><span class="value"></span><svg class="icon" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+        </div>
+        <div class="menu-separator"></div>
+        <div class="menu">
+          <button class="menu-item" role="menuitem" data-command="fullscreen"><span class="label">Fullscreen</span><span class="accel">F11</span></button>
+          <button class="menu-item" role="menuitem" data-command="zen"><span class="label">Zen Mode</span><span class="accel">Z</span></button>
+        </div>
+      </section>
+
+      <section class="popover-page" data-page="font" aria-label="Font">
+        <div class="page-header">
+          <button class="button image flat" data-goto="main" title="Back (Esc)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+          <span class="title">Font</span>
+        </div>
+        <div class="font-list" role="radiogroup" aria-label="Font" data-target="font" id="font-list"></div>
+        <div class="menu-separator"></div>
+        <div class="menu">
+          <button class="menu-item" role="menuitem" data-keep-open data-command="choose-font"><span class="label">Choose an Installed Font…</span></button>
+          <button class="menu-item" role="menuitem" data-keep-open data-command="import-font"><span class="label">Import a Font File…</span></button>
+        </div>
+      </section>
+
+      <section class="popover-page" data-page="layout" aria-label="Text Layout">
+        <div class="page-header">
+          <button class="button image flat" data-goto="main" title="Back (Esc)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+          <span class="title">Text Layout</span>
+        </div>
+        <div class="settings-list" id="spin-rows"></div>
+        <div class="settings-list">
+          <div class="switch-row"><span class="label" id="justify-label">Justify</span><button class="switch" role="switch" data-switch="justify" aria-checked="false" aria-labelledby="justify-label"></button></div>
+          <div class="switch-row"><span class="label" id="hyphenate-label">Hyphenate</span><button class="switch" role="switch" data-switch="hyphenate" aria-checked="true" aria-labelledby="hyphenate-label"></button></div>
+        </div>
+        <div class="settings-footer"><button class="button flat" data-command="reset-layout">Reset to Defaults</button></div>
+      </section>
+
+      <section class="popover-page" data-page="advanced" aria-label="Advanced">
+        <div class="page-header">
+          <button class="button image flat" data-goto="main" title="Back (Esc)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+          <span class="title">Advanced</span>
+        </div>
+        <div class="settings-group">
+          <button class="settings-nav" data-goto="heading"><span class="label">Heading Font</span><span class="value" id="heading-value">Same as Text</span><svg class="icon" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+          <button class="settings-nav" data-goto="code"><span class="label">Code Font</span><span class="value" id="code-value">System Monospace</span><svg class="icon" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+        </div>
+        <div class="menu-separator"></div>
+        <div class="menu">
+          <button class="menu-item" role="menuitem" data-command="preferences"><span class="label">Preferences</span><span class="accel">Ctrl+,</span></button>
+        </div>
+      </section>
+
+      <section class="popover-page" data-page="heading" aria-label="Heading Font">
+        <div class="page-header">
+          <button class="button image flat" data-goto="advanced" title="Back (Esc)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+          <span class="title">Heading Font</span>
+        </div>
+        <div class="font-list" role="radiogroup" aria-label="Heading Font" data-target="headingFont" id="heading-list"></div>
+      </section>
+
+      <section class="popover-page" data-page="code" aria-label="Code Font">
+        <div class="page-header">
+          <button class="button image flat" data-goto="advanced" title="Back (Esc)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+          <span class="title">Code Font</span>
+        </div>
+        <div class="font-list" role="radiogroup" aria-label="Code Font" data-target="codeFont" id="code-list"></div>
+        <div class="menu-separator"></div>
+        <div class="menu">
+          <button class="menu-item" role="menuitem" data-keep-open data-command="choose-font"><span class="label">Choose an Installed Font…</span></button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="popover" id="more-menu" role="menu" aria-label="More Actions">
+    <div class="menu">
+      <button class="menu-item" role="menuitem" data-command="open-browser"><span class="label">Open in Browser</span><span class="accel">Ctrl+O</span></button>
+      <button class="menu-item" role="menuitem" data-command="copy-link"><span class="label">Copy Link</span><span class="accel">Ctrl+L</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item" role="menuitem"><span class="label">Move to Folder…</span></button>
+      <button class="menu-item" role="menuitem"><span class="label">Export Annotations…</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item destructive" role="menuitem" data-command="delete"><span class="label">Delete</span><span class="accel">Del</span></button>
+    </div>
+  </div>
+
+  <div class="popover" id="tags-popover" role="dialog" aria-label="Edit Tags">
+    <div class="tags-editor">
+      <div class="chips">
+        <button class="chip large button" title="Remove Tag" aria-label="Remove tag design">design<svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button>
+        <button class="chip large button" title="Remove Tag" aria-label="Remove tag history">history<svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button>
+      </div>
+      <label class="entry">
+        <svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
+        <input type="text" placeholder="Add a tag" aria-label="Add a tag">
+      </label>
+      <div class="hint">Recent</div>
+      <div class="chips"><button class="chip large button">typography</button><button class="chip large button">reading</button><button class="chip large button">craft</button></div>
+    </div>
+  </div>
+
+  <!-- The selection bar, one popover with the annotations mockup: the five
+       colors, Add Note, Copy and Look Up as there, then the reader's own two. -->
+  <div class="popover selection-bar above" id="selection-bar" role="toolbar" aria-label="Selection">
+    <div class="hl-swatches" role="group" aria-label="Highlight Color">
+      <button class="hl-swatch" data-command="highlight" data-color="yellow" title="Yellow (1)" aria-label="Yellow"></button>
+      <button class="hl-swatch" data-command="highlight" data-color="green" title="Green (2)" aria-label="Green"></button>
+      <button class="hl-swatch" data-command="highlight" data-color="blue" title="Blue (3)" aria-label="Blue"></button>
+      <button class="hl-swatch" data-command="highlight" data-color="pink" title="Pink (4)" aria-label="Pink"></button>
+      <button class="hl-swatch" data-command="highlight" data-color="purple" title="Purple (5)" aria-label="Purple"></button>
+    </div>
+    <span class="bar-separator" role="separator"></span>
+    <button class="button image" data-command="note" title="Add Note (N)" aria-label="Add Note"><svg class="icon" aria-hidden="true"><use href="#i-note"/></svg></button>
+    <button class="button image" data-command="copy" title="Copy (Ctrl+C)" aria-label="Copy"><svg class="icon" aria-hidden="true"><use href="#i-edit-copy"/></svg></button>
+    <button class="button image" data-command="dictionary" title="Look Up (D)" aria-label="Look Up"><svg class="icon" aria-hidden="true"><use href="#i-accessories-dictionary"/></svg></button>
+    <span class="bar-separator" role="separator"></span>
+    <button class="button image" data-command="copy-quote" title="Copy Quote (Ctrl+Shift+C)" aria-label="Copy Quote"><svg class="icon" aria-hidden="true"><use href="#i-quotation"/></svg></button>
+    <button class="button image" data-command="web" title="Search the Web" aria-label="Search the Web"><svg class="icon" aria-hidden="true"><use href="#i-web-browser"/></svg></button>
+  </div>
+
+  <!-- A footnote at its mark (GtkPopover). reader.js fills it. -->
+  <div class="popover footnote above" id="footnote" role="note" aria-label="Footnote"><div class="footnote-text" id="footnote-text"></div></div>
+
+  <!-- The context menu (GtkPopoverMenu at the pointer), with no browser
+       items. Its labels name the selected text. -->
+  <div class="popover context-menu no-arrow" id="context-menu" role="menu" aria-label="Context Menu">
+    <div class="menu">
+      <button class="menu-item" role="menuitem" data-command="copy"><span class="label">Copy</span><span class="accel">Ctrl+C</span></button>
+      <button class="menu-item" role="menuitem" data-command="copy-quote"><span class="label">Copy Quote</span><span class="accel">Ctrl+Shift+C</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item" role="menuitem" data-command="highlight"><span class="label">Highlight</span><span class="accel">H</span></button>
+      <button class="menu-item" role="menuitem" data-command="note"><span class="label">Add Note</span><span class="accel">N</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item" role="menuitem" data-command="dictionary"><span class="label" data-term-label="Look Up “%s”">Look Up</span><span class="accel">D</span></button>
+      <button class="menu-item" role="menuitem" data-command="web"><span class="label" data-term-label="Search the Web for “%s”">Search the Web</span></button>
+    </div>
+  </div>
+
+  <!-- The dictionary popover: Wiktionary and Wikipedia, in the article's
+       language. The definitions are written for this mockup. -->
+  <div class="popover dictionary above" id="dictionary" role="dialog" aria-label="Look Up">
+    <div class="toggle-group dict-switcher" role="tablist" aria-label="Source">
+      <button role="tab" data-dict="dictionary" aria-pressed="true" aria-selected="true">Dictionary</button>
+      <button role="tab" data-dict="wikipedia" aria-pressed="false" aria-selected="false">Wikipedia</button>
+    </div>
+    <div class="dict-page active" data-dict-page="dictionary" lang="en">
+      <h2 class="dict-word">lectern</h2>
+      <div class="dict-meta"><span class="pos">noun</span><span class="ipa">/ˈlɛk.tərn/</span><span class="ipa">plural lecterns</span></div>
+      <ol class="dict-senses">
+        <li>A stand with a sloping top that holds a book or notes at a comfortable height, for reading aloud or reading standing up.<span class="example">She rested the open atlas on the lectern by the window.</span></li>
+        <li>A speaker’s stand in a hall or a classroom, often with a ledge for papers and a light.</li>
+      </ol>
+      <p class="dict-etymology">From Middle English <i>lettorne</i>, through Old French, from Medieval Latin <i>lectrinum</i>, from Latin <i>legere</i>, “to read”.</p>
+    </div>
+    <div class="dict-page" data-dict-page="wikipedia" lang="en">
+      <h2 class="dict-word">Lectern</h2>
+      <div class="dict-meta"><span class="ipa">Reading stand with a sloping top</span></div>
+      <p class="dict-summary">A lectern is a stand with a sloping top that holds a book or papers at a convenient height for reading. Lecterns are found in churches, libraries and lecture halls, where a reader stands to read aloud. Many are carved in wood or cast in brass, and some take the shape of an eagle whose spread wings carry the book.</p>
+    </div>
+    <div class="dict-footer">
+      <span class="source" id="dict-source">From Wiktionary, in English</span>
+      <button class="button flat" id="dict-open">Open in Browser</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ?content=specimen: every kind of block an article can bring, in the markup
+     that comrak gives for footnotes. -->
+<template id="content-specimen" data-title="What a Page Is Made Of" data-dek="Headings, tables, notes and code: the parts that a plain essay never shows." data-author="Tomás Reyes">
+  <p>Most articles are paragraphs and a few headings. The rest is where a reader earns its keep: a table that is wider than the column, a note at the foot of the page, a command that must not be broken.<sup class="footnote-ref"><a href="#fn-1" id="fnref-1" data-footnote-ref>1</a></sup> Each needs a rule of its own.</p>
+  <h3>Figures in a table</h3>
+  <p>In the text, 1,204 and 87 sit among the words. In a table they stand in columns, all of one width and one height.</p>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Table"><table>
+    <thead><tr><th>Edition</th><th align="right">Pages</th><th align="right">Copies</th><th align="right">Price</th><th>Paper</th><th>Binding</th><th>Where it was printed</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>First</td><td align="right">312</td><td align="right">1,500</td><td align="right">14.00</td><td>Laid, cream</td><td>Sewn</td><td>A shop near the harbor</td><td>The only one with the fold-out map</td></tr>
+      <tr><td>Second</td><td align="right">298</td><td align="right">4,000</td><td align="right">9.50</td><td>Wove, white</td><td>Glued</td><td>The same shop, new presses</td><td>Reset in a smaller size</td></tr>
+      <tr><td>Pocket</td><td align="right">411</td><td align="right">12,750</td><td align="right">3.25</td><td>Newsprint</td><td>Glued</td><td>Two cities over</td><td>Yellows within a year</td></tr>
+    </tbody>
+  </table></div>
+  <h4>A fourth-level heading</h4>
+  <ol>
+    <li>Measure the column in characters.</li>
+    <li>Give the table its own box:
+      <ul><li>it scrolls sideways;</li><li>the page does not.</li></ul>
+    </li>
+    <li>Keep the numbers on one line.</li>
+  </ol>
+  <h5>A fifth-level heading</h5>
+  <p>From here on, size no longer helps, so weight and color do the work.<sup class="footnote-ref"><a href="#fn-2" id="fnref-2" data-footnote-ref>2</a></sup></p>
+  <h6>A sixth-level heading</h6>
+  <p>Rare in articles, common in manuals.</p>
+  <h2>Code, long and wide</h2>
+  <p>Scrolled, a long line runs on under the edge. Paged, it wraps, and the block goes on in the next page.</p>
+<pre tabindex="0" aria-label="Code"><code><span class="tok-sel">fn</span> <span class="tok-prop">column_width</span><span class="tok-punct">(</span>face<span class="tok-punct">:</span> &amp;Face<span class="tok-punct">,</span> size<span class="tok-punct">:</span> f64<span class="tok-punct">,</span> characters<span class="tok-punct">:</span> u32<span class="tok-punct">,</span> spacing<span class="tok-punct">:</span> Spacing<span class="tok-punct">) -&gt;</span> f64 <span class="tok-punct">{</span>
+    <span class="tok-sel">let</span> line <span class="tok-punct">=</span> <span class="tok-val">"Every reading room I have loved had one piece of furniture in common."</span><span class="tok-punct">;</span>
+    <span class="tok-sel">let</span> average <span class="tok-punct">=</span> face<span class="tok-punct">.</span>measure<span class="tok-punct">(</span>line<span class="tok-punct">,</span> size<span class="tok-punct">,</span> spacing<span class="tok-punct">) /</span> line<span class="tok-punct">.</span>chars<span class="tok-punct">().</span>count<span class="tok-punct">()</span> <span class="tok-sel">as</span> f64<span class="tok-punct">;</span>
+    average <span class="tok-punct">*</span> f64<span class="tok-punct">::</span>from<span class="tok-punct">(</span>characters<span class="tok-punct">)</span>
+<span class="tok-punct">}</span></code></pre>
+  <p>Inside a sentence, <code>column_width(&amp;face, 18.0, 65, spacing)</code> is smaller and tinted, with figures that line up.</p>
+  <hr>
+  <p>A short rule marks a change of scene.</p>
+  <section class="footnotes" data-footnotes><ol>
+    <li id="fn-1"><p>A command broken by a hyphen is a different command: <em>never</em> hyphenate code. <a href="#fnref-1" class="footnote-backref" data-footnote-backref aria-label="Back to reference 1">&#8617;&#xFE0E;</a></p></li>
+    <li id="fn-2"><p>The sixth level takes the secondary color, at 4.8:1 or better. <a href="#fnref-2" class="footnote-backref" data-footnote-backref aria-label="Back to reference 2">&#8617;&#xFE0E;</a></p></li>
+  </ol></section>
+</template>
+
+<!-- ?content=arabic: the essay, shorter, in a right-to-left script. -->
+<template id="content-arabic" lang="ar" dir="rtl" data-title="في مديح حامل القراءة" data-dek="قبل الشاشات بزمن طويل، صنع القرّاء أثاثًا يُبقي النص ساكنًا." data-author="إينيس كارفالو">
+  <p>في كل قاعة قراءة أحببتها قطعة أثاث واحدة مشتركة. لم تكن الكرسي ولا المصباح، بل الحامل: لوح مائل بارتفاع الصدر، له حافة في أسفله تمنع الكتاب من الانزلاق. تقف أمامه، أو تقرّب منه مقعدًا، فيصعد النص إليك.</p>
+  <p>نسخ الرهبان المخطوطات على مكاتب مثلها، وقرأ منها الخطباء في قاعات باردة من الحجر. ثم ظهر الشكل نفسه في المكتبات، حيث بقيت الأطالس والمعاجم الثقيلة مفتوحة لكل من يمر. كان الحامل يفعل شيئًا واحدًا ويتقنه: يمسك الصفحة ساكنة، فلا يضطر القارئ إلى إمساكها.</p>
+  <h2>السكون</h2>
+  <p>هذه الرحمة الصغيرة أهم مما تبدو. فالكتاب في اليدين يطلب مفاوضات صغيرة لا تنتهي: إبهام يثبّت الصفحة، ومعصم يتعب، ومرفق يبحث عن طاولة. لا شيء من ذلك صعب، لكنه كله ينافس الجملة التي تحاول أن تتبعها. أبعد عبء الإمساك ينفتح شيء ما: تبطؤ العينان، ويتبعهما الذهن.</p>
+  <blockquote><p>الحامل الجيد نوع من الصمت يمكنك أن تضعه في غرفة.</p></blockquote>
+  <p>أنستنا الشاشات هذا الدرس. نقرأ على أجهزة صُنعت لكل شيء دفعة واحدة، لا تسكن فيها الصفحة أبدًا: شريط ينزلق، وعدّاد ينبض، وقائمة جانبية تعرض عشرة أشياء أخرى. النص موجود، لكن الغرفة من حوله موجودة أيضًا، وهي صاخبة.</p>
+  <h2>حامل للعينين</h2>
+  <p>يأتي اسم Lectern من الكلمة اللاتينية legere، أي «قرأ»، ويستحق هذا الأثاث اسمه. فهو لا يزخرف النص ولا يعلّق عليه، بل يرفع الصفحة إلى زاوية مريحة، ويبقيها على مسافة ثابتة، ثم يختفي من انتباهك.</p>
+  <p>تستطيع شاشة القراءة أن تعد بالشيء نفسه. لا يمكنها أن تغيّر وزن الكتاب، لكنها تقرر أين تقع الكلمات، وكم يطول السطر، وكم من الهواء يحيط بالفقرة، وكم تسطع الصفحة في الغرفة. والصفحة المريحة لا تطلب إلا القليل:</p>
+  <ul>
+    <li>خط كبير يُقرأ دون انحناء؛</li>
+    <li>سطور قصيرة تُتبع دون ضياع؛</li>
+    <li>خلفية لا تُبهر العين في الظلام.</li>
+  </ul>
+  <h2>الضوء</h2>
+  <p>القرار الأخير هو الأقدم. قرأ النساخ قرب النوافذ، وبُنيت المكتبات حولها. أما نحن فنقرأ عند منتصف الليل تحت مصباح، أو في السرير والغرفة مظلمة، فتصير الشاشة البيضاء مصباحًا موجّهًا إلى الوجه.</p>
+  <p>ليس الجواب أن نرمي الشاشة، بل أن نطلب منها أن تتصرف مثل أثاث جيد: أن تمسك النص ساكنًا، وأن تبتعد عن الطريق. وحين تُتقن هذه القرارات القديمة لا يلاحظها أحد، وهذا هو المقصود.</p>
+</template>
+
+<script src="mockup.js"></script>
+<script src="reader.js"></script>
+</body>
+</html>

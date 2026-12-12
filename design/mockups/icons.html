@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!--
+  Lectern design sheet: the symbolic icons.
+
+  Every icon of design/spec/icons.md, with its name and its use, by the area
+  that shows it first; the ones drawn for Lectern come before. Each is drawn at
+  48 px, three times its size, and beside it at the 16 px of the app. The
+  drawings are those of icons.js, the same the five mockups show.
+
+  States:
+    ?theme=light|dark
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lectern: the symbolic icons</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  html, body { height: auto; overflow: auto; }
+  body { background: var(--view-bg-color); color: var(--view-fg-color); }
+  main { max-width: 1400px; margin: 0 auto; padding: 24px 32px 32px; }
+  h1 { margin: 0; font-size: 181%; font-weight: 800; }
+  h2 { margin: 26px 0 10px; font-size: 110%; font-weight: 700; }
+  p { margin: 4px 0 0; }
+  .dim { opacity: var(--dim-opacity); }
+  .sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px 16px; margin: 0; padding: 0; list-style: none; }
+  .sheet li { display: grid; grid-template-columns: 48px 16px 1fr; gap: 0 12px; align-items: center; }
+  .sheet .icon.big { width: 48px; height: 48px; }
+  .sheet strong { display: block; overflow-wrap: anywhere; }
+  .sheet .use { display: block; font-size: 82%; line-height: 1.3; }
+  .new .sheet { grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); }
+  .new { padding: 16px; border-radius: 12px; background: var(--card-bg-color); box-shadow: 0 0 0 1px var(--card-shade-color); }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<main id="sheet">
+  <h1>Symbolic icons</h1>
+  <p class="dim">Each at three times its size, and beside it at the 16 px of the app.</p>
+</main>
+<script src="mockup.js"></script>
+<script>
+"use strict";
+const AREAS = [
+  ["Drawn for Lectern", [
+    ["cloud-disabled", "Only in Lectern: a folder, an article, an annotation"],
+    ["topic", "A topic of Discover"],
+    ["mind-map", "Mind Map, in a note"],
+    ["mind-map-add-child", "Add Child, in a mind map"],
+    ["mind-map-add-sibling", "Add Sibling, in a mind map"],
+    ["highlighter", "No Annotations Yet"],
+  ]],
+  ["Shell", [
+    ["sidebar-show", "Toggle Sidebar"],
+    ["sidebar-show-right", "Toggle Annotations"],
+    ["go-previous", "Back; Previous Page"],
+    ["go-next", "A row that opens a page; Next Page"],
+    ["edit-find", "Search; Find in Article; No Results Found"],
+    ["system-search", "Start of a search entry"],
+    ["edit-clear", "Clear Entry, in a search entry"],
+    ["open-menu", "Main Menu"],
+    ["view-more", "More Actions and the other menus"],
+    ["font-x-generic", "Reading Settings; the Reading page"],
+    ["view-refresh", "Sync Now"],
+    ["compass", "Discover"],
+    ["user-bookmarks", "To Read; Save to To Read"],
+    ["text-x-generic", "My Documents; All Documents"],
+    ["book", "Books"],
+    ["object-select", "The chosen one; Finished; Dismiss Item"],
+    ["pan-down", "A drop-down; an open row of the tree"],
+    ["window-close", "Close; Remove Tag"],
+    ["window-minimize", "Minimize"],
+    ["window-maximize", "Maximize"],
+  ]],
+  ["To Read", [
+    ["list-add", "Save an Article… and every other “add”"],
+    ["globe-equator", "A web address; the browser’s bookmarks; a catalog"],
+    ["box", "Archive; an archived article"],
+    ["star", "Favorite, off"],
+    ["starred", "Favorite, on; Favorites"],
+    ["tag", "Edit Tags; a tag"],
+    ["inbox", "Inbox; Move to Inbox"],
+    ["folder", "A folder, a group, a collection"],
+    ["folder-download", "Not Downloaded Yet"],
+    ["dialog-warning", "Something needs you: a link, a feed, a token"],
+  ]],
+  ["My Documents and Books", [
+    ["document-open-recent", "Recent"],
+    ["view-list-bullet", "Contents"],
+    ["bookmark-new", "Add Bookmark"],
+    ["library", "Library"],
+    ["catlog", "Reading Now"],
+    ["clock-plus", "Want to Read"],
+  ]],
+  ["Discover", [
+    ["application-rss+xml", "All Items; a feed"],
+    ["sliders", "Manage Subscriptions…"],
+    ["document-edit", "Edit Subscription…, Edit Topic…, Edit Note"],
+    ["pan-end", "A closed row of the tree"],
+    ["audio-volume-muted", "Muted"],
+    ["list-drag-handle", "Drag to Another Group"],
+    ["adw-external-link", "Open in Browser; Open Website"],
+    ["adw-expander-arrow", "Opens and closes a feed’s row"],
+    ["adw-entry-apply", "Apply, in an entry row"],
+  ]],
+  ["Reader", [
+    ["view-continuous", "Scrolled"],
+    ["view-paged", "Paged"],
+    ["view-dual", "Two Columns"],
+    ["value-decrease", "Decrease"],
+    ["value-increase", "Increase"],
+    ["go-up", "Previous Match; Move Up"],
+    ["go-down", "Next Match; Move Down"],
+    ["view-restore", "Leave Fullscreen"],
+    ["user-trash", "Delete; removes a font"],
+  ]],
+  ["Annotations", [
+    ["note", "Add Note; the number of annotations"],
+    ["edit-copy", "Copy; Copy Passage"],
+    ["accessories-dictionary", "Look Up"],
+    ["quotation", "Copy Quote"],
+    ["web-browser", "Search the Web"],
+    ["mail-send-receive", "Waiting to sync"],
+    ["edit-undo", "Undo"],
+    ["edit-redo", "Redo"],
+    ["list-remove", "Delete Node, in a mind map"],
+    ["insert-text", "Text, in a note"],
+    ["insert-image", "Image"],
+    ["brush", "Sketch"],
+    ["draw", "Pen"],
+    ["eraser", "Eraser"],
+  ]],
+  ["Preferences", [
+    ["avatar-default", "The Accounts page"],
+    ["preferences-system", "The General page"],
+    ["adw-avatar-default", "A connected account"],
+    ["adw-entry-edit", "A row you can edit"],
+    ["view-reveal", "Show Password"],
+    ["view-conceal", "Hide Password"],
+  ]],
+];
+const icon = (name, cls) => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+document.getElementById("sheet").insertAdjacentHTML("beforeend", AREAS.map(([area, icons], i) => `
+  <section${i ? "" : ' class="new" style="margin-top: 18px"'}>
+    <h2${i ? "" : ' style="margin-top: 0"'}>${area}</h2>
+    <ul class="sheet">${icons.map(([name, use]) => `<li>${icon(name, "big")}${icon(name, "")}<div><strong>${name}</strong><span class="use dim">${use}</span></div></li>`).join("")}</ul>
+  </section>`).join(""));
+</script>
+</body>
+</html>

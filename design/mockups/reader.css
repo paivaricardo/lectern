@@ -1,0 +1,675 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ricardo Paiva
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/*
+ * Lectern design mockups: the reader
+ * ==================================
+ *
+ * The reader's own styles, loaded after base.css by reader.html. Like
+ * base.css, nothing here ships: in the app, the reading page is HTML and CSS
+ * inside the reader's WebView, and the chrome around it is libadwaita. The
+ * page styles (sections 1 and 2) go with base.css's into the reader's stylesheet
+ * of Stage 4; the chrome styles (3 to 8) stand for libadwaita widgets.
+ *
+ * The page itself, its type, the five backgrounds and the six reading faces
+ * are in base.css (sections 1 and 21), because every mockup shows an article.
+ * The reading settings change that section's tokens, which reader.js sets on
+ * .window; the background is data-bg on .reader-pane (system, light, sepia,
+ * dark, black). Paragraph spacing at zero adds .indent, also on .window.
+ *
+ * Index
+ *    1. The reading page
+ *    2. Scrolled and paged layouts
+ *    3. Reader header, progress and status
+ *    4. Fullscreen
+ *    5. Zen mode
+ *    6. Find bar and matches
+ *    7. Selection bar, highlights and context menu
+ *    8. Reading Settings: the pages under the first
+ *
+ * The highlight colors, Look Up, Edit Tags and the first page of Reading
+ * Settings are in base.css (sections 25 and 26), shared with other mockups.
+ */
+
+/* ---------------------------------------------------------------------------
+ * 1. The reading page
+ *
+ * The page, its type and the five backgrounds are in base.css (section 21).
+ * Here is what only this mockup has: other scripts, first-line indents,
+ * tables, footnotes and code.
+ * ------------------------------------------------------------------------ */
+
+/* Scripts that join their letters break apart with letter spacing, and have
+   no italic: emphasis is weight. */
+.reader-view .reader-page:is(:lang(ar), :lang(fa), :lang(ur)),
+.reader-view .reader-page:is(:lang(ar), :lang(fa), :lang(ur)) :not(pre *, code) { font-style: normal; letter-spacing: 0; }
+.reader-view .reader-page:is(:lang(ar), :lang(fa), :lang(ur)) em { font-weight: 650; }
+/* The app's own words keep their order inside a right-to-left article. */
+.reader-view .reader-byline > * { unicode-bidi: plaintext; }
+
+/* Paragraph spacing at zero: book-style indents instead of space, never
+   both, and no indent after a heading, a quote or a figure. */
+.window.indent .reader-body p { margin-bottom: 0; }
+.window.indent .reader-body p + p { text-indent: 1.5em; }
+.window.indent .reader-body :is(blockquote, figure, pre, ul, ol) { margin-top: 1em; margin-bottom: 1em; }
+
+/* Tables: as wide as they need, in a box that scrolls sideways when the
+   column is too narrow. Rules between rows only; lining, tabular figures, so
+   numbers line up; whole words, since a cell is no place for a hyphen. The
+   Markdown renderer wraps each table in .table-scroll. */
+.reader-view .reader-body .table-scroll {
+  margin: 1.5em 0;
+  padding-bottom: 8px; /* for the overlay scrollbar */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.reader-view .reader-body table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86em;
+  line-height: 1.4;
+  font-variant-numeric: lining-nums tabular-nums;
+  hyphens: manual;
+  word-spacing: 0;
+  letter-spacing: 0;
+}
+.reader-view .reader-body :is(th, td) {
+  max-width: 16em;
+  padding: 0.55em 1em;
+  border-bottom: 1px solid var(--reader-rule);
+  text-align: start;
+  vertical-align: baseline;
+}
+.reader-view .reader-body :is(th, td):first-child { padding-inline-start: 0; }
+.reader-view .reader-body :is(th, td):last-child { padding-inline-end: 0; }
+.reader-view .reader-body :is(th, td)[align="right"] { text-align: end; }
+.reader-view .reader-body :is(th, td)[align="center"] { text-align: center; }
+.reader-view .reader-body th {
+  border-bottom-color: color-mix(in srgb, var(--reader-fg) 45%, transparent);
+  font-weight: 650;
+  vertical-align: bottom;
+}
+.reader-view .reader-body tbody tr:last-child > td { border-bottom: 0; }
+
+/* Footnotes: a lining figure in the accent, raised without opening the line.
+   The notes close the article, smaller, under a short rule; reader.js shows
+   one in a popover at its mark. */
+.reader-view .reader-body sup { font-size: 0.72em; line-height: 0; vertical-align: 0.48em; }
+.reader-view .reader-body .footnote-ref a {
+  padding-inline: 0.12em;
+  text-decoration: none;
+  font-variant-numeric: lining-nums;
+}
+.reader-view .reader-body .footnotes {
+  margin-top: 2.6em;
+  font-size: 0.86em;
+}
+.reader-view .reader-body .footnotes::before {
+  content: "";
+  display: block;
+  width: 4em;
+  margin-bottom: 1em;
+  border-top: 1px solid color-mix(in srgb, var(--reader-fg) 30%, transparent);
+}
+.reader-view .reader-body .footnotes li::marker { font-variant-numeric: lining-nums tabular-nums; }
+.reader-view .reader-body .footnotes p { margin: 0; text-indent: 0; }
+.reader-view .reader-body .footnote-backref { text-decoration: none; }
+
+/* Code: the code face, a light tint, lining figures and no hyphenation;
+   spacing settings stay off, so columns of code keep their alignment. Always
+   left to right, also inside a right-to-left article. Scrolled, a long line
+   scrolls sideways; paged, it wraps and the block continues on the next
+   page, because a box that scrolls cannot be divided between pages. */
+.reader-view .reader-body pre,
+.reader-view .reader-body code {
+  font-family: var(--reader-code-font-family);
+  font-size-adjust: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  word-spacing: 0;
+  hyphens: manual;
+  font-variant-ligatures: none;
+  font-variant-numeric: normal;
+}
+.reader-view .reader-body pre {
+  margin: 1.4em 0;
+  padding: 14px 18px;
+  overflow-x: auto;
+  border-radius: var(--radius-m);
+  background: var(--reader-code-bg);
+  font-size: 0.8em;
+  line-height: 1.55;
+  tab-size: 4;
+  direction: ltr;
+  text-align: left;
+  white-space: pre;
+}
+.reader-view .reader-body :not(pre) > code {
+  padding: 0.08em 0.32em;
+  border-radius: 4px;
+  background: var(--reader-code-bg);
+  font-size: 0.86em;
+}
+/* Syntax colors (syntect in the app): GNOME palette tones that keep 4.5:1
+   on the light and on the dark backgrounds. */
+.tok-sel { color: light-dark(#813d9c, #dc8add); }
+.tok-prop { color: light-dark(#1a5fb4, #99c1f1); }
+.tok-val { color: light-dark(#9c4400, #ffbe6f); }
+.tok-punct { color: color-mix(in srgb, var(--reader-fg) 35%, var(--reader-dim)); }
+
+/* The column-width probe (reader.js): one line of the article's language,
+   set like the text, to measure its average character width. The line sits
+   in an empty box that clips it, so it adds nothing to the page's width. */
+.measure-probe {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Scrolled and paged layouts
+ *
+ * Scrolled: the column scrolls in the reader pane. Paged: the same column
+ * breaks into pages with CSS columns, as foliate-js's paginator does: the
+ * article gets the page's height and as many columns as it needs, and a
+ * clip the width of one page (one column, or two with a gap) shows one
+ * page at a time; turning a page slides the article by a page and a gap.
+ * reader.js sets --page-width, --page-columns, --page-gap and --page-offset.
+ * ------------------------------------------------------------------------ */
+
+.reader-view { position: relative; overscroll-behavior: contain; }
+/* The page holds the focus while reading, which needs no ring. */
+.reader-view:focus-visible { outline: none; box-shadow: none; }
+.reader-view > .page-clip { width: 100%; }
+
+.reader-pane.paged .reader-view { overflow: hidden; }
+.reader-pane.paged .page-clip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: var(--page-width, 100%);
+  overflow: hidden;
+  transform: translateX(-50%);
+}
+.reader-pane.paged .reader-view .reader-page {
+  width: var(--page-width, 100%);
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: var(--page-top, 36px) 0 var(--page-bottom, 48px);
+  column-count: var(--page-columns, 1);
+  column-gap: var(--page-gap, 48px);
+  column-fill: auto;
+  transform: translateX(var(--page-offset, 0px));
+  transition: transform var(--duration-slide) var(--ease-slide);
+}
+.reader-pane.paged .reader-body :is(figure, pre, blockquote, li, tr) { break-inside: avoid; }
+/* Code wraps, and one taller than the page goes on in the next; a table too
+   big for the page scrolls inside its own box, at most a page tall. */
+.reader-pane.paged .reader-body pre {
+  overflow: visible;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.reader-pane.paged .reader-body .table-scroll {
+  max-height: calc(var(--page-height, 600px) - var(--page-top, 36px) - var(--page-bottom, 48px) - 1px);
+  overflow: auto;
+}
+/* Keep a heading with the first lines after it. Neither Firefox nor WebKit
+   honors break-after: avoid in columns, so the heading is unbreakable and
+   has an invisible tail that reaches three lines down. */
+.reader-pane.paged .reader-body :is(h2, h3, h4, h5, h6) { break-after: avoid; break-inside: avoid; }
+.reader-pane.paged .reader-body :is(h2, h3, h4, h5, h6)::after {
+  content: "";
+  display: block;
+  height: calc(var(--reader-line-height) * 3em / var(--heading-scale));
+  margin-bottom: calc(var(--reader-line-height) * -3em / var(--heading-scale));
+}
+.reader-pane.paged .reader-body figure svg {
+  max-height: calc(var(--page-height, 600px) * 0.42);
+  width: 100%;
+  object-fit: contain;
+}
+.reader-pane.paged .reader-byline { break-after: avoid; }
+
+/* Page turns: round flat buttons in the side margins, shown while the
+   pointer is over the page. They name the page each side leads to, so they
+   trade places in a right-to-left article. Keys and the scroll wheel turn
+   pages too, and so do a swipe and a tap in the margin in the app; on a
+   narrow window, where the margins are thin, only those do. */
+.page-turn {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  display: none;
+  place-items: center;
+  background: color-mix(in srgb, var(--reader-fg) 7%, transparent);
+  color: var(--reader-fg);
+  opacity: 0;
+  transition: opacity var(--duration) var(--ease), background var(--duration) var(--ease);
+}
+.page-turn:hover { background: color-mix(in srgb, var(--reader-fg) 13%, transparent); }
+.page-turn:disabled { visibility: hidden; }
+.page-turn.prev { left: 14px; }
+.page-turn.next { right: 14px; }
+.reader-pane.paged .page-turn { display: grid; }
+.reader-pane.paged:hover .page-turn,
+.reader-pane.paged .page-turn:focus-visible { opacity: 1; }
+@media (width <= 860px) {
+  .reader-pane.paged .page-turn { display: none; }
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. Reader header, progress and status
+ *
+ * The header is the shell's (AdwHeaderBar in the reader's AdwToolbarView):
+ * the item's actions, the title and the time left, Find, Reading Settings
+ * and More Actions. The 2 px progress line runs along its bottom edge.
+ * .reader-status is the discreet indicator of Zen mode.
+ * ------------------------------------------------------------------------ */
+
+.reader-header .end { gap: 6px; }
+.reader-header .progress-fill { background: var(--accent-color); }
+
+.reader-status {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 3;
+  display: none;
+  transform: translateX(-50%);
+  font-size: 12px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: var(--reader-dim);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The progress line that stays at the top edge in fullscreen, while the
+   header is away. */
+.edge-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  height: 2px;
+  display: none;
+  pointer-events: none;
+}
+.edge-progress > .progress-fill {
+  height: 100%;
+  width: calc(var(--value, 0) * 100%);
+  background: var(--accent-color);
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. Fullscreen (F11)
+ *
+ * The reader alone: the sections and the list hide, and they come back as
+ * they were on leaving. AdwToolbarView's top bars (header and find bar) slide away and come
+ * back over the page when the pointer touches the top edge, as in Ptyxis;
+ * they stay while the pointer is on them, a popover is open or the find
+ * entry has focus. In a narrow window the bottom bar, with the item's
+ * actions, comes and goes with them. The progress line stays at the top
+ * edge. Leave Fullscreen replaces the window buttons.
+ * ------------------------------------------------------------------------ */
+
+.shell.fullscreen,
+.shell.zen { grid-template-columns: minmax(0, 1fr); }
+.shell.fullscreen > .shell-sidebar,
+.shell.fullscreen > .shell-dimming,
+.shell.fullscreen .shell-list,
+.shell.zen > .shell-sidebar,
+.shell.zen > .shell-dimming,
+.shell.zen .shell-list { display: none; }
+.shell.fullscreen .shell-content,
+.shell.zen .shell-content { grid-template-columns: minmax(0, 1fr); }
+
+.fullscreen-only { display: none !important; }
+.shell.fullscreen .fullscreen-only { display: inline-flex !important; }
+.shell.fullscreen .windowed-only { display: none !important; }
+
+.shell.fullscreen .reader-pane > .top-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  background: var(--reader-bg);
+  transform: translateY(calc(-100% - var(--bars-offset, 0px)));
+  transition: transform var(--duration-slide) var(--ease-slide);
+}
+.shell.fullscreen .reader-pane > .reader-header { top: 0; }
+.shell.fullscreen .reader-pane > .find-bar { top: var(--header-height); }
+.shell.fullscreen .reader-pane.bars-revealed > .top-bar { transform: none; }
+.shell.fullscreen .reader-pane.bars-revealed > .find-bar { box-shadow: 0 1px var(--headerbar-shade-color), 0 2px 8px rgb(0 0 6 / 8%); }
+.shell.fullscreen .reader-pane.bars-revealed:not(.find-open) > .reader-header { box-shadow: 0 1px var(--headerbar-shade-color), 0 2px 8px rgb(0 0 6 / 8%); }
+.shell.fullscreen .reader-pane > .find-bar { --bars-offset: var(--header-height); }
+.shell.fullscreen .reader-pane:not(.bars-revealed) > .reader-header::after { display: none; }
+.shell.fullscreen .reader-pane:not(.bars-revealed) > .edge-progress { display: block; }
+/* The strip at the top edge that brings the bars back. */
+.reveal-zone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  height: 6px;
+  display: none;
+}
+.shell.fullscreen .reveal-zone { display: block; }
+.shell.fullscreen .reader-view .reader-page { --reader-top: 56px; }
+.shell.fullscreen .reader-pane > .bottom-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  background: var(--reader-bg);
+  transform: translateY(100%);
+  transition: transform var(--duration-slide) var(--ease-slide);
+}
+.shell.fullscreen .reader-pane.bars-revealed > .bottom-bar { transform: none; }
+/* With find open the bars stay, so the page starts under both. */
+.shell.fullscreen .find-open .reader-view .reader-page { --reader-top: 112px; }
+
+/* ---------------------------------------------------------------------------
+ * 5. Zen mode (Z)
+ *
+ * Only the article, centered, with no bars at all, in a window or in
+ * fullscreen. A discreet line at the bottom says the time left (or the
+ * page); the pointer hides after two seconds still. Esc leaves, and so does
+ * the button that a tap, or the pointer at the bottom edge, puts in place of
+ * that line.
+ * ------------------------------------------------------------------------ */
+
+.shell.zen .reader-pane > .reader-header,
+.shell.zen .reader-pane .bottom-bar,
+.shell.zen .reader-pane .page-turn,
+.shell.zen .reader-pane > .edge-progress { display: none !important; }
+.shell.zen .reader-pane > .find-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 6; background: var(--reader-bg); }
+.shell.zen .reader-status { display: block; }
+.shell.zen .reader-view .reader-page { --reader-top: 72px; }
+/* In the scrolled layout, the text fades out at the top and bottom edges,
+   so the time left sits in a quiet band of its own. */
+.shell.zen .reader-pane:not(.paged) .reader-view {
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent, #000 40px, #000 calc(100% - 84px), transparent calc(100% - 40px));
+}
+.shell.zen .reader-pane.paged .reader-view .reader-page { --page-top: 56px; }
+.leave-zen {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 4;
+  display: none;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--reader-fg) 10%, var(--reader-bg));
+  color: var(--reader-fg);
+}
+.shell.zen.leave-shown .leave-zen { display: inline-flex; }
+.shell.zen.leave-shown .reader-status { display: none; }
+.shell.zen.pointer-idle,
+.shell.zen.pointer-idle * { cursor: none !important; }
+
+/* ---------------------------------------------------------------------------
+ * 6. Find bar and matches (GtkSearchBar, Ctrl+F)
+ *
+ * Under the reader's header: the entry with the match count inside it, then
+ * Previous and Next. Matches have an outline over a light tint of the
+ * accent, which no highlight has: one of the five highlight colors is blue.
+ * The current match is solid, in the accent made for text, whose contrast
+ * with the page is at least 5:1.
+ * ------------------------------------------------------------------------ */
+
+/* Room above the entry: the progress line passes between the two bars. */
+.find-bar { padding: 7px 6px; }
+.find-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 460px;
+  margin: 0 auto;
+}
+.find-box > .entry { flex: 1; min-width: 0; }
+.find-count {
+  flex: none;
+  font-size: 82%;
+  font-variant-numeric: tabular-nums;
+  opacity: var(--dim-opacity);
+  white-space: nowrap;
+}
+.find-box .linked > .button { background: color-mix(in srgb, currentColor 10%, transparent); }
+.find-box .linked > .button:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+
+mark.find-match {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent-color) 75%, transparent);
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+mark.find-match.current {
+  background: var(--accent-color);
+  box-shadow: none;
+  color: var(--reader-bg);
+}
+/* A link keeps its underline but takes the text color on a highlight or a
+   match, where the accent would fall under 4.5:1. */
+.reader-view .reader-body a > mark:not(.current),
+.reader-view .reader-body mark > a { color: var(--reader-fg); }
+
+/* ---------------------------------------------------------------------------
+ * 7. Selection bar, highlights and context menu
+ *
+ * The selection bar is a GtkPopover pointing at the selection (above it,
+ * below when there is no room), in three groups: the five colors; Add Note,
+ * Copy and Look Up; Copy Quote and Search the Web. The annotations spec owns
+ * the first two. The context menu is a GtkPopoverMenu at the pointer; a
+ * footnote opens in a plain GtkPopover at its mark.
+ * ------------------------------------------------------------------------ */
+
+.popover.selection-bar { padding: 6px; }
+.popover.selection-bar.open { display: flex; align-items: center; gap: 2px; }
+.selection-bar .bar-separator {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 5px;
+  background: color-mix(in srgb, currentColor var(--border-opacity), transparent);
+}
+.selection-bar .button { background: transparent; }
+.selection-bar .button:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.selection-bar .button:active { background: color-mix(in srgb, currentColor 16%, transparent); }
+
+.mock-selection { background: color-mix(in srgb, var(--accent-bg-color) 30%, transparent); color: inherit; }
+
+mark.highlight {
+  border-radius: 3px;
+  background: var(--hl);
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* The swatches of the selection bar: a 34 px button, a 20 px dot. */
+.hl-swatches { display: flex; }
+.hl-swatch {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  transition: background var(--duration) var(--ease);
+}
+.hl-swatch::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--hl-dot, var(--hl-ink));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hl-ink) 88%, black);
+}
+.hl-swatch:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+/* Ten buttons fit a 360 px window with tighter swatches and separators. */
+@media (max-width: 500px) {
+  .hl-swatch { width: 28px; height: 34px; }
+  .selection-bar .bar-separator { margin: 0 1px; }
+  .popover.selection-bar.open { gap: 0; }
+}
+
+.popover.footnote {
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 12px));
+  padding: 12px 16px;
+  font-family: var(--reader-font-family);
+  font-size: 15px;
+  font-size-adjust: var(--reader-x-height);
+  line-height: 1.5;
+}
+.popover.footnote a { color: var(--accent-color); }
+.popover.footnote p { margin: 0; }
+.footnote-text { max-height: 240px; overflow: auto; }
+
+.popover.context-menu { min-width: 0; }
+.context-menu .menu { min-width: 250px; }
+.context-menu .menu-item > .label { overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------------------------------------------------------------------
+ * 8. Reading Settings: the pages under the first
+ *
+ * The popover and its main page (background, size, font, page layout) are in
+ * base.css (section 26), because every mockup with a reader opens it. Font,
+ * Text Layout, Advanced and its two font lists are pages that slide in, each
+ * with a back row and a title, like the submenus of a GtkPopoverMenu.
+ * ------------------------------------------------------------------------ */
+
+/* The submenu title: a back button and the page's name, as GtkPopoverMenu
+   draws it. */
+.page-header {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
+  align-items: center;
+  margin: -4px -4px 0;
+}
+.page-header > .title {
+  overflow: hidden;
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* AdwSpinRow-like rows: name, value, then Decrease and Increase. */
+.spin-row,
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 42px;
+  padding: 0 0 0 6px;
+}
+.spin-row > .label,
+.switch-row > .label { flex: 1; min-width: 0; }
+.spin-row > .value {
+  min-width: 78px;
+  margin-right: 4px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  opacity: var(--dim-opacity);
+  white-space: nowrap;
+}
+.spin-row > .button {
+  width: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.spin-row > .button:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
+.spin-row > .button:disabled { opacity: var(--disabled-opacity); }
+.switch-row { padding-right: 2px; }
+.settings-list { display: flex; flex-direction: column; }
+.settings-list > .spin-row + .spin-row,
+.settings-list > .spin-row + .switch-row,
+.settings-list > .switch-row + .switch-row { box-shadow: inset 0 1px color-mix(in srgb, currentColor 7%, transparent); }
+.settings-caption {
+  margin: 4px 6px -2px;
+  font-size: 82%;
+  font-weight: 700;
+  opacity: var(--dim-opacity);
+}
+.settings-footer { display: flex; justify-content: center; }
+
+/* Font lists: each name drawn in its own face, a short note in the UI face
+   under it, a check on the chosen one. */
+.font-list {
+  display: flex;
+  flex-direction: column;
+  max-height: min(430px, calc(100vh - 230px));
+  margin: 0 -4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.font-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 48px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  text-align: start;
+}
+.font-row:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.font-row:active { background: color-mix(in srgb, currentColor 16%, transparent); }
+.font-row > .font-name {
+  overflow: hidden;
+  font-size: 18px;
+  font-size-adjust: 0.5;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-optical-sizing: auto;
+}
+.font-row > .font-note {
+  grid-column: 1;
+  font-size: 12px;
+  line-height: 1.3;
+  opacity: var(--dim-opacity);
+}
+.font-row > .end {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.font-row .check { visibility: hidden; color: var(--accent-color); }
+.font-row[aria-checked="true"] .check { visibility: visible; }
+.font-row .note-warning { color: var(--warning-color); opacity: 1; }
+.font-list > .settings-caption { margin: 10px 10px 4px; }

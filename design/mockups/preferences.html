@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!--
+  Lectern: the preferences mockup (TAR-026).
+
+  The preferences dialog (Accounts, Reading, General, and the Feed Service
+  and Custom Fonts subpages), the Save button's menu and the keyboard
+  shortcuts dialog, over a quiet copy of the shell. Plain HTML, CSS and a
+  little JS; open it straight from disk. All content is made up, and no
+  field asks for or keeps a real token.
+
+  URL parameters (see also mockup.js):
+    theme=light|dark  accent=<name>  tooltip=<id>  controls=all
+    dialog=preferences|shortcuts|none (default preferences; none when a
+      popover is asked for)
+    page=accounts|reading|general  subpage=feed-service|fonts
+    instapaper=disconnected|kept|connecting|refused|offline|connected|expired
+    sync=off
+    feeds=freshrss|miniflux (connected), or on the subpage
+      connecting|refused|unreachable|noservice|badaddress
+    docling=on|missing  engine=custom  layout=paged
+    combo=<key> (open one combo row's popover, for example font)
+    search=<text> (in the open dialog)  scroll=<0..1>
+    popover=save-popover|main-menu  savemenu=open
+    toast=disconnected  alert=other-account
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lectern preferences mockup</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="preferences.css">
+</head>
+<body>
+
+<script src="icons.js"></script>
+
+<div class="window shell show-items backdrop" id="shell">
+
+  <!-- The window behind: a static copy of the shell. Only the Save button,
+       the main menu and their popovers work. -->
+  <aside class="shell-sidebar sidebar-pane toolbar-view" id="sidebar" aria-label="Sections">
+    <header class="headerbar switcher-bar top-bar">
+      <div class="start narrow-only"></div>
+      <nav class="view-switcher wide-only" role="tablist" aria-label="Areas"><button role="tab" aria-selected="false" title="Discover (Ctrl+1)"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg><span>Discover</span></button><button role="tab" aria-selected="true" title="To Read (Ctrl+2)"><svg class="icon" aria-hidden="true"><use href="#i-user-bookmarks"/></svg><span>To Read</span></button><button role="tab" aria-selected="false" title="My Documents (Ctrl+3)"><svg class="icon" aria-hidden="true"><use href="#i-text-x-generic"/></svg><span>Documents</span></button><button role="tab" aria-selected="false" title="Books (Ctrl+4)"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Books</span></button></nav>
+      <div class="title window-title narrow-only"><span class="title">To Read</span></div>
+      <div class="end narrow-only"><span class="window-controls"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span></div>
+    </header>
+    <div class="toolbar-content scroll">
+      <div class="navigation-sidebar sidebar" role="listbox" aria-label="Sections">
+        <div class="sidebar-section"><div class="sidebar-items">
+          <button class="sidebar-row" role="option" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span class="label">Inbox</span><span class="count">12</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+          <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-starred"/></svg><span class="label">Favorites</span><span class="count">5</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+          <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span class="label">Archive</span><span class="count">5</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+        </div></div>
+        <div class="sidebar-section">
+          <div class="sidebar-header"><span>Folders</span><button class="button flat image small" title="New Folder…" aria-label="New Folder…"><svg class="icon" aria-hidden="true"><use href="#i-list-add"/></svg></button></div>
+          <div class="sidebar-items">
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="label">Long Reads</span><span class="count">3</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="label">Programming</span><span class="count">3</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="label">Cooking</span><span class="count">2</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="label">Someday</span><span class="not-synced" id="folder-mark" hidden title="Only in Lectern" aria-label="Only in Lectern" role="img"><svg class="icon" aria-hidden="true"><use href="#i-cloud-disabled"/></svg></span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+          </div>
+        </div>
+        <div class="sidebar-section">
+          <div class="sidebar-header"><span>Tags</span></div>
+          <div class="sidebar-items">
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg><span class="label">history</span><span class="count">4</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg><span class="label">outdoors</span><span class="count">3</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg><span class="label">programming</span><span class="count">3</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg><span class="label">cooking</span><span class="count">2</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row" role="option" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg><span class="label">design</span><span class="count">2</span><svg class="icon arrow" aria-hidden="true"><use href="#i-go-next"/></svg></button>
+            <button class="sidebar-row more"><span class="label">Show All Tags (17)</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer class="sidebar-status"><div class="text"><span id="status-text"></span><span class="dimmed" id="status-detail"></span></div><button class="button flat image" title="Sync Now (Ctrl+R)" aria-label="Sync Now" id="status-sync"><svg class="icon" aria-hidden="true"><use href="#i-view-refresh"/></svg></button><button class="button flat image warning" title="Connect Instapaper Again" aria-label="Connect Instapaper Again" id="status-fix" hidden><svg class="icon" aria-hidden="true"><use href="#i-dialog-warning"/></svg></button></footer>
+    <footer class="bottom-bar view-switcher-bar narrow-only"><nav class="view-switcher" role="tablist" aria-label="Areas"><button role="tab" aria-selected="false" title="Discover (Ctrl+1)"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg><span>Discover</span></button><button role="tab" aria-selected="true" title="To Read (Ctrl+2)"><svg class="icon" aria-hidden="true"><use href="#i-user-bookmarks"/></svg><span>To Read</span></button><button role="tab" aria-selected="false" title="My Documents (Ctrl+3)"><svg class="icon" aria-hidden="true"><use href="#i-text-x-generic"/></svg><span>Documents</span></button><button role="tab" aria-selected="false" title="Books (Ctrl+4)"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Books</span></button></nav></footer>
+  </aside>
+
+  <div class="shell-dimming"></div>
+
+  <div class="shell-content" id="content">
+    <section class="shell-list list-pane toolbar-view" aria-label="List">
+      <header class="headerbar top-bar">
+        <div class="start">
+          <button class="button image wide-only" data-action="toggle-sidebar" title="Toggle Sidebar (F9)" aria-label="Toggle Sidebar" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sidebar-show"/></svg></button>
+          <button class="button image narrow-only" id="list-back" title="Back (Alt+Left)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+        </div>
+        <div class="title window-title"><span class="title">Inbox</span><span class="subtitle">12 articles</span></div>
+        <div class="end">
+          <button class="button image" title="Search (Ctrl+F)" aria-label="Search"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button>
+          <button class="button image" title="Save an Article… (Ctrl+N)" aria-label="Save an Article…" id="save-button" data-popover="save-popover" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-list-add"/></svg></button>
+          <button class="button image" title="Main Menu (F10)" aria-label="Main Menu" id="main-menu-button" data-popover="main-menu" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-open-menu"/></svg></button>
+          <span class="window-controls narrow-only"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+        </div>
+      </header>
+      <div class="toolbar-content scroll"><div class="rich-list" id="list" role="listbox" aria-label="Items"></div></div>
+    </section>
+
+    <main class="shell-reader reader-pane toolbar-view" aria-label="Reader">
+      <header class="headerbar top-bar">
+        <div class="start"><div class="item-actions wide-only"><button class="button image" title="Archive (A)" aria-label="Archive"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg></button><button class="button image" title="Favorite (L)" aria-label="Favorite"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button><button class="button image" title="Edit Tags (T)" aria-label="Edit Tags"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg></button></div></div>
+        <div class="title window-title"><span class="title">In Praise of the Reading Stand</span><span class="subtitle">4 min read</span></div>
+        <div class="end"><button class="button image wide-only" title="Find in Article (Ctrl+F)" aria-label="Find in Article"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button><button class="button image wide-only" title="Toggle Annotations (Ctrl+Shift+A)" aria-label="Toggle Annotations"><svg class="icon" aria-hidden="true"><use href="#i-sidebar-show-right"/></svg></button><button class="button image" title="Reading Settings (R)" aria-label="Reading Settings" id="reading-button"><svg class="icon" aria-hidden="true"><use href="#i-font-x-generic"/></svg></button><button class="button image" title="More Actions" aria-label="More Actions"><svg class="icon" aria-hidden="true"><use href="#i-view-more"/></svg></button><span class="window-controls"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span></div>
+      </header>
+      <div class="toolbar-content scroll"><div id="reader-body"><article class="reader-page">
+        <div class="reader-source"><span class="favicon large" style="--tile: var(--accent-green)" aria-hidden="true">F</span><span>Field Notes</span></div>
+        <h1 class="reader-title">In Praise of the Reading Stand</h1>
+        <p class="reader-dek">Long before screens, readers built furniture to hold a text still. What the humble lectern teaches about attention.</p>
+        <div class="reader-byline"><span class="author">Ines Carvalho</span><span class="dim">Today</span><span class="dim">4 min read</span><span class="chips"><span class="chip">design</span><span class="chip">history</span></span></div>
+        <div class="reader-body">
+          <p>Every reading room I have loved had one piece of furniture in common. It was not the chair, nor the lamp, but the stand: a slanted board at the height of the chest, with a lip at the bottom to stop the book from sliding away. You stood at it, or pulled a stool close, and the text came up to meet you.</p>
+          <p>Monks copied manuscripts at desks like these, and preachers read from them in cold stone halls. Later the same shape turned up in libraries, where heavy atlases and dictionaries rested open for anyone who passed. The stand did one thing well. It held the page still, so that the reader could stop holding it.</p>
+          <h2>Holding still</h2>
+          <p>That small mercy matters more than it seems. A book in the hands asks for constant, tiny negotiations: a thumb to keep the page down, a wrist that tires, an elbow that looks for a table. None of it is hard, yet all of it competes with the sentence you are trying to follow. Take the work of holding away and something opens up. The eyes slow down. The mind follows.</p>
+        </div>
+      </article></div></div>
+    </main>
+  </div>
+
+  <!-- ======================================================================
+       Preferences: AdwPreferencesDialog with three AdwPreferencesPages. The
+       header's title is the view switcher; at 600 px or less the dialog
+       shows its title and an AdwViewSwitcherBar instead.
+       ================================================================== -->
+  <div class="dialog-host" id="preferences-host" hidden>
+  <div class="dialog-dimming" data-action="close-dialog"></div>
+  <div class="dialog preferences-dialog" role="dialog" aria-modal="true" aria-label="Preferences" tabindex="-1">
+  <div class="navigation-view">
+
+    <section class="nav-page toolbar-view" id="prefs-main">
+      <header class="headerbar top-bar" id="prefs-header">
+        <div class="start"><button class="button image" title="Search (Ctrl+F)" aria-label="Search" id="prefs-search-button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button></div>
+        <div class="title">
+          <nav class="view-switcher wide" role="tablist" aria-label="Preferences pages"><button role="tab" data-page="accounts" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-avatar-default"/></svg><span>Accounts</span></button><button role="tab" data-page="reading" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-font-x-generic"/></svg><span>Reading</span></button><button role="tab" data-page="general" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-preferences-system"/></svg><span>General</span></button></nav>
+          <div class="window-title narrow-title"><span class="title">Preferences</span></div>
+          <label class="entry search-entry"><svg class="icon" aria-hidden="true"><use href="#i-system-search"/></svg><input type="search" id="prefs-search" placeholder="Search preferences" aria-label="Search preferences"></label>
+        </div>
+        <div class="end"><span class="window-controls"><button class="window-button" data-action="close-dialog" title="Close (Esc)" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span></div>
+      </header>
+      <div class="toolbar-content view-stack">
+      <div class="preferences-page" id="page-accounts" role="tabpanel" aria-label="Accounts"><div class="clamp">
+        <section class="group" id="group-instapaper">
+          <div class="group-header"><div class="labels"><h2 class="group-title">Instapaper</h2><p class="group-description" id="instapaper-description">Sync To Read with Instapaper’s apps on your phone and on the web. Lectern keeps the token in your keyring.</p></div></div>
+          <!-- One AdwPreferencesGroup; preferences.js shows the rows of each state.
+               Connected: the account, the switch, Disconnect.
+               Not connected: Get a Token, Personal Token, Connect.
+               A token that stopped working: the account with a warning, the
+               three rows for a new token, Disconnect. -->
+          <div class="boxed-list" id="instapaper-list">
+            <div class="row" id="instapaper-account" hidden>
+              <span class="avatar color3" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-adw-avatar-default"/></svg></span>
+              <span class="row-text"><span class="row-title" id="instapaper-name">helena.varga@example.org</span><span class="row-subtitle" id="instapaper-status">Last synced 2 minutes ago</span></span>
+              <span class="status-indicator warning" id="instapaper-warning" role="img" title="Needs a New Token" aria-label="Needs a New Token" hidden><svg class="icon" aria-hidden="true"><use href="#i-dialog-warning"/></svg></span>
+              <button class="button flat image" title="Sync Now (Ctrl+R)" aria-label="Sync Now" id="instapaper-sync"><svg class="icon" aria-hidden="true"><use href="#i-view-refresh"/></svg></button>
+            </div>
+            <div class="row activatable switch-row" data-switch="sync" id="row-sync" hidden>
+              <span class="row-text"><span class="row-title" id="title-sync">Sync To Read with Instapaper</span><span class="row-subtitle" id="sync-subtitle"></span></span>
+              <button class="switch" role="switch" id="switch-sync" aria-checked="true" aria-labelledby="title-sync"></button>
+            </div>
+            <button class="row activatable" id="get-token">
+              <span class="row-text"><span class="row-title">Get a Token</span><span class="row-subtitle">On Instapaper’s site, create an app, open it and choose Generate access token. It is shown only once, so copy it right away.</span></span>
+              <svg class="icon" aria-hidden="true"><use href="#i-adw-external-link"/></svg>
+            </button>
+            <div class="row entry-row password" id="row-token">
+              <label class="editable-area"><span class="entry-title row-title">Personal Token</span><input type="password" id="entry-token" value="" placeholder=" " autocomplete="off" spellcheck="false"></label>
+              <span class="entry-suffixes"><span class="spinner" id="token-spinner" hidden></span><button class="button flat image" title="Show Password" aria-label="Show Password" data-action="peek"><svg class="icon" aria-hidden="true"><use href="#i-view-reveal"/></svg></button></span>
+            </div>
+            <button class="row button-row suggested" id="instapaper-connect" disabled><span class="label">Connect</span></button>
+            <button class="row button-row destructive" id="instapaper-disconnect" hidden><span class="label">Disconnect</span></button>
+          </div>
+        </section>
+
+        <section class="group">
+          <!-- The only trace of the feed service outside its subpage. -->
+          <div class="boxed-list">
+            <button class="row activatable" data-subpage="feed-service">
+              <span class="row-text"><span class="row-title">Feed Service</span><span class="row-subtitle" id="feeds-row-subtitle"></span></span>
+              <svg class="icon" aria-hidden="true"><use href="#i-go-next"/></svg>
+            </button>
+          </div>
+        </section>
+      </div></div>
+
+      <div class="preferences-page" id="page-reading" role="tabpanel" aria-label="Reading" hidden><div class="clamp">
+        <!-- The reader's settings: the names, the order and the values of its
+             popover (reader.md, "Reading settings"). -->
+        <section class="group">
+          <div class="group-header"><div class="labels"><h2 class="group-title">Appearance</h2></div></div>
+          <div class="boxed-list">
+            <div class="row">
+              <span class="row-text"><span class="row-title" id="title-background">Background</span></span>
+              <span class="bg-swatches" role="radiogroup" aria-labelledby="title-background"><button role="radio" data-reading-bg="system" aria-checked="true" title="System Background" aria-label="System Background"><span class="bg-swatch system"><svg class="icon badge" aria-hidden="true"><use href="#i-object-select"/></svg></span></button><button role="radio" data-reading-bg="light" aria-checked="false" title="Light Background" aria-label="Light Background"><span class="bg-swatch light">Aa<svg class="icon badge" aria-hidden="true"><use href="#i-object-select"/></svg></span></button><button role="radio" data-reading-bg="sepia" aria-checked="false" title="Sepia Background" aria-label="Sepia Background"><span class="bg-swatch sepia">Aa<svg class="icon badge" aria-hidden="true"><use href="#i-object-select"/></svg></span></button><button role="radio" data-reading-bg="dark" aria-checked="false" title="Dark Background" aria-label="Dark Background"><span class="bg-swatch dark">Aa<svg class="icon badge" aria-hidden="true"><use href="#i-object-select"/></svg></span></button><button role="radio" data-reading-bg="black" aria-checked="false" title="Black Background" aria-label="Black Background"><span class="bg-swatch black">Aa<svg class="icon badge" aria-hidden="true"><use href="#i-object-select"/></svg></span></button></span>
+            </div>
+            <div class="row spin-row" data-spin="size">
+              <span class="row-text"><span class="row-title" id="title-size">Size</span></span>
+              <span class="spin-button">
+                <input class="spin-value" type="text" value="100%" aria-labelledby="title-size">
+                <button class="button circular" aria-label="Smaller Text" data-spin-step="-1"><svg class="icon" aria-hidden="true"><use href="#i-value-decrease"/></svg></button>
+                <button class="button circular" aria-label="Larger Text" data-spin-step="1"><svg class="icon" aria-hidden="true"><use href="#i-value-increase"/></svg></button>
+              </span>
+            </div>
+            <button class="row activatable combo-row" data-combo="font" data-options="Literata|Source Serif 4|Newsreader|Charis|Atkinson Hyperlegible Next|Inter|System Font|Quire Serif|Tidewater Sans" aria-haspopup="menu" aria-expanded="false">
+              <span class="row-text"><span class="row-title">Font</span></span>
+              <span class="combo-suffix"><span class="combo-value">Literata</span><svg class="icon" aria-hidden="true"><use href="#i-pan-down"/></svg></span>
+            </button>
+            <div class="row">
+              <span class="row-text"><span class="row-title" id="title-layout">Layout</span></span>
+              <span class="toggle-group" role="group" aria-labelledby="title-layout"><button data-layout="scrolled" aria-pressed="true">Scrolled</button><button data-layout="paged" aria-pressed="false">Paged</button><button data-layout="two" aria-pressed="false">Two Columns</button></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="group">
+          <div class="group-header"><div class="labels"><h2 class="group-title">Text Layout</h2></div></div>
+          <div class="boxed-list">
+            <div class="row spin-row" data-spin="line-height">
+              <span class="row-text"><span class="row-title" id="title-line-height">Line Height</span></span>
+              <span class="spin-button">
+                <input class="spin-value" type="text" value="1.6" aria-labelledby="title-line-height">
+                <button class="button circular" aria-label="Decrease Line Height" data-spin-step="-1"><svg class="icon" aria-hidden="true"><use href="#i-value-decrease"/></svg></button>
+                <button class="button circular" aria-label="Increase Line Height" data-spin-step="1"><svg class="icon" aria-hidden="true"><use href="#i-value-increase"/></svg></button>
+              </span>
+            </div>
+            <div class="row spin-row" data-spin="paragraph">
+              <span class="row-text"><span class="row-title" id="title-paragraph">Paragraph Spacing</span></span>
+              <span class="spin-button">
+                <input class="spin-value" type="text" value="1.0" aria-labelledby="title-paragraph">
+                <button class="button circular" aria-label="Decrease Paragraph Spacing" data-spin-step="-1"><svg class="icon" aria-hidden="true"><use href="#i-value-decrease"/></svg></button>
+                <button class="button circular" aria-label="Increase Paragraph Spacing" data-spin-step="1"><svg class="icon" aria-hidden="true"><use href="#i-value-increase"/></svg></button>
+              </span>
+            </div>
+            <div class="row spin-row" data-spin="word-spacing">
+              <span class="row-text"><span class="row-title" id="title-word-spacing">Word Spacing</span></span>
+              <span class="spin-button">
+                <input class="spin-value" type="text" value="Normal" aria-labelledby="title-word-spacing">
+                <button class="button circular" aria-label="Decrease Word Spacing" data-spin-step="-1"><svg class="icon" aria-hidden="true"><use href="#i-value-decrease"/></svg></button>
+                <button class="button circular" aria-label="Increase Word Spacing" data-spin-step="1"><svg class="icon" aria-hidden="true"><use href="#i-value-increase"/></svg></button>
+              </span>
+            </div>
+            <div class="row spin-row" data-spin="letter-spacing">
+              <span class="row-text"><span class="row-title" id="title-letter-spacing">Letter Spacing</span></span>
+              <span class="spin-button">
+                <input class="spin-value" type="text" value="Normal" aria-labelledby="title-letter-spacing">
+                <button class="button circular" aria-label="Decrease Letter Spacing" data-spin-step="-1"><svg class="icon" aria-hidden="true"><use href="#i-value-decrease"/></svg></button>
+                <button class="button circular" aria-label="Increase Letter Spacing" data-spin-step="1"><svg class="icon" aria-hidden="true"><use href="#i-value-increase"/></svg></button>
+              </span>
+            </div>
+            <div class="row spin-row" data-spin="width">
+              <span class="row-text"><span class="row-title" id="title-width">Column Width</span></span>
+              <span class="spin-button">
+                <input class="spin-value" type="text" value="65 characters" aria-labelledby="title-width">
+                <button class="button circular" aria-label="Decrease Column Width" data-spin-step="-1"><svg class="icon" aria-hidden="true"><use href="#i-value-decrease"/></svg></button>
+                <button class="button circular" aria-label="Increase Column Width" data-spin-step="1"><svg class="icon" aria-hidden="true"><use href="#i-value-increase"/></svg></button>
+              </span>
+            </div>
+            <div class="row spin-row" data-spin="margins">
+              <span class="row-text"><span class="row-title" id="title-margins">Margins</span></span>
+              <span class="spin-button">
+                <input class="spin-value" type="text" value="24 px" aria-labelledby="title-margins">
+                <button class="button circular" aria-label="Decrease Margins" data-spin-step="-1"><svg class="icon" aria-hidden="true"><use href="#i-value-decrease"/></svg></button>
+                <button class="button circular" aria-label="Increase Margins" data-spin-step="1"><svg class="icon" aria-hidden="true"><use href="#i-value-increase"/></svg></button>
+              </span>
+            </div>
+            <div class="row activatable switch-row" data-switch="justify">
+              <span class="row-text"><span class="row-title" id="title-justify">Justify</span></span>
+              <button class="switch" role="switch" id="switch-justify" aria-checked="false" aria-labelledby="title-justify"></button>
+            </div>
+            <div class="row activatable switch-row" data-switch="hyphenate">
+              <span class="row-text"><span class="row-title" id="title-hyphenate">Hyphenate</span></span>
+              <button class="switch" role="switch" id="switch-hyphenate" aria-checked="true" aria-labelledby="title-hyphenate"></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="group">
+          <div class="group-header"><div class="labels"><h2 class="group-title">Advanced</h2></div></div>
+          <div class="boxed-list">
+            <button class="row activatable combo-row" data-combo="heading-font" data-options="Same as Text|Literata|Source Serif 4|Newsreader|Charis|Atkinson Hyperlegible Next|Inter|System Font|Quire Serif|Tidewater Sans" aria-haspopup="menu" aria-expanded="false">
+              <span class="row-text"><span class="row-title">Heading Font</span></span>
+              <span class="combo-suffix"><span class="combo-value">Same as Text</span><svg class="icon" aria-hidden="true"><use href="#i-pan-down"/></svg></span>
+            </button>
+            <button class="row activatable combo-row" data-combo="code-font" data-options="System Monospace|Quire Serif|Tidewater Sans" aria-haspopup="menu" aria-expanded="false">
+              <span class="row-text"><span class="row-title">Code Font</span></span>
+              <span class="combo-suffix"><span class="combo-value">System Monospace</span><svg class="icon" aria-hidden="true"><use href="#i-pan-down"/></svg></span>
+            </button>
+            <button class="row activatable" data-subpage="fonts">
+              <span class="row-text"><span class="row-title">Custom Fonts</span><span class="row-subtitle" id="fonts-row-subtitle">Quire Serif, Tidewater Sans</span></span>
+              <svg class="icon" aria-hidden="true"><use href="#i-go-next"/></svg>
+            </button>
+          </div>
+        </section>
+
+        <section class="group" id="group-web-search">
+          <div class="group-header"><div class="labels"><h2 class="group-title">Web Search</h2><p class="group-description" id="engine-description">Where Search the Web sends the text you select.</p></div></div>
+          <div class="boxed-list">
+            <button class="row activatable combo-row" data-combo="engine" data-options="DuckDuckGo|Startpage|Ecosia|Google|Bing|Custom" aria-haspopup="menu" aria-expanded="false">
+              <span class="row-text"><span class="row-title">Search Engine</span></span>
+              <span class="combo-suffix"><span class="combo-value">DuckDuckGo</span><svg class="icon" aria-hidden="true"><use href="#i-pan-down"/></svg></span>
+            </button>
+            <div class="row entry-row" id="row-engine-url" hidden>
+              <label class="editable-area"><span class="entry-title row-title">Search Address</span><input type="url" id="entry-engine-url" value="https://search.example.org/?q=%s" placeholder=" " autocomplete="off" spellcheck="false"></label>
+              <span class="entry-suffixes"><button class="button circular suggested apply-button" title="Apply" aria-label="Apply" data-action="apply" hidden><svg class="icon" aria-hidden="true"><use href="#i-adw-entry-apply"/></svg></button><svg class="icon edit-icon" aria-hidden="true"><use href="#i-adw-entry-edit"/></svg></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="group" id="group-docling">
+          <div class="group-header"><div class="labels"><h2 class="group-title">Docling</h2><p class="group-description">Converts hard PDFs, with tables, formulas or scanned pages, through a Docling service on this computer. Lectern’s own converter handles the rest.</p></div></div>
+          <div class="boxed-list">
+            <div class="row activatable switch-row" data-switch="docling">
+              <span class="row-text"><span class="row-title" id="title-docling">Convert PDFs with Docling</span><span class="row-subtitle">In the background, whenever the service is running</span></span>
+              <button class="switch" role="switch" id="switch-docling" aria-checked="false" aria-labelledby="title-docling"></button>
+            </div>
+            <div class="row entry-row" id="row-docling-url">
+              <label class="editable-area"><span class="entry-title row-title">Service Address</span><input type="url" id="entry-docling-url" value="http://localhost:5001" placeholder=" " autocomplete="off" spellcheck="false"></label>
+              <span class="entry-suffixes"><span class="status-indicator" id="docling-status" hidden></span><button class="button circular suggested apply-button" title="Apply" aria-label="Apply" data-action="apply" hidden><svg class="icon" aria-hidden="true"><use href="#i-adw-entry-apply"/></svg></button><svg class="icon edit-icon" aria-hidden="true"><use href="#i-adw-entry-edit"/></svg></span>
+            </div>
+            <button class="row activatable" id="docling-guide">
+              <span class="row-text"><span class="row-title">How to Set Up Docling</span><span class="row-subtitle">Opens the guide in your browser</span></span>
+              <svg class="icon" aria-hidden="true"><use href="#i-adw-external-link"/></svg>
+            </button>
+          </div>
+        </section>
+      </div></div>
+
+      <div class="preferences-page" id="page-general" role="tabpanel" aria-label="General" hidden><div class="clamp">
+        <section class="group">
+          <div class="group-header"><div class="labels"><h2 class="group-title">Updates</h2></div></div>
+          <div class="boxed-list">
+            <button class="row activatable combo-row" data-combo="interval" data-options="Every 15 Minutes|Every 30 Minutes|Every Hour|Every 3 Hours|Once a Day|Manually" aria-haspopup="menu" aria-expanded="false">
+              <span class="row-text"><span class="row-title">Check for New Items</span><span class="row-subtitle">Instapaper, the feed service and your subscriptions</span></span>
+              <span class="combo-suffix"><span class="combo-value">Every 30 Minutes</span><svg class="icon" aria-hidden="true"><use href="#i-pan-down"/></svg></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="group">
+          <div class="group-header"><div class="labels"><h2 class="group-title">Discover</h2></div></div>
+          <div class="boxed-list">
+            <div class="row spin-row" data-spin="days">
+              <span class="row-text"><span class="row-title" id="title-days">Days to Keep Items</span><span class="row-subtitle">Items you don’t save leave Discover after this time</span></span>
+              <span class="spin-button">
+                <input class="spin-value" type="text" inputmode="decimal" value="7" aria-labelledby="title-days">
+                <button class="button circular" aria-label="Decrease Days to Keep Items" data-spin-step="-1"><svg class="icon" aria-hidden="true"><use href="#i-value-decrease"/></svg></button>
+                <button class="button circular" aria-label="Increase Days to Keep Items" data-spin-step="1"><svg class="icon" aria-hidden="true"><use href="#i-value-increase"/></svg></button>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section class="group">
+          <div class="group-header"><div class="labels"><h2 class="group-title">Storage</h2></div></div>
+          <div class="boxed-list">
+            <div class="row">
+              <span class="row-text"><span class="row-title">Cache</span><span class="row-subtitle" id="cache-subtitle">148 MB of pages and images from Discover</span></span>
+              <button class="button" id="cache-clear">Clear</button>
+            </div>
+          </div>
+        </section>
+      </div></div>
+
+      <div class="preferences-page" id="page-search" hidden><div class="clamp" id="search-results"></div></div>
+      </div>
+      <footer class="bottom-bar dialog-switcher-bar"><nav class="view-switcher" role="tablist" aria-label="Preferences pages"><button role="tab" data-page="accounts" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-avatar-default"/></svg><span>Accounts</span></button><button role="tab" data-page="reading" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-font-x-generic"/></svg><span>Reading</span></button><button role="tab" data-page="general" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-preferences-system"/></svg><span>General</span></button></nav></footer>
+    </section>
+
+    <section class="nav-page toolbar-view" id="subpage-feed-service" aria-label="Feed Service" hidden>
+      <header class="headerbar top-bar">
+        <div class="start"><button class="button image" title="Back (Alt+Left)" aria-label="Back" data-action="pop-subpage"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button></div>
+        <div class="title window-title"><span class="title">Feed Service</span></div>
+        <div class="end"><span class="window-controls"><button class="window-button" data-action="close-dialog" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span></div>
+      </header>
+      <div class="toolbar-content">
+      <div class="preferences-page" id="page-feed-service"><div class="clamp">
+        <p class="page-description">Optional. With a FreshRSS or Miniflux server, your subscriptions and what you have seen are the same on every device. Without one, Lectern checks each site itself.</p>
+        <section class="group" id="feeds-sign-in">
+          <div class="group-header"><div class="labels"><p class="group-description" id="feeds-hint">Use the API password from your FreshRSS profile, not the one you sign in with.</p></div></div>
+          <div class="boxed-list">
+            <button class="row activatable combo-row" data-combo="service" data-options="FreshRSS|Miniflux" aria-haspopup="menu" aria-expanded="false">
+              <span class="row-text"><span class="row-title">Service</span></span>
+              <span class="combo-suffix"><span class="combo-value">FreshRSS</span><svg class="icon" aria-hidden="true"><use href="#i-pan-down"/></svg></span>
+            </button>
+            <div class="row entry-row" id="row-feeds-url">
+              <label class="editable-area"><span class="entry-title row-title">Server Address</span><input type="url" id="entry-feeds-url" value="" placeholder=" " autocomplete="off" spellcheck="false"></label>
+              <span class="entry-suffixes"><svg class="icon edit-icon" aria-hidden="true"><use href="#i-adw-entry-edit"/></svg></span>
+            </div>
+            <div class="row entry-row" id="row-feeds-user">
+              <label class="editable-area"><span class="entry-title row-title">User Name</span><input type="text" id="entry-feeds-user" value="" placeholder=" " autocomplete="off" spellcheck="false"></label>
+              <span class="entry-suffixes"><svg class="icon edit-icon" aria-hidden="true"><use href="#i-adw-entry-edit"/></svg></span>
+            </div>
+            <div class="row entry-row password" id="row-feeds-password">
+              <label class="editable-area"><span class="entry-title row-title">API Password</span><input type="password" id="entry-feeds-password" value="" placeholder=" " autocomplete="off" spellcheck="false"></label>
+              <span class="entry-suffixes"><span class="spinner" id="feeds-spinner" hidden></span><button class="button flat image" title="Show Password" aria-label="Show Password" data-action="peek"><svg class="icon" aria-hidden="true"><use href="#i-view-reveal"/></svg></button></span>
+            </div>
+            <button class="row button-row suggested" id="feeds-connect" disabled><span class="label">Connect</span></button>
+          </div>
+        </section>
+
+        <section class="group" id="feeds-account" hidden>
+          <div class="boxed-list">
+            <div class="row">
+              <span class="avatar color7" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-application-rss+xml"/></svg></span>
+              <span class="row-text"><span class="row-title" id="feeds-server">rss.example.org</span><span class="row-subtitle" id="feeds-status">FreshRSS, signed in as helena</span></span>
+              <button class="button flat image" title="Sync Now (Ctrl+R)" aria-label="Sync Now" id="feeds-sync"><svg class="icon" aria-hidden="true"><use href="#i-view-refresh"/></svg></button>
+            </div>
+            <button class="row button-row destructive" id="feeds-disconnect"><span class="label">Disconnect</span></button>
+          </div>
+        </section>
+      </div></div>
+      </div>
+    </section>
+
+    <section class="nav-page toolbar-view" id="subpage-fonts" aria-label="Custom Fonts" hidden>
+      <header class="headerbar top-bar">
+        <div class="start"><button class="button image" title="Back (Alt+Left)" aria-label="Back" data-action="pop-subpage"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button></div>
+        <div class="title window-title"><span class="title">Custom Fonts</span></div>
+        <div class="end"><span class="window-controls"><button class="window-button" data-action="close-dialog" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span></div>
+      </header>
+      <div class="toolbar-content">
+      <div class="preferences-page" id="page-fonts"><div class="clamp">
+        <p class="page-description">These fonts join the list in Reading. Lectern copies the files you import, so the originals can move.</p>
+        <section class="group">
+          <div class="boxed-list" id="font-list">
+            <div class="row" data-font="Quire Serif">
+              <span class="row-text"><span class="row-title"><span style="font-family: P052, Georgia, serif">Quire Serif</span></span><span class="row-subtitle">From a file, quire-serif.woff2</span></span>
+              <button class="button flat image" title="Remove Quire Serif" aria-label="Remove Quire Serif" data-action="remove-font"><svg class="icon" aria-hidden="true"><use href="#i-user-trash"/></svg></button>
+            </div>
+            <div class="row" data-font="Tidewater Sans">
+              <span class="row-text"><span class="row-title"><span style="font-family: Karla, Verdana, sans-serif">Tidewater Sans</span></span><span class="row-subtitle">Installed on this computer</span></span>
+              <button class="button flat image" title="Remove Tidewater Sans" aria-label="Remove Tidewater Sans" data-action="remove-font"><svg class="icon" aria-hidden="true"><use href="#i-user-trash"/></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="group">
+          <div class="boxed-list">
+            <button class="row button-row" id="font-installed"><span class="label">Choose an Installed Font…</span></button>
+            <button class="row button-row" id="font-file"><span class="label">Import a Font File…</span></button>
+          </div>
+        </section>
+      </div></div>
+      </div>
+    </section>
+
+  </div>
+  </div>
+  </div>
+
+  <!-- ======================================================================
+       Keyboard shortcuts: AdwShortcutsDialog. preferences.js fills the
+       sections (AdwShortcutsSection, AdwShortcutsItem) from one table.
+       ================================================================== -->
+  <div class="dialog-host" id="shortcuts-host" hidden>
+  <div class="dialog-dimming" data-action="close-dialog"></div>
+  <div class="dialog shortcuts-dialog" role="dialog" aria-modal="true" aria-label="Keyboard Shortcuts" tabindex="-1"><div class="navigation-view">
+    <section class="nav-page toolbar-view">
+      <header class="headerbar top-bar searching">
+        <div class="start"></div>
+        <div class="title"><label class="entry search-entry"><svg class="icon" aria-hidden="true"><use href="#i-system-search"/></svg><input type="search" id="shortcuts-search" placeholder="Search shortcuts" aria-label="Search shortcuts"></label></div>
+        <div class="end"><span class="window-controls"><button class="window-button" data-action="close-dialog" title="Close (Esc)" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span></div>
+      </header>
+      <div class="toolbar-content"><div class="preferences-page" id="shortcuts-page"><div class="clamp" id="shortcuts-list"></div></div></div>
+    </section>
+  </div></div>
+  </div>
+
+  <!-- ======================================================================
+       Another account: AdwAlertDialog over the preferences, before a
+       different Instapaper account replaces the one that was connected.
+       ================================================================== -->
+  <div class="dialog-host alert-host" id="alert-host" hidden>
+  <div class="dialog-dimming"></div>
+  <div class="dialog alert" role="alertdialog" aria-modal="true" aria-labelledby="alert-heading" aria-describedby="alert-body" tabindex="-1">
+    <div class="message-area">
+      <h2 class="title-2" id="alert-heading">Connect a Different Account?</h2>
+      <p id="alert-body">The 214 articles from helena.varga@example.org will be removed from Lectern. They stay on Instapaper, but 3 changes that were not sent yet will be lost.<br><br>What is only in Lectern stays, such as articles that were never sent.</p>
+    </div>
+    <div class="response-area">
+      <button class="button" data-response="cancel">Cancel</button>
+      <button class="button destructive" data-response="replace">Remove and Connect</button>
+    </div>
+  </div>
+  </div>
+
+  <!-- Popovers (positioned by mockup.js). The combo rows' popovers are made
+       by preferences.js. -->
+
+  <div class="popover" id="main-menu" role="menu" aria-label="Main Menu">
+    <div class="style-switcher" role="radiogroup" aria-label="Style">
+      <button data-style="system" role="radio" title="Follow System Style" aria-label="Follow System Style"></button>
+      <button data-style="light" role="radio" title="Light Style" aria-label="Light Style"></button>
+      <button data-style="dark" role="radio" title="Dark Style" aria-label="Dark Style"></button>
+    </div>
+    <div class="menu">
+      <button class="menu-item" role="menuitem" data-command="sync"><span class="label">Sync Now</span><span class="accel">Ctrl+R</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item" role="menuitem" data-command="preferences"><span class="label">Preferences</span><span class="accel">Ctrl+,</span></button>
+      <button class="menu-item" role="menuitem" data-command="shortcuts"><span class="label">Keyboard Shortcuts</span><span class="accel">Ctrl+?</span></button>
+      <button class="menu-item" role="menuitem"><span class="label">About Lectern</span></button>
+      <div class="menu-separator"></div>
+      <div class="menu-section-title">Mockup Only</div>
+      <button class="menu-item" role="menuitemcheckbox" data-command="mock-connected" id="mock-connected" aria-checked="false"><span class="label">Instapaper Connected</span></button>
+    </div>
+  </div>
+
+  <!-- Save an Article: GtkPopover with an entry and an AdwSplitButton. The
+       arrow's menu is a GtkPopoverMenu of its own. -->
+  <div class="popover" id="save-popover" role="dialog" aria-label="Save an Article">
+    <div class="save-form">
+      <div class="popover-heading">Save an Article</div>
+      <label class="entry"><svg class="icon" aria-hidden="true"><use href="#i-globe-equator"/></svg><input type="url" id="save-url" placeholder="Paste a link" aria-label="Link"></label>
+      <p class="save-hint" id="save-hint">Also goes to Instapaper</p>
+      <div class="actions"><div class="linked split-button">
+        <button class="button suggested" id="save-confirm">Save</button>
+        <button class="button suggested image arrow" id="save-more" data-split-menu="save-menu" title="More Save Options" aria-label="More Save Options" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-pan-down"/></svg></button>
+      </div></div>
+    </div>
+    <div class="popover split-menu" id="save-menu" role="menu" aria-label="More Save Options">
+      <div class="menu"><button class="menu-item" role="menuitem" id="save-local"><span class="label">Save Only in Lectern</span></button></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="mockup.js"></script>
+<script src="preferences.js"></script>
+</body>
+</html>

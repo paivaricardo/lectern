@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Lectern app icon, option A: a wooden lectern with an open book. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <!-- The round column, lit a little more on its left. -->
+    <linearGradient id="column" x1="52" x2="76" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#865e3c"/>
+      <stop offset="0.3" stop-color="#b5835a"/>
+      <stop offset="0.75" stop-color="#986a44"/>
+      <stop offset="1" stop-color="#63452c"/>
+    </linearGradient>
+    <!-- The pages curve down into the gutter. -->
+    <linearGradient id="pages" x1="24" x2="104" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f6f5f4"/>
+      <stop offset="0.12" stop-color="#ffffff"/>
+      <stop offset="0.4" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#deddda"/>
+      <stop offset="0.6" stop-color="#ffffff"/>
+      <stop offset="0.88" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f6f5f4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- base -->
+  <rect x="28" y="104" width="72" height="12" rx="4" fill="#63452c"/>
+  <rect x="28" y="100" width="72" height="12" rx="4" fill="#986a44"/>
+  <rect x="32" y="100" width="64" height="2" fill="#b5835a"/>
+
+  <!-- column -->
+  <rect x="52" y="76" width="24" height="26" fill="url(#column)"/>
+  <rect x="52" y="80" width="24" height="4" fill="#63452c" opacity="0.6"/>
+
+  <!-- desk: the slanted top -->
+  <path d="M 30 20 H 98 Q 102 20 103 24 L 114 74 H 14 L 25 24 Q 26 20 30 20 Z" fill="#b5835a"/>
+  <path d="M 30 20 H 98 Q 102 20 103 24 L 103.4 26 Q 102 22 98 22 H 30 Q 26 22 24.6 26 L 25 24 Q 26 20 30 20 Z" fill="#cdab8f"/>
+
+  <!-- open book: cover, page edges, pages -->
+  <path d="M 30 33 C 43 29 56 30 64 36 C 72 30 85 29 98 33 L 106 68 C 91 64 74 64 64 70 C 54 64 37 64 22 68 Z" fill="#1a5fb4"/>
+  <path d="M 32 32 C 44 28 56 29 64 35 C 72 29 84 28 96 32 L 103 65 C 89 61 74 61 64 67 C 54 61 39 61 25 65 Z" fill="#c0bfbc"/>
+  <path d="M 32 29 C 44 25 56 26 64 32 C 72 26 84 25 96 29 L 103 62 C 89 58 74 58 64 64 C 54 58 39 58 25 62 Z" fill="url(#pages)"/>
+  <!-- lines of text -->
+  <g fill="none" stroke="#c0bfbc" stroke-width="2" stroke-linecap="round">
+    <path d="M 35 36 C 44 33 52 33 58 36"/>
+    <path d="M 34 42 C 43 39 52 39 58 42"/>
+    <path d="M 32.5 48 C 42 45 52 45 58 48"/>
+    <path d="M 31 54 C 39 51 45 51 49 52"/>
+    <path d="M 93 36 C 84 33 76 33 70 36"/>
+    <path d="M 94 42 C 85 39 76 39 70 42"/>
+    <path d="M 95.5 48 C 86 45 76 45 70 48"/>
+    <path d="M 97 54 C 88 51 76 51 70 54"/>
+  </g>
+
+  <!-- the ledge in front of the book -->
+  <rect x="12" y="72" width="104" height="12" rx="3" fill="#63452c"/>
+  <rect x="12" y="68" width="104" height="12" rx="3" fill="#865e3c"/>
+  <rect x="15" y="68" width="98" height="2" fill="#986a44"/>
+
+  <!-- ribbon bookmark -->
+  <path d="M 61 64 H 67 V 94 L 64 91 L 61 94 Z" fill="#e01b24"/>
+  <rect x="61" y="68" width="6" height="2" fill="#a51d2d"/>
+</svg>

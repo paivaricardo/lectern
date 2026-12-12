@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!--
+  Lectern: the Discover mockup (TAR-023).
+
+  Discover, the feeds area, on the shell of TAR-022: All Items, the Groups
+  tree (group, site, feed) and Topics in the sidebar; the scope's list by
+  day, with its header and "Group by Site"; keyboard triage with Undo; the
+  preview and the "+N sites" stories; Manage Subscriptions and Add a
+  Subscription; the narrow window as pages. Plain HTML, CSS and a little
+  JS: open it straight from disk. All content is made up.
+
+  The markup here is the frame; discover.js fills it. URL parameters are
+  listed at the top of discover.js and in design/spec/discover.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lectern Discover mockup</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="discover.css">
+</head>
+<body>
+
+<script src="icons.js"></script>
+
+<div class="window shell show-items" id="shell">
+
+  <!-- The sections pane. As in the shell, it is the overlay split view's
+       sidebar when wide or medium, and the first narrow page. Discover's
+       sections are a GtkListView of a GtkTreeListModel, each row a
+       GtkTreeExpander, styled .navigation-sidebar (.tree-list in base.css). -->
+  <aside class="shell-sidebar sidebar-pane toolbar-view" id="sidebar" aria-label="Sections">
+    <header class="headerbar switcher-bar top-bar">
+      <div class="start narrow-only"></div>
+      <nav class="view-switcher wide-only" id="area-switcher" role="tablist" aria-label="Areas"></nav>
+      <div class="title window-title narrow-only"><span class="title">Discover</span></div>
+      <div class="end narrow-only">
+        <span class="window-controls"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+      </div>
+    </header>
+    <div class="toolbar-content scroll" id="sections-scroll">
+      <div class="navigation-sidebar tree-list" id="sections" role="tree" aria-label="Discover sections"></div>
+    </div>
+    <footer class="sidebar-status" id="sidebar-status"></footer>
+    <footer class="bottom-bar view-switcher-bar narrow-only">
+      <nav class="view-switcher" id="area-switcher-bar" role="tablist" aria-label="Areas"></nav>
+    </footer>
+  </aside>
+
+  <div class="shell-dimming"></div>
+
+  <div class="shell-content">
+
+    <!-- The scope's list: the header, the search bar, the banners, then a
+         GtkListView whose first item is the scope header. -->
+    <section class="shell-list list-pane toolbar-view" id="list-pane" aria-label="List">
+      <header class="headerbar top-bar">
+        <div class="start">
+          <button class="button image wide-only" id="sidebar-button" data-action="toggle-sidebar" title="Toggle Sidebar (F9)" aria-label="Toggle Sidebar" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sidebar-show"/></svg></button>
+          <button class="button image narrow-only" id="list-back-button" title="Back (Alt+Left)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+        </div>
+        <div class="title window-title">
+          <span class="title" id="list-title"></span>
+          <span class="subtitle" id="list-subtitle"></span>
+        </div>
+        <div class="end">
+          <button class="button image" id="search-button" title="Search (Ctrl+F)" aria-label="Search" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-edit-find"/></svg></button>
+          <button class="button image" id="add-button" data-popover="add-popover" title="Add a Subscription… (Ctrl+N)" aria-label="Add a Subscription…" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-list-add"/></svg></button>
+          <button class="button image" id="main-menu-button" data-popover="main-menu" title="Main Menu (F10)" aria-label="Main Menu" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-open-menu"/></svg></button>
+          <span class="window-controls narrow-only"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+        </div>
+      </header>
+      <div class="search-bar top-bar" id="search-bar">
+        <label class="entry">
+          <svg class="icon" aria-hidden="true"><use href="#i-system-search"/></svg>
+          <input type="search" id="search-input" placeholder="Search" aria-label="Search">
+        </label>
+      </div>
+      <div class="banner top-bar" id="error-banner" role="status">
+        <span class="banner-title" id="error-banner-title"></span>
+        <button class="button" id="error-banner-button">Edit Subscription…</button>
+      </div>
+      <div class="banner top-bar" id="offline-banner" role="status">
+        <span class="banner-title">You’re offline. Discover updates when you reconnect.</span>
+      </div>
+      <div class="toolbar-content scroll" id="list-scroll">
+        <div class="rich-list" id="list" role="listbox" aria-label="Items"></div>
+      </div>
+    </section>
+
+    <!-- The preview: the reader pane of the shell, showing what the feed
+         published. Narrow, the item's actions move to the bottom bar. -->
+    <main class="shell-reader reader-pane toolbar-view" id="reader-pane" aria-label="Preview">
+      <header class="headerbar top-bar">
+        <div class="start">
+          <button class="button image narrow-only" id="back-button" title="Back (Alt+Left)" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-go-previous"/></svg></button>
+          <div class="item-actions wide-only" id="preview-actions"></div>
+        </div>
+        <div class="title window-title">
+          <span class="title" id="preview-title"></span>
+          <span class="subtitle" id="preview-subtitle"></span>
+        </div>
+        <div class="end">
+          <button class="button image wide-only" id="open-button" title="Open in Browser (Ctrl+O)" aria-label="Open in Browser"><svg class="icon" aria-hidden="true"><use href="#i-adw-external-link"/></svg></button>
+          <button class="button image" id="more-button" data-popover="more-menu" title="More Actions" aria-label="More Actions" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-view-more"/></svg></button>
+          <span class="window-controls"><button class="window-button" data-window="close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-window-close"/></svg></button></span>
+        </div>
+      </header>
+      <div class="toolbar-content scroll" id="preview-scroll" tabindex="-1">
+        <div id="preview"></div>
+      </div>
+      <footer class="bottom-bar narrow-only" id="preview-bottom-actions"></footer>
+    </main>
+  </div>
+
+  <!-- Popovers (positioned by mockup.js under their buttons; the context
+       menu by discover.js at the pointer). -->
+
+  <div class="popover" id="main-menu" role="menu" aria-label="Main Menu">
+    <div class="style-switcher" role="radiogroup" aria-label="Style">
+      <button data-style="system" role="radio" title="Follow System Style" aria-label="Follow System Style"></button>
+      <button data-style="light" role="radio" title="Light Style" aria-label="Light Style"></button>
+      <button data-style="dark" role="radio" title="Dark Style" aria-label="Dark Style"></button>
+    </div>
+    <div class="menu">
+      <button class="menu-item" role="menuitemcheckbox" id="group-by-site-item" data-command="group-by-site" aria-checked="false"><span class="label">Group by Site</span></button>
+      <button class="menu-item" role="menuitem" data-command="dismiss-seen"><span class="label">Dismiss Seen Items</span><span class="accel">Shift+X</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item" role="menuitem" data-command="sync"><span class="label">Sync Now</span><span class="accel">Ctrl+R</span></button>
+      <button class="menu-item" role="menuitem" data-command="manage"><span class="label">Manage Subscriptions…</span></button>
+      <button class="menu-item" role="menuitem" data-command="import"><span class="label">Import OPML…</span></button>
+      <button class="menu-item" role="menuitem" data-command="export"><span class="label">Export OPML…</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item" role="menuitem"><span class="label">Preferences</span><span class="accel">Ctrl+,</span></button>
+      <button class="menu-item" role="menuitem"><span class="label">Keyboard Shortcuts</span><span class="accel">Ctrl+?</span></button>
+      <button class="menu-item" role="menuitem"><span class="label">About Lectern</span></button>
+      <div class="menu-separator"></div>
+      <div class="menu-section-title">Mockup Only</div>
+      <button class="menu-item" role="menuitemcheckbox" data-mock="offline" aria-checked="false"><span class="label">Offline</span></button>
+      <button class="menu-item" role="menuitemcheckbox" data-mock="fail" aria-checked="false"><span class="label">Failing Feed in a Site With Several</span></button>
+      <button class="menu-item" role="menuitemcheckbox" data-mock="empty" aria-checked="false"><span class="label">First-Run State</span></button>
+    </div>
+  </div>
+
+  <div class="popover" id="more-menu" role="menu" aria-label="More Actions">
+    <div class="menu" id="more-menu-items"></div>
+  </div>
+
+  <div class="popover no-arrow" id="context-menu" role="menu" aria-label="Context Menu">
+    <div class="menu" id="context-menu-items"></div>
+  </div>
+
+  <!-- Add a Subscription: paste a site's address; Lectern finds the feed. -->
+  <div class="popover" id="add-popover" role="dialog" aria-label="Add a Subscription">
+    <div class="add-form" id="add-form">
+      <div class="popover-heading">Add a Subscription</div>
+      <label class="entry">
+        <svg class="icon" aria-hidden="true"><use href="#i-globe-equator"/></svg>
+        <input type="url" id="add-url" placeholder="Paste a site address" aria-label="Site address" autofocus>
+      </label>
+      <div id="add-result"></div>
+    </div>
+  </div>
+
+  <!-- New Topic and Edit Topic. -->
+  <div class="popover" id="topic-popover" role="dialog" aria-label="New Topic">
+    <div class="add-form topic-form">
+      <div class="popover-heading" id="topic-heading">New Topic</div>
+      <label class="entry"><input type="text" id="topic-name" placeholder="Name" aria-label="Name" autofocus></label>
+      <label class="entry"><input type="text" id="topic-words" placeholder="Words, separated by commas" aria-label="Words"></label>
+      <p class="hint">Items that mention any of these words, from every site.</p>
+      <div class="hint-title">Suggested by your feeds</div>
+      <div class="chips" id="topic-suggestions"></div>
+      <div class="actions"><button class="button suggested" id="topic-confirm">Create</button></div>
+    </div>
+  </div>
+
+  <!-- Manage Subscriptions: an AdwDialog holding an AdwNavigationView. -->
+  <div class="dialog-host" id="manage-host" style="--content-width: 600px; --content-height: 720px" hidden>
+    <div class="dialog-dimming" id="manage-dimming"></div>
+    <div class="dialog" id="manage-dialog" role="dialog" aria-modal="true" aria-labelledby="manage-title">
+      <div class="dialog-pages" id="manage-pages"></div>
+    </div>
+  </div>
+
+  <!-- Popovers that open inside the dialog. -->
+  <div class="popover" id="group-menu" role="menu" aria-label="Group Options">
+    <div class="menu">
+      <button class="menu-item" role="menuitem" data-command="rename-group"><span class="label">Rename Group…</span></button>
+      <button class="menu-item" role="menuitem" id="group-up" data-command="group-up"><span class="label">Move Up</span></button>
+      <button class="menu-item" role="menuitem" id="group-down" data-command="group-down"><span class="label">Move Down</span></button>
+      <div class="menu-separator"></div>
+      <button class="menu-item destructive" role="menuitem" data-command="delete-group"><span class="label">Delete Group</span></button>
+    </div>
+  </div>
+
+  <div class="popover" id="rename-popover" role="dialog" aria-label="Rename Group">
+    <div class="add-form">
+      <div class="popover-heading">Rename Group</div>
+      <label class="entry"><input type="text" id="rename-input" aria-label="Group name" autofocus></label>
+      <div class="actions"><button class="button suggested" id="rename-confirm">Rename</button></div>
+    </div>
+  </div>
+
+  <div class="popover" id="choice-popover" role="menu" aria-label="Choices">
+    <div class="menu" id="choice-items"></div>
+  </div>
+
+</div>
+
+<script src="mockup.js"></script>
+<script src="discover.js"></script>
+</body>
+</html>

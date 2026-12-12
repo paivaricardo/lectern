@@ -1,0 +1,442 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ricardo Paiva
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/*
+ * Lectern design mockups: Discover
+ * ================================
+ *
+ * The pieces only Discover needs, loaded after base.css and drawn with its
+ * tokens. Each section names the widget it stands for. Nothing here ships:
+ * the app draws with libadwaita, and Lectern's own CSS holds only the
+ * custom widgets (the scope header, the list row, the "+N sites" chip).
+ *
+ * Index
+ *   1. The preview's column
+ *   2. The tree list         (muted sites, feed rows, narrow rows)
+ *   3. The scope header      (the first item of the list)
+ *   4. The list              (seen items, "+N sites", site headers, the end)
+ *   5. The preview           (the feed's text, the note, other versions)
+ *   6. Popovers              (Add a Subscription, New Topic, context menus)
+ *   7. Form widgets          (GtkCheckButton, GtkDropDown)
+ *   8. Preferences rows      (AdwPreferencesGroup, AdwEntryRow, AdwComboRow,
+ *                             AdwSwitchRow, AdwButtonRow)
+ *   9. Drag and drop         (a site moving between groups)
+ */
+
+/* ---------------------------------------------------------------------------
+ * 1. The preview's column
+ * ------------------------------------------------------------------------ */
+
+/* The preview's scrolled child is a column, so its status page centers. */
+#preview { display: flex; flex-direction: column; }
+
+/* ---------------------------------------------------------------------------
+ * 2. The tree list (GtkListView + GtkTreeListModel + GtkTreeExpander)
+ *
+ * base.css draws the rows. Discover adds:
+ *   - the expander as its own click target (a click on it opens or closes
+ *     the row; a click elsewhere selects the scope);
+ *   - muted sites: a dimmed label and the muted icon instead of a count;
+ *   - feed rows (depth 2): the feed symbol, dimmed, so the site's icon
+ *     stays the one that stands out.
+ * ------------------------------------------------------------------------ */
+
+.tree-row > .expander { cursor: default; }
+.tree-row > .expander:hover { opacity: 1; }
+.tree-row.feed > .icon:not(.expander) { opacity: var(--dim-opacity); }
+.tree-row.muted > .label,
+.tree-row.muted > .favicon { opacity: var(--dim-opacity); }
+.tree-row > .muted-icon { opacity: var(--dim-opacity); }
+.tree-row > .alert { display: inline-flex; }
+
+/* A section title's button sits where AdwSidebar puts a section suffix. */
+.tree-list .sidebar-header > .button + .button { margin-left: -4px; }
+
+/* Narrow: the tree is a page of its own, and a row opens the next page, so
+   it shows no selection (as the list rows do). */
+@media (width <= 860px) {
+  .shell .tree-list .sidebar-row[aria-selected="true"] { background: transparent; }
+  .shell .tree-list .sidebar-row[aria-selected="true"]:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+
+  /* For a finger: 50 px rows, and a 40 px expander slot (the whole height
+     of the row opens or closes it) that starts at the window's edge. */
+  .shell .tree-list .sidebar-row.tree-row { min-height: 50px; padding-left: calc(var(--depth, 0) * 20px); }
+  .shell .tree-row > .expander {
+    width: 40px;
+    height: 50px;
+    margin-right: -8px;
+    padding: 0 12px;
+    box-sizing: border-box;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. The scope header
+ *
+ * The first item of the list (a one-item model flattened before the items),
+ * neither selectable nor activatable. It scrolls with the list.
+ *
+ *   [icon]  Kernel Notes                              (o)
+ *           kernelnotes.example
+ *   Notes on systems programming, compilers and the tools
+ *   around them.
+ *   Updated 10 minutes ago, checks every 30 minutes
+ * ------------------------------------------------------------------------ */
+
+.scope-header {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon title  action"
+    "icon link   action"
+    "desc desc   desc"
+    "meta meta   meta";
+  column-gap: 12px;
+  margin: 0 6px;
+  padding: 10px 12px 8px;
+}
+.scope-header > .scope-icon { grid-area: icon; align-self: center; }
+.scope-header > .scope-title {
+  grid-area: title;
+  align-self: end;
+  font-size: 118%;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.scope-header > .scope-link {
+  grid-area: link;
+  align-self: start;
+  font-size: 82%;
+  line-height: 1.4;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.scope-header > .scope-link.dimmed { color: inherit; }
+.scope-header > .scope-link a { text-decoration: none; }
+.scope-header > .scope-link a:hover { text-decoration: underline; }
+.scope-header > .scope-action { grid-area: action; align-self: center; }
+.scope-header > .scope-description {
+  grid-area: desc;
+  margin: 10px 0 0;
+  font-size: 82%;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.scope-header > .scope-meta {
+  grid-area: meta;
+  margin-top: 4px;
+  font-size: 82%;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  opacity: var(--dim-opacity);
+}
+.scope-header > .scope-meta.warning { color: var(--warning-color); opacity: 1; }
+
+/* A 32 px site icon, and the same tile for a symbolic scope (All Items, a
+   group, a topic): the symbol on a 10 % tint. */
+.favicon.xl { width: 32px; height: 32px; border-radius: 8px; font-size: 17px; }
+.scope-tile {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. The list
+ * ------------------------------------------------------------------------ */
+
+/* New items keep the row's 600 title; a seen one drops to the regular
+   weight. */
+.item-row.seen .item-title { font-weight: 400; }
+
+/* "+N sites": the same story from other sites, with their icons. */
+.chip.also { gap: 3px; padding: 0 7px 0 3px; }
+.favicon.mini { width: 13px; height: 13px; border-radius: 3px; font-size: 8px; }
+
+/* Group by Site: the header names the site, with its icon and count. */
+.list-header.site {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 1;
+}
+.list-header.site > .name { opacity: var(--dim-opacity); }
+.list-header.site > .count { font-weight: 400; font-variant-numeric: tabular-nums; opacity: var(--dim-opacity); }
+
+/* After the last item: how long items stay. */
+.list-end {
+  padding: 18px 24px 6px;
+  text-align: center;
+  font-size: 82%;
+  line-height: 1.4;
+  opacity: var(--dim-opacity);
+}
+
+/* Narrow: the rows show no selection, so keyboard triage shows the cursor
+   with the focus ring, as GtkListView does with its focused row. The
+   mockup marks keyboard use with .keyboard on the window. */
+@media (width <= 860px) {
+  .shell.keyboard .item-row.cursor {
+    outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent);
+    outline-offset: -2px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. The preview
+ *
+ * The reading page of the shell, with what the feed published: the title,
+ * the lead image, the excerpt or the whole text. Then a note on what Save
+ * does, and the other versions of a story found on several sites.
+ * ------------------------------------------------------------------------ */
+
+.reader-byline .chip.also { font-family: var(--font-family); }
+.reader-lead { margin: 26px 0 0; }
+.reader-lead svg { display: block; width: 100%; height: auto; aspect-ratio: 5 / 2; border-radius: var(--radius-l); }
+
+/* Both are interface, not text: none of the page's type reaches them. */
+.preview-note,
+.also-section {
+  font-size-adjust: none;
+  font-weight: 400;
+  font-variant-numeric: normal;
+  letter-spacing: 0;
+  word-spacing: 0;
+  hyphens: manual;
+}
+.preview-note {
+  margin-top: 30px;
+  padding-top: 22px;
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  font-family: var(--font-family);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.preview-note > p { margin: 0 0 16px; opacity: var(--dim-opacity); }
+.preview-note > .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.preview-note .button.pill { padding: 8px 24px; }
+
+.also-section {
+  margin-top: 36px;
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+  line-height: 1.2;
+}
+.also-section > h2 { margin: 0 0 4px; font-size: 100%; font-weight: 700; }
+.also-section > p { margin: 0 0 12px; font-size: 82%; line-height: 1.4; opacity: var(--dim-opacity); }
+.also-section .row { text-align: start; width: 100%; border: 0; background: transparent; color: inherit; }
+.also-section .row.activatable:hover { background: color-mix(in srgb, currentColor 3%, transparent); }
+.also-section .row .row-title { font-weight: 600; }
+.also-section .row .icon.arrow { opacity: var(--dim-opacity); }
+
+/* ---------------------------------------------------------------------------
+ * 6. Popovers
+ * ------------------------------------------------------------------------ */
+
+.add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 320px;
+  padding: 4px;
+}
+.add-form .actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.add-form .hint { margin: -2px 2px 0; font-size: 82%; line-height: 1.4; opacity: var(--dim-opacity); }
+.add-form .hint-title { margin: 2px 2px -4px; font-size: 82%; font-weight: 700; opacity: var(--dim-opacity); }
+.add-form .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* What Lectern found at the address. */
+#add-result { display: flex; flex-direction: column; gap: 10px; }
+#add-result:empty { display: none; }
+.add-searching { display: flex; align-items: center; gap: 10px; padding: 6px 4px 2px; font-size: 92%; }
+.add-site { display: flex; align-items: center; gap: 10px; padding: 2px 2px 0; }
+.add-site > .text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.add-site > .text > .name { font-weight: 700; }
+.add-site > .text > .detail { font-size: 82%; opacity: var(--dim-opacity); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.add-feeds { display: flex; flex-direction: column; margin: 0 -4px; }
+.add-site { padding-bottom: 4px; }
+.add-group { display: flex; align-items: center; gap: 12px; padding: 4px 2px 0; }
+.add-group > .label { flex: 1; }
+.add-missing { display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+.add-missing > .title { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.add-missing > .title > .icon { color: var(--warning-color); }
+.add-missing > p { margin: 0; font-size: 92%; line-height: 1.45; }
+.add-missing > p.dimmed { font-size: 82%; }
+.add-form > .menu-separator { margin: 2px -4px; }
+
+/* ---------------------------------------------------------------------------
+ * 7. Form widgets
+ * ------------------------------------------------------------------------ */
+
+/* GtkCheckButton: a 20 px rounded box; the accent and a check when on. */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  text-align: start;
+}
+.check-row:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.check-row > .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.check-row > .text > .detail { font-size: 82%; opacity: var(--dim-opacity); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.check {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 15%, transparent);
+}
+[aria-checked="true"] > .check {
+  box-shadow: none;
+  background: var(--accent-bg-color);
+}
+[aria-checked="true"] > .check::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  background: var(--accent-fg-color);
+  clip-path: var(--check-shape);
+}
+
+/* GtkDropDown: a raised button with the choice and an arrow. */
+.button.dropdown { font-weight: 400; gap: 8px; padding-right: 8px; }
+.button.dropdown > .icon { opacity: var(--dim-opacity); }
+
+/* ---------------------------------------------------------------------------
+ * 8. Preferences rows
+ *
+ * AdwPreferencesPage clamps its groups to 600 sp with 24 px between them;
+ * each AdwPreferencesGroup has a title, an optional description, an
+ * optional suffix in its header and a boxed list.
+ * ------------------------------------------------------------------------ */
+
+/* Manage Subscriptions is an AdwNavigationView in an AdwDialog: the
+   subscriptions, then one site's page. */
+.dialog-pages { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dialog-pages > .toolbar-view { flex: 1; min-height: 0; }
+
+.preferences-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 18px 12px 30px;
+}
+.preferences-group { display: flex; flex-direction: column; }
+.preferences-group-header {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.preferences-group-header > .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.preferences-group-header .preferences-group-title { margin: 0; font-size: 100%; }
+.preferences-group-header .preferences-group-description { margin: 0; font-size: 82%; line-height: 1.4; opacity: var(--dim-opacity); }
+.preferences-group-header > .button { margin: 0 0 -4px; }
+
+.boxed-list > .row { width: 100%; }
+.row.activatable { cursor: default; }
+.row.activatable:active { background: color-mix(in srgb, currentColor 8%, transparent); }
+.row > .favicon.large { margin: 0 2px; }
+.row > .icon.arrow { opacity: var(--dim-opacity); }
+.row .row-subtitle.warning { color: var(--warning-color); opacity: 1; }
+.row .row-subtitle.muted { display: inline-flex; align-items: center; gap: 4px; }
+.row .row-subtitle .icon { width: 12px; height: 12px; }
+.row > .row-value { opacity: var(--dim-opacity); white-space: nowrap; }
+.row > .button.flat { margin: -4px -4px -4px 0; }
+
+/* The drag handle (a prefix): dimmed, and the pointer shows it moves. */
+.row > .drag-handle { opacity: var(--dim-opacity); margin: 0 -4px 0 -2px; cursor: grab; }
+
+/* AdwEntryRow: the title shrinks above the text once the row holds one. */
+.entry-row { cursor: text; }
+.entry-row > .row-text > .row-subtitle { order: -1; font-size: 82%; }
+.entry-row input {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  outline: none;
+  line-height: 1.3;
+}
+.entry-row:focus-within { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent-color) 50%, transparent); border-radius: inherit; }
+.entry-row.warning:not(:focus-within) { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--warning-color) 50%, transparent); }
+.entry-row .apply { display: none; }
+.entry-row.changed .apply { display: inline-flex; }
+.entry-row > .edit { opacity: var(--dim-opacity); }
+.entry-row:focus-within > .edit,
+.entry-row.changed > .edit { display: none; }
+
+/* A feed's AdwExpanderRow (show-enable-switch), with its address inside, and
+   the note under an address: an AdwActionRow with only a subtitle. */
+.expander-row > .expander-arrow { transform: rotate(180deg); transition: transform var(--duration) var(--ease); }
+.expander-row.open > .expander-arrow { transform: none; }
+.expander-row[aria-disabled] > .expander-arrow { opacity: 0.4; }
+.address-note { margin: 0; padding: 8px 12px 10px; font-size: 82%; line-height: 1.4; opacity: var(--dim-opacity); }
+.address-note.warning { color: var(--warning-color); opacity: 1; }
+.address-note + .row { border-top: 1px solid var(--card-shade-color); }
+
+/* AdwComboRow: the choice and an arrow at the end. */
+.combo-row > .row-value { opacity: var(--dim-opacity); }
+.combo-row > .icon { opacity: var(--dim-opacity); }
+
+/* AdwButtonRow: one centered label; .destructive in the destructive color. */
+.button-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+}
+.button-row:hover { background: color-mix(in srgb, currentColor 3%, transparent); }
+.button-row:active { background: color-mix(in srgb, currentColor 8%, transparent); }
+.button-row.destructive { color: var(--destructive-color); }
+.boxed-list > .button-row + .button-row,
+.boxed-list > .row + .button-row { border-top: 1px solid var(--card-shade-color); }
+
+.dialog .search-bar > .entry { max-width: 576px; }
+
+/* An empty search in the dialog. */
+.preferences-page > .no-results { padding: 48px 12px; text-align: center; opacity: var(--dim-opacity); }
+
+/* ---------------------------------------------------------------------------
+ * 9. Drag and drop
+ *
+ * GTK marks the boxed list under the pointer with :drop(active); libadwaita
+ * draws it as an inset accent line. The row being moved stays in place,
+ * dimmed, while a copy of it follows the pointer as the drag icon (base.css).
+ * ------------------------------------------------------------------------ */
+
+.boxed-list.drop-target {
+  outline: 2px solid color-mix(in srgb, var(--accent-color) 60%, transparent);
+  outline-offset: -2px;
+}
+.row.dragging { opacity: 0.4; }
+
+/* A value in the warning color (a failing subscription's last update), and
+   the note under a field. */
+.row > .row-value.warning-text { color: var(--warning-color); opacity: 1; }
