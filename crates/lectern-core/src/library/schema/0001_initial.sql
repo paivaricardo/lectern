@@ -8,10 +8,14 @@
 -- wrong type fails instead of being stored. Booleans are INTEGER 0 or 1,
 -- instants are Unix seconds, and each code column checks its values, which
 -- are the SQL codes of the types in `library/types.rs`.
+--
+-- The ids are AUTOINCREMENT, so none is ever used again: the outbox keeps
+-- local ids that outlive their rows, and an old action would otherwise act on
+-- whatever took the id.
 
 -- The user's folders, local or mirroring Instapaper's.
 CREATE TABLE folders (
-    id        INTEGER PRIMARY KEY,
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
     -- Instapaper's id of the folder, when it lives there too.
     remote_id INTEGER UNIQUE,
     -- Unique, ignoring the case of ASCII letters, as on Instapaper.
@@ -25,7 +29,7 @@ CREATE TABLE folders (
 -- pull reconciles the tags by remote id first, then by name, and never fails
 -- a cycle on a duplicate.
 CREATE TABLE tags (
-    id        INTEGER PRIMARY KEY,
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
     -- Instapaper's id of the tag, when it lives there too.
     remote_id INTEGER UNIQUE,
     name      TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (name <> '')
@@ -33,7 +37,7 @@ CREATE TABLE tags (
 
 -- Para ler: everything the user set aside, from any origin.
 CREATE TABLE items (
-    id           INTEGER PRIMARY KEY,
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
     -- Where it came from.
     origin       TEXT NOT NULL
                  CHECK (origin IN ('instapaper', 'url', 'feed', 'document', 'book')),
@@ -134,7 +138,7 @@ CREATE TABLE sync_state (
 
 -- The actions waiting to reach Instapaper, in `id` order.
 CREATE TABLE outbox (
-    id         INTEGER PRIMARY KEY,
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
     -- NULL for an action on no item (a folder, a tag), and once the item is
     -- deleted: a queued delete outlives its item.
     item_id    INTEGER REFERENCES items (id) ON DELETE SET NULL,

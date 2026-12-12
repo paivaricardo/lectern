@@ -131,6 +131,35 @@ mod tests {
         Ok(())
     }
 
+    /// The outbox keeps local ids in its data, which outlive their rows, and
+    /// a push on its way still knows its own row's id.
+    #[test]
+    fn an_id_is_never_used_again() -> TestResult {
+        let connection = library()?;
+        for (table, insert) in [
+            (
+                "items",
+                "INSERT INTO items (origin, residence, saved_at) VALUES ('url', 'local', 0)",
+            ),
+            (
+                "folders",
+                "INSERT INTO folders (title, position) VALUES ('Recipes', 0)",
+            ),
+            ("tags", "INSERT INTO tags (name) VALUES ('rust')"),
+            (
+                "outbox",
+                "INSERT INTO outbox (action, created_at) VALUES ('save', 0)",
+            ),
+        ] {
+            connection.execute(insert, [])?;
+            let first = connection.last_insert_rowid();
+            connection.execute(&format!("DELETE FROM {table}"), [])?;
+            connection.execute(insert, [])?;
+            assert!(connection.last_insert_rowid() > first, "{table}");
+        }
+        Ok(())
+    }
+
     #[test]
     fn the_sync_state_keeps_the_account() -> TestResult {
         let connection = library()?;

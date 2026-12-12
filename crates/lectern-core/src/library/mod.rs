@@ -43,6 +43,14 @@ pub enum LibraryError {
     /// The value is already taken: a folder's title or a tag's name.
     #[error("already in the library")]
     Duplicate,
+    /// An item on Instapaper cannot go into a folder that lives only in
+    /// Lectern (DEC-052).
+    #[error("an item on Instapaper cannot go into a folder only in Lectern")]
+    LocalFolder,
+    /// A folder on Instapaper cannot be renamed from Lectern: the API has no
+    /// call for it (DEC-052).
+    #[error("a folder on Instapaper cannot be renamed")]
+    RemoteFolder,
     /// A stored value could not be read as its type, such as an unknown
     /// code.
     #[error("a value in the library's database could not be read")]
