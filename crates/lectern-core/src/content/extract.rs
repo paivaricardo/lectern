@@ -48,8 +48,8 @@
 //!   of them is read. Many images of less, as 600 of 9 KB, still do count, and
 //!   say nothing to a reader: Markdown has no `data:` addresses.
 //!
-//! A page that nests deeper is read, with the words of what is too deep in the
-//! element around it. Most of what `dom_smoothie` does for an element looks at
+//! A page deeper than [`MAX_DEPTH`] is read, with the words of what is too deep
+//! in the element around it. Most of what `dom_smoothie` does for an element looks at
 //! the elements inside it, and some of that again at those in each of them, so
 //! the time grows with the elements and with the square of the depth: `<div>`
 //! around `<ol>` around empty elements, 250 levels deep, took 17 s. html5ever
@@ -131,6 +131,11 @@ mod shape;
 /// The most elements of a page that is read, as in `article_scraper`. Of 156
 /// real pages the largest had 15,201.
 const MAX_ELEMENTS: usize = 100_000;
+
+/// How deep the elements of a page nest when `dom_smoothie` reads it, which
+/// takes the square of it: at 250 levels 17 s for 650 KB. What is deeper stays,
+/// without its paragraphs. Of 156 real pages the deepest had 36.
+const MAX_DEPTH: usize = 100;
 
 /// The longest title kept, in characters. It is the longest of all that a page
 /// says of itself that is read as a line: of 156 real pages, the longest had
@@ -330,7 +335,7 @@ fn bounded(html: &str) -> Result<String, ContentError> {
             announced: None,
         });
     }
-    let body = balance_within(html, MAX_HTML).ok_or(ContentError::TooLarge {
+    let body = balance_within(html, MAX_HTML, MAX_DEPTH).ok_or(ContentError::TooLarge {
         limit: MAX_HTML,
         announced: None,
     })?;
@@ -1164,6 +1169,14 @@ mod tests {
         }
     }
 
+    /// The number itself: the time of `dom_smoothie` is measured at it.
+    #[test]
+    fn a_page_is_read_to_a_hundred_levels() {
+        let page = format!("{}a{}", "<div>".repeat(101), "</div>".repeat(101));
+
+        assert_eq!(bounded(&page).unwrap().matches("<div>").count(), 100);
+    }
+
     /// An `<object>` goes, and what it holds stays, as the conversion treats
     /// it. `dom_smoothie` would drop what is inside.
     #[test]
@@ -1484,6 +1497,8 @@ mod tests {
         let hidden = figure(&format!(
             "{others} style=\"display:none;background:url(/c.png)\""
         ));
+        assert!(!hidden.contains("The river"), "{hidden}");
+        let hidden = figure(&format!("{others} hidden=\"no.jpg\""));
         assert!(!hidden.contains("The river"), "{hidden}");
     }
 

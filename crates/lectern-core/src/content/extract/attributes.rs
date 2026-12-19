@@ -64,7 +64,7 @@ pub(super) fn of_figure<'a>(
                 return KEPT.contains(name);
             }
             let is_first = !std::mem::replace(&mut has_image, true);
-            is_first || matches!(*name, "class" | "id" | "style")
+            is_first || matches!(*name, "class" | "id" | "style" | "hidden")
         })
         .map(|(name, _)| name)
         .collect()

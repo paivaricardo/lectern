@@ -11,8 +11,8 @@
 //! whole stack. [`balance`] reads the tags once, in the time of the page's
 //! length, and writes a page that cannot:
 //!
-//! - no element is more than [`MAX_DEPTH`] deep. What is deeper stays, as text
-//!   and void elements of the one around it;
+//! - no element is deeper than the caller allows, [`MAX_DEPTH`] at most. What is
+//!   deeper stays, as text and void elements of the one around it;
 //! - every element has its end tag, where the standard would end it: a
 //!   paragraph before a block, an item before the next one. An end tag that
 //!   closes nothing is gone. An unclosed `<b>` would be opened again in each
@@ -65,9 +65,10 @@ pub(in crate::content) const ENDS: &str = "data-ends";
 
 /// How deep elements nest. Beyond it a start tag is dropped and its content
 /// stays, in the element around. Browsers stop at 512; of 156 real pages the
-/// deepest had 36. What reads the page after `balance` may take the square of
-/// the depth: at 250 levels `dom_smoothie` took 17 s for 650 KB.
-const MAX_DEPTH: usize = 100;
+/// deepest had 36. What is cut loses its paragraphs, so the limit is no lower
+/// than it has to be: the extraction, whose time is the square of the depth,
+/// asks for less (`extract::MAX_DEPTH`).
+pub(in crate::content) const MAX_DEPTH: usize = 256;
 
 /// How many bytes of attributes a tag has before they are counted: then the
 /// first [`MAX_ATTRIBUTES`] stay, without those longer than
@@ -123,22 +124,23 @@ const CELLS: &[&str] = &[
     expect(dead_code, reason = "only the tests call it: the others set a limit")
 )]
 pub(in crate::content) fn balance(html: &str) -> String {
-    balance_within(html, usize::MAX).unwrap_or_default()
+    balance_within(html, usize::MAX, MAX_DEPTH).unwrap_or_default()
 }
 
 /// [`balance`], but `None` as soon as what it writes is longer than `limit`
 /// bytes: the rest of the page is not read. What a page needs to say is what
 /// comes out of here, since the scripts, the styles and the drawings that
-/// weigh most are gone.
-pub(in crate::content) fn balance_within(html: &str, limit: usize) -> Option<String> {
-    balance_reading(html, limit).0
+/// weigh most are gone. No element of it is more than `depth` deep.
+pub(in crate::content) fn balance_within(html: &str, limit: usize, depth: usize) -> Option<String> {
+    balance_reading(html, limit, depth).0
 }
 
 /// [`balance_within`], and how far into the page it read.
-fn balance_reading(html: &str, limit: usize) -> (Option<String>, usize) {
+fn balance_reading(html: &str, limit: usize, depth: usize) -> (Option<String>, usize) {
     let mut balancer = Balancer {
         html,
         limit,
+        depth,
         out: String::with_capacity(html.len().min(limit)),
         open: Vec::new(),
         beyond: 0,
@@ -267,6 +269,8 @@ enum Over {
 struct Balancer<'a> {
     html: &'a str,
     limit: usize,
+    /// How many elements may be open at once.
+    depth: usize,
     out: String,
     open: Vec<Open<'a>>,
     /// The start tags dropped for being too deep whose end tags are still to
@@ -331,7 +335,7 @@ impl<'a> Balancer<'a> {
                 ));
                 self.end("pre");
             }
-            if tag == "iframe" && !self.noscript && self.open.len() < MAX_DEPTH {
+            if tag == "iframe" && !self.noscript && self.open.len() < self.depth {
                 self.out.push_str("<iframe");
                 self.attributes(attributes);
                 self.out.push_str("></iframe>");
@@ -372,7 +376,7 @@ impl<'a> Balancer<'a> {
             return;
         }
         let void = VOID.contains(&tag);
-        if !void && self.open.len() >= MAX_DEPTH {
+        if !void && self.open.len() >= self.depth {
             self.beyond += 1;
             return;
         }
@@ -414,7 +418,7 @@ impl<'a> Balancer<'a> {
         if self.noscript || !(has_tex || has_plain) {
             return;
         }
-        if self.open.len() + 2 > MAX_DEPTH {
+        if self.open.len() + 2 > self.depth {
             self.text(if has_plain { plain } else { tex });
             return;
         }
@@ -1141,11 +1145,20 @@ mod tests {
     #[test]
     fn what_is_written_has_a_limit_and_what_is_dropped_does_not_count() {
         // The end tags that balance adds count, as does the text.
-        assert_eq!(balance_within("<b>ab", 12).as_deref(), Some("<b>ab</b>"));
-        assert_eq!(balance_within("<b>ab", 9).as_deref(), Some("<b>ab</b>"));
-        assert_eq!(balance_within("<b>ab", 8), None);
-        assert_eq!(balance_within("abcd", 3), None);
-        assert_eq!(balance_within("abcd", 4).as_deref(), Some("abcd"));
+        assert_eq!(
+            balance_within("<b>ab", 12, MAX_DEPTH).as_deref(),
+            Some("<b>ab</b>")
+        );
+        assert_eq!(
+            balance_within("<b>ab", 9, MAX_DEPTH).as_deref(),
+            Some("<b>ab</b>")
+        );
+        assert_eq!(balance_within("<b>ab", 8, MAX_DEPTH), None);
+        assert_eq!(balance_within("abcd", 3, MAX_DEPTH), None);
+        assert_eq!(
+            balance_within("abcd", 4, MAX_DEPTH).as_deref(),
+            Some("abcd")
+        );
         // A page that weighs more is no problem where little of it is written.
         let weight = "x".repeat(1000);
         for html in [
@@ -1157,7 +1170,7 @@ mod tests {
         ] {
             assert!(html.len() > 1000);
             assert_eq!(
-                balance_within(&html, 5000).map(|page| page.starts_with('a')),
+                balance_within(&html, 5000, MAX_DEPTH).map(|page| page.starts_with('a')),
                 Some(true),
                 "{html}"
             );
@@ -1169,15 +1182,15 @@ mod tests {
     #[test]
     fn a_page_is_not_read_past_the_limit() {
         let many = "<p>a</p>".repeat(100_000);
-        let (page, read) = balance_reading(&many, 1000);
+        let (page, read) = balance_reading(&many, 1000, MAX_DEPTH);
         assert_eq!(page, None);
         // Each `<p>a</p>` is written as itself: the limit is some 125 of them.
         assert!(read < 1000 + 8, "{read}");
-        let (page, read) = balance_reading(&many, usize::MAX);
+        let (page, read) = balance_reading(&many, usize::MAX, MAX_DEPTH);
         assert_eq!(page.map(|page| page.len()), Some(many.len()));
         assert_eq!(read, many.len());
         // Nor is the end of the page looked for before the first drawing.
-        let (page, read) = balance_reading(&format!("{many}<svg></svg>"), 1000);
+        let (page, read) = balance_reading(&format!("{many}<svg></svg>"), 1000, MAX_DEPTH);
         assert_eq!((page, read < 1000 + 8), (None, true));
     }
 
@@ -1256,7 +1269,7 @@ mod tests {
             format!("<xmp>{amps}</xmp>"),
             format!("<script type=\"math/tex\">{amps}</script>"),
         ] {
-            assert_eq!(balance_within(&html, 1000), None, "{html:.30}");
+            assert_eq!(balance_within(&html, 1000, MAX_DEPTH), None, "{html:.30}");
         }
     }
 
@@ -1288,8 +1301,9 @@ mod tests {
     fn nesting_stops_at_the_limit_and_the_text_stays() {
         let html = format!("{}a{}b", "<div>".repeat(400), "</div>".repeat(400));
         let balanced = balance(&html);
-        // The number itself: the time of `dom_smoothie` is measured at it.
-        assert_eq!(depth(&balanced), 100);
+        assert_eq!(depth(&balanced), 256);
+        let shallow = balance_within(&html, usize::MAX, 100).unwrap();
+        assert_eq!(depth(&shallow), 100);
         assert!(balanced.ends_with("</div>b"));
         assert!(balanced.contains(">a<"));
     }

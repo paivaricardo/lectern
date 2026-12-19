@@ -82,10 +82,10 @@ pub const MAX_HTML: usize = 4 * 1024 * 1024;
 ///
 /// 32 MiB is eight times [`MAX_HTML`]. Measured in a release build, the
 /// slowest pages of 31.9 MiB that `balance` can be given are those that keep
-/// a hundred elements open and then repeat a tag that looks for its sibling or
-/// its end among them without finding it (`<h7>` a hundred times, then `<h1>`;
-/// `<i>` 99 times, then `</b>`): 1.5 to 2.1 s of processor and 68 MB, the size
-/// of the page and no more; with 256 open it was 2.6 to 3.5 s. Before each element carried its class the same pages took
+/// 256 elements open and then repeat a tag that looks for its sibling or its
+/// end among them without finding it (`<h7>` 256 times, then `<h1>`; `<i>`
+/// 255 times, then `</b>`): 2.6 to 3.5 s of processor and 66 MB, the size of the
+/// page and no more. Before each element carried its class the same pages took
 /// 40 and 15 s. A page of `<div>` past the depth takes 1.8 s, a 31 MiB drawing
 /// 0.2 s, and scripts, styles and comments less than 0.5 s. That is the time a
 /// page of [`MAX_HTML`] takes in the steps after `balance`, and each doubling
@@ -131,7 +131,8 @@ pub fn from_html(html: &str, base: Option<&Url>) -> Result<Markdown, ContentErro
     if html.len() > MAX_PAGE {
         return Err(too_large(MAX_PAGE));
     }
-    let balanced = balance::balance_within(html, MAX_HTML).ok_or_else(|| too_large(MAX_HTML))?;
+    let balanced = balance::balance_within(html, MAX_HTML, balance::MAX_DEPTH)
+        .ok_or_else(|| too_large(MAX_HTML))?;
     let clean = clean::clean(&balanced);
     drop(balanced);
     let tree = Tree::parse(&clean);
@@ -172,6 +173,21 @@ mod tests {
         );
         check("<p><b>a <i>b</i></b></p>", "**a *b***");
         check("<p><b>a <strong>b</strong></b> <i></i>c</p>", "**a b** c");
+    }
+
+    /// The extraction cuts at a hundred levels, for the time of its library. A
+    /// text from Instapaper does not go through it, and keeps its paragraphs.
+    #[test]
+    fn a_text_inside_many_elements_keeps_its_paragraphs() {
+        let around = |inside: &str| {
+            let (starts, ends) = ("<div>".repeat(200), "</div>".repeat(200));
+            format!("{starts}{inside}{ends}")
+        };
+
+        check(
+            &around("<h2>The river</h2><p>One.</p><p>Two.</p><ul><li>a</li></ul>"),
+            "## The river\n\nOne.\n\nTwo.\n\n- a",
+        );
     }
 
     #[test]
