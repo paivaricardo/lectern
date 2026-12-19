@@ -439,7 +439,7 @@ pub fn delete_folder(
     for article in &articles {
         for row in queue::of_item(transaction, *article)? {
             if let Some(Action::Move { item, .. }) = row.action {
-                let to = Destination::ToRead;
+                let to = Destination::Inbox;
                 queue::rewrite(transaction, row.id, &Action::Move { item, to })?;
                 moved.push(*article);
             }
@@ -613,7 +613,7 @@ fn fill(
             Err(LibraryError::NotFound) => continue,
             Err(error) => return Err(error),
         };
-        let left = Place::from(&item) != Destination::ToRead.place();
+        let left = Place::from(&item) != Destination::Inbox.place();
         let refused =
             item.residence == Residence::Instapaper && folder.residence == Residence::Local;
         if left || refused {

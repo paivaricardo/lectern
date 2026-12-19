@@ -184,7 +184,7 @@ async fn of_the_actions_on_one_thing_the_last_is_sent() -> TestResult {
             )?;
         }
         remove_tag(t, item, rust, now)?;
-        move_item(t, item, Destination::ToRead, now)?;
+        move_item(t, item, Destination::Inbox, now)?;
         like(t, item, false, now)
     })
     .await?;
@@ -229,7 +229,7 @@ async fn what_is_taken_back_before_the_save_leaves_is_not_sent() -> TestResult {
         add_tag(t, item, tag, now)?;
         like(t, item, true, now)?;
         move_item(t, item, Destination::Archive, now)?;
-        move_item(t, item, Destination::ToRead, now)?;
+        move_item(t, item, Destination::Inbox, now)?;
         like(t, item, false, now)?;
         remove_tag(t, item, tag, now)
     })

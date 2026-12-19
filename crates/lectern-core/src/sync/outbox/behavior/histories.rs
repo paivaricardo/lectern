@@ -275,7 +275,7 @@ impl History {
         match what {
             3 | 4 => {
                 let to = match (self.dice.roll(3), folder) {
-                    (0, _) => Destination::ToRead,
+                    (0, _) => Destination::Inbox,
                     (1, Some(folder)) => Destination::Folder(folder),
                     _ => Destination::Archive,
                 };

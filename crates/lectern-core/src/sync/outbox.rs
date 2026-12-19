@@ -230,7 +230,7 @@ pub enum Action {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Destination {
-    ToRead,
+    Inbox,
     Archive,
     /// The local id: the folder may still have no other.
     Folder(#[serde(with = "LocalFolder")] FolderId),
@@ -567,7 +567,7 @@ impl Destination {
                 ..
             } => Self::Folder(folder),
             Place { archived: true, .. } => Self::Archive,
-            Place { .. } => Self::ToRead,
+            Place { .. } => Self::Inbox,
         }
     }
 
@@ -576,7 +576,7 @@ impl Destination {
             archived: self == Self::Archive,
             folder_id: match self {
                 Self::Folder(folder) => Some(folder),
-                Self::ToRead | Self::Archive => None,
+                Self::Inbox | Self::Archive => None,
             },
         }
     }
@@ -817,9 +817,9 @@ mod tests {
             ),
             (upload, "upload", r#"{"file_name":"notes.md","item":3}"#),
             (
-                move_to(Destination::ToRead),
+                move_to(Destination::Inbox),
                 "move",
-                r#"{"item":3,"to":"to_read"}"#,
+                r#"{"item":3,"to":"inbox"}"#,
             ),
             (
                 move_to(Destination::Archive),

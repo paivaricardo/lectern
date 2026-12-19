@@ -816,7 +816,7 @@ fn without_bookmark(connection: &Connection, item: ItemId) -> Result<Plan, Libra
 /// folder that is gone, or that is only here, sent its articles to To Read.
 fn target(connection: &Connection, to: Destination) -> Result<Option<MoveTarget>, LibraryError> {
     let folder = match to {
-        Destination::ToRead => return Ok(Some(MoveTarget::Home)),
+        Destination::Inbox => return Ok(Some(MoveTarget::Home)),
         Destination::Archive => return Ok(Some(MoveTarget::Archive)),
         Destination::Folder(folder) => found(folders::get(connection, folder))?,
     };

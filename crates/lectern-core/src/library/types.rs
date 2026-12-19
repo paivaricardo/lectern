@@ -108,7 +108,7 @@ pub struct Progress {
 pub enum View {
     /// Inbox, the main one: the items neither archived nor in a folder
     /// (DEC-058).
-    ToRead,
+    Inbox,
     /// Favorites: the liked items.
     Liked,
     /// The Archive: the archived items.

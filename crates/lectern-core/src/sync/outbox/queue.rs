@@ -106,7 +106,7 @@ pub(super) fn add_on_item(
     let takes_back = matches!(
         action,
         Action::Move {
-            to: super::Destination::ToRead,
+            to: super::Destination::Inbox,
             ..
         } | Action::Like { liked: false, .. }
             | Action::RemoveTag { .. }

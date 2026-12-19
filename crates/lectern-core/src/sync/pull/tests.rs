@@ -3758,7 +3758,7 @@ async fn here(app: &App, dice: &mut Dice) -> TestResult {
                     let to = if archived {
                         Destination::Archive
                     } else {
-                        Destination::ToRead
+                        Destination::Inbox
                     };
                     Action::Move { item, to }
                 }
@@ -3960,7 +3960,7 @@ impl Wish {
             }
             (3, Some(item)) => {
                 let to = match (number % 3, folder) {
-                    (0, _) => Destination::ToRead,
+                    (0, _) => Destination::Inbox,
                     (1, Some(folder)) => Destination::Folder(folder),
                     _ => Destination::Archive,
                 };

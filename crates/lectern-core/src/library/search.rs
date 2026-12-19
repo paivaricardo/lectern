@@ -1100,7 +1100,7 @@ mod tests {
             Ok(listed)
         };
         for (view, some) in [
-            (View::ToRead, "Walnut"),
+            (View::Inbox, "Walnut"),
             (View::Liked, "Walnut, liked"),
             (View::Archive, "Walnut, archived"),
             (View::Folder(folder), "Walnut, filed"),
@@ -1177,7 +1177,7 @@ mod tests {
         connection.execute_batch("ANALYZE")?;
         for (filter, argument) in [
             Scope::Library.filter(),
-            Scope::Section(View::ToRead).filter(),
+            Scope::Section(View::Inbox).filter(),
             Scope::Section(View::Liked).filter(),
             Scope::Section(View::Archive).filter(),
             Scope::Section(View::Folder(FolderId(1))).filter(),
@@ -1219,7 +1219,7 @@ mod tests {
             items::upsert(&connection, &article(id, &title))?;
         }
         let query = Query::new("walnut").ok_or("nothing to look for")?;
-        let results = search(&connection, Scope::Section(View::ToRead), &query)?;
+        let results = search(&connection, Scope::Section(View::Inbox), &query)?;
         Ok((connection, results))
     }
 
@@ -1289,7 +1289,7 @@ mod tests {
 
         // The next search has it all new.
         let query = Query::new("walnut").ok_or("nothing to look for")?;
-        let again = search(&connection, Scope::Section(View::ToRead), &query)?;
+        let again = search(&connection, Scope::Section(View::Inbox), &query)?;
         assert_eq!(again.count(), 24);
         assert!(!again.items.contains(&at_place(11)));
         assert!(again.items[..5].contains(&at_place(23)));

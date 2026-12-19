@@ -205,7 +205,7 @@ mod tests {
                     new.url = Some(format!("https://example.org/{url}"));
                     items::upsert(connection, &new)?;
                 }
-                items::list(connection, View::ToRead, None, 100)
+                items::list(connection, View::Inbox, None, 100)
             })
             .await
             .expect("a list");
@@ -265,7 +265,7 @@ mod tests {
     #[test]
     fn a_screen_shows_the_rows_that_belong_and_fall_in_what_it_loaded() {
         let stretch = Stretch::first(&page(&[(5, 50), (4, 40)], true));
-        let view = View::ToRead;
+        let view = View::Inbox;
         // Belongs and is inside.
         assert!(stretch.shows(view, &row(6, 60)));
         // Belongs, but sorts after the last row: not inserted.

@@ -299,7 +299,7 @@ async fn a_delete_taken_back_before_it_leaves_leaves_no_trace_and_the_article_is
     for held in [true, false] {
         let (app, item) = rich().await?;
         // A change that waits, which the delete takes with it.
-        app.act(move |t, now| move_item(t, item, Destination::ToRead, now))
+        app.act(move |t, now| move_item(t, item, Destination::Inbox, now))
             .await?;
         let before = app.whole(item).await?;
         let rows = app.rows().await?;
@@ -1160,7 +1160,7 @@ async fn the_move_into_a_folder_that_waits_goes_to_to_read_with_it_and_back_with
         app.actions().await?[0],
         Action::Move {
             item: items[0],
-            to: Destination::ToRead
+            to: Destination::Inbox
         }
     );
     app.undo_delete_a_folder(&deleted).await?;

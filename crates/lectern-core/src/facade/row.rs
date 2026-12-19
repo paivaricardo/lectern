@@ -96,7 +96,7 @@ impl Row {
     /// [`Event::Articles`]: super::Event::Articles
     pub fn belongs_to(&self, view: View) -> bool {
         match view {
-            View::ToRead => !self.item.archived && self.item.folder_id.is_none(),
+            View::Inbox => !self.item.archived && self.item.folder_id.is_none(),
             View::Liked => self.item.liked,
             View::Archive => self.item.archived,
             View::Folder(folder) => self.item.folder_id == Some(folder),
@@ -224,7 +224,7 @@ impl Sidebar {
         let tags_total = tags.len();
         tags.truncate(top_tags);
         Ok(Self {
-            inbox: items::count(connection, View::ToRead)?,
+            inbox: items::count(connection, View::Inbox)?,
             favorites: items::count(connection, View::Liked)?,
             archive: items::count(connection, View::Archive)?,
             folders,
@@ -396,7 +396,7 @@ mod tests {
             .expect("articles");
         let (folder, rust, gnome) = marks;
         let views = [
-            View::ToRead,
+            View::Inbox,
             View::Liked,
             View::Archive,
             View::Folder(folder),

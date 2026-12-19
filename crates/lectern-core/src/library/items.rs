@@ -345,7 +345,7 @@ fn total(filter: &str) -> String {
 /// and its value.
 pub(super) fn filter(view: View) -> (&'static str, i64) {
     match view {
-        View::ToRead => ("items.archived = ?1 AND items.folder_id IS NULL", 0),
+        View::Inbox => ("items.archived = ?1 AND items.folder_id IS NULL", 0),
         View::Archive => ("items.archived = ?1", 1),
         View::Liked => ("items.liked = ?1", 1),
         View::Folder(FolderId(id)) => ("items.folder_id = ?1", id),
@@ -1436,7 +1436,7 @@ mod tests {
     }
 
     const VIEWS: [View; 5] = [
-        View::ToRead,
+        View::Inbox,
         View::Liked,
         View::Archive,
         View::Folder(REMOTE_FOLDER),
@@ -1471,7 +1471,7 @@ mod tests {
         }
 
         for (view, expected) in [
-            (View::ToRead, vec![middle, plain]),
+            (View::Inbox, vec![middle, plain]),
             (View::Liked, vec![filed, middle, liked]),
             (View::Archive, vec![newest, liked]),
             (View::Folder(REMOTE_FOLDER), vec![newest, filed, oldest]),
@@ -1578,7 +1578,7 @@ LIST SUBQUERY 1
 SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)
 USE TEMP B-TREE FOR ORDER BY";
         for (view, expected) in [
-            (View::ToRead, by_place),
+            (View::Inbox, by_place),
             (View::Liked, by_saved_at),
             (View::Archive, by_saved_at),
             (View::Folder(REMOTE_FOLDER), by_folder),
@@ -1623,7 +1623,7 @@ USE TEMP B-TREE FOR ORDER BY";
             store(false, false, None, &[], remote_id)?;
         }
         for (view, expected) in [
-            (View::ToRead, 6),
+            (View::Inbox, 6),
             (View::Liked, 7),
             (View::Archive, 3),
             (View::Folder(REMOTE_FOLDER), 5),
@@ -1655,7 +1655,7 @@ USE TEMP B-TREE FOR ORDER BY";
 LIST SUBQUERY 1
 SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
         for (view, expected) in [
-            (View::ToRead, by_place),
+            (View::Inbox, by_place),
             (View::Liked, every_item),
             (View::Archive, every_place),
             (View::Folder(REMOTE_FOLDER), by_folder),

@@ -104,6 +104,10 @@ pub enum Notice {
         item: Option<ItemId>,
         reason: Reason,
     },
+    /// A change that waited could not be read, as it is damaged or of another
+    /// version of Lectern, and was not sent: Lectern no longer knows what it
+    /// was. The next pull puts back what Instapaper has, and the screen reloads.
+    Unreadable,
 }
 
 impl From<outbox::Notice> for Notice {
@@ -124,6 +128,7 @@ impl From<outbox::Notice> for Notice {
                     reason: reason.into(),
                 }
             }
+            outbox::Notice::Unreadable { .. } => Self::Unreadable,
         }
     }
 }
@@ -154,6 +159,12 @@ mod tests {
     fn a_notice_arrives_with_the_ids_the_screens_know() {
         let item = ItemId(4);
         let cases = [
+            (
+                outbox::Notice::Unreadable {
+                    action: "fold".to_owned(),
+                },
+                Notice::Unreadable,
+            ),
             (
                 outbox::Notice::Merged {
                     gone: ItemId(1),
