@@ -13,7 +13,7 @@ use super::tree::{Content, Tree};
 
 /// Where pages that load their images and frames late keep the real address;
 /// `src` then holds a placeholder.
-pub(super) const LAZY_SOURCES: &[&str] = &[
+pub(in crate::content) const LAZY_SOURCES: &[&str] = &[
     "data-src",
     "data-lazy-src",
     "data-original",
@@ -22,7 +22,7 @@ pub(super) const LAZY_SOURCES: &[&str] = &[
 ];
 
 /// The same, for `srcset`.
-pub(super) const LAZY_SETS: &[&str] = &["data-srcset", "data-lazy-srcset"];
+pub(in crate::content) const LAZY_SETS: &[&str] = &["data-srcset", "data-lazy-srcset"];
 
 /// How many children of a `<picture>` are looked at. Each of its images looks
 /// for the first one among them, so without a limit a small page takes minutes.

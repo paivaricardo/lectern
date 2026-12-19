@@ -46,24 +46,16 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, SystemTime};
 
-use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, ACCEPT_ENCODING, CONTENT_TYPE};
-use reqwest::{Client, ClientBuilder, StatusCode};
+use reqwest::{Client, ClientBuilder};
 use sha2::{Digest, Sha256};
 use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
 use url::Url;
 
-use super::ContentError;
-use crate::net::{RequestFailure, USER_AGENT};
+use super::{download, ContentError};
 
 /// The types a download accepts. Some servers convert an image to AVIF or
 /// WebP, which are smaller, only for who names them.
 const ACCEPT_IMAGE: &str = "image/avif,image/webp,image/*,*/*;q=0.8";
-
-/// How long the connection to an image's server may take (TAR-035's value).
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-
-/// How long a whole download may take, its body included (TAR-035's value).
-const TOTAL_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// The largest image the cache keeps: 20 MiB, room for a photo as it left
 /// the camera or a long animation. It is in memory while it comes.
@@ -136,7 +128,7 @@ impl ImageCache {
     /// This one blocks, for some milliseconds: the HTTP client reads the
     /// system's certificates.
     pub fn new(folder: impl Into<PathBuf>) -> Result<Self, ContentError> {
-        Self::with_http(folder, http_builder())
+        Self::with_http(folder, download::builder(ACCEPT_IMAGE))
     }
 
     /// The cache in `folder` whose HTTP client `http` builds.
@@ -329,23 +321,6 @@ impl ImageCache {
     }
 }
 
-/// The settings of the download client: Lectern's User-Agent, the formats
-/// that servers choose by `Accept` first in it, no compression, which this
-/// client would not undo, reqwest's redirect policy (it follows up to ten)
-/// with no `Referer`, which would tell each server where the last one sent
-/// it from, and the timeouts above.
-fn http_builder() -> ClientBuilder {
-    let mut headers = HeaderMap::new();
-    headers.insert(ACCEPT, HeaderValue::from_static(ACCEPT_IMAGE));
-    headers.insert(ACCEPT_ENCODING, HeaderValue::from_static("identity"));
-    Client::builder()
-        .user_agent(USER_AGENT)
-        .default_headers(headers)
-        .referer(false)
-        .connect_timeout(CONNECT_TIMEOUT)
-        .timeout(TOTAL_TIMEOUT)
-}
-
 /// Downloads the image at `url`, at most `limit` bytes of it, and says what
 /// it is.
 async fn fetch(
@@ -353,19 +328,12 @@ async fn fetch(
     url: Url,
     limit: usize,
 ) -> Result<(Vec<u8>, &'static str), ContentError> {
-    // The error may name the URL: only its kind stays.
-    let failed = |error: reqwest::Error| ContentError::Request(RequestFailure::of(&error));
-    let mut response = http.get(url).send().await.map_err(failed)?;
-    let status = response.status();
-    // A part of the image is a success that nobody asked for.
-    if !status.is_success() || status == StatusCode::PARTIAL_CONTENT {
-        return Err(ContentError::Status(status.as_u16()));
-    }
+    let response = download::get(http, url).await?;
 
     // What the server calls an image may not be one, and what it has no name
     // for may be: the bytes decide below. Anything else is refused at once.
-    let other_type =
-        declared_type(response.headers()).filter(|media_type| !media_type.starts_with("image/"));
+    let other_type = download::declared_type(response.headers())
+        .filter(|media_type| !media_type.starts_with("image/"));
     if other_type
         .as_ref()
         .is_some_and(|media_type| !media_type.ends_with("/octet-stream"))
@@ -373,47 +341,11 @@ async fn fetch(
         return Err(ContentError::NotImage(other_type));
     }
 
-    let announced = response.content_length();
-    if announced.is_some_and(|announced| announced > u64::try_from(limit).unwrap_or(u64::MAX)) {
-        return Err(ContentError::TooLarge { limit, announced });
-    }
-    let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(failed)? {
-        if body.len().saturating_add(chunk.len()) > limit {
-            return Err(ContentError::TooLarge {
-                limit,
-                announced: None,
-            });
-        }
-        body.extend_from_slice(&chunk);
-    }
+    let body = download::body(response, limit).await?;
     match media_type(&body) {
         Some(media_type) => Ok((body, media_type)),
         None => Err(ContentError::NotImage(other_type)),
     }
-}
-
-/// The media type of the Content-Type, in lower case and without its
-/// parameters; `None` when there is none, or it is not a well-formed one
-/// (RFC 6838): an error never repeats just any text a server sends.
-fn declared_type(headers: &HeaderMap) -> Option<String> {
-    let is_name = |name: &str| {
-        (1..=127).contains(&name.len())
-            && name.starts_with(|c: char| c.is_ascii_alphanumeric())
-            && name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "!#$&-^_.+".contains(c))
-    };
-    let media_type = headers
-        .get(CONTENT_TYPE)?
-        .to_str()
-        .ok()?
-        .split(';')
-        .next()?
-        .trim()
-        .to_ascii_lowercase();
-    let (kind, subtype) = media_type.split_once('/')?;
-    (is_name(kind) && is_name(subtype)).then_some(media_type)
 }
 
 /// Runs `work` on one of tokio's threads for blocking work. Its error keeps
@@ -723,6 +655,7 @@ mod tests {
     use tokio::time::{timeout, Instant};
 
     use super::*;
+    use crate::net::{RequestFailure, USER_AGENT};
     use crate::testing::LogCapture;
 
     /// The name of the file of the image at `address`.
@@ -1465,7 +1398,7 @@ mod tests {
         let answer = [b"HTTP/1.1 200 OK\r\ncontent-length: 999\r\n\r\n", PNG].concat();
         let mut server = RawServer::start(vec![Answer::Open(answer)])?;
         let dir = tempfile::tempdir()?;
-        let http = http_builder().timeout(Duration::from_millis(500));
+        let http = download::builder(ACCEPT_IMAGE).timeout(Duration::from_millis(500));
         let cache = ImageCache::with_http(dir.path().join("images"), http)?;
 
         let result = cache.download(&format!("{}{PHOTO}", server.url)).await;

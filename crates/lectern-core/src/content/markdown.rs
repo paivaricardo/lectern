@@ -34,11 +34,11 @@ mod clean;
 mod embeds;
 mod footnotes;
 mod foreign;
-mod formulas;
+pub(in crate::content) mod formulas;
 mod leaf;
 mod links;
 mod mathml;
-mod media;
+pub(in crate::content) mod media;
 #[cfg(test)]
 mod round_trip;
 mod tables;
@@ -82,10 +82,10 @@ pub const MAX_HTML: usize = 4 * 1024 * 1024;
 ///
 /// 32 MiB is eight times [`MAX_HTML`]. Measured in a release build, the
 /// slowest pages of 31.9 MiB that `balance` can be given are those that keep
-/// 256 elements open and then repeat a tag that looks for its sibling or its
-/// end among them without finding it (`<h7>` 256 times, then `<h1>`; `<i>`
-/// 255 times, then `</b>`): 2.6 to 3.5 s of processor and 66 MB, the size of the
-/// page and no more. Before each element carried its class the same pages took
+/// a hundred elements open and then repeat a tag that looks for its sibling or
+/// its end among them without finding it (`<h7>` a hundred times, then `<h1>`;
+/// `<i>` 99 times, then `</b>`): 1.5 to 2.1 s of processor and 68 MB, the size
+/// of the page and no more; with 256 open it was 2.6 to 3.5 s. Before each element carried its class the same pages took
 /// 40 and 15 s. A page of `<div>` past the depth takes 1.8 s, a 31 MiB drawing
 /// 0.2 s, and scripts, styles and comments less than 0.5 s. That is the time a
 /// page of [`MAX_HTML`] takes in the steps after `balance`, and each doubling

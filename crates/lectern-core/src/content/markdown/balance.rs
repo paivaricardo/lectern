@@ -58,15 +58,16 @@ use super::formulas::{DISPLAY, MATH, SCRIPT, TEX};
 use super::mathml;
 
 /// What marks an image that came from a `<noscript>`.
-pub(super) const NOSCRIPT: &str = "data-noscript";
+pub(in crate::content) const NOSCRIPT: &str = "data-noscript";
 
 /// The tag whose element ends for the text, though its blocks go on.
-pub(super) const ENDS: &str = "data-ends";
+pub(in crate::content) const ENDS: &str = "data-ends";
 
 /// How deep elements nest. Beyond it a start tag is dropped and its content
-/// stays, in the element around. Browsers stop at 512; articles rarely pass
-/// 40.
-const MAX_DEPTH: usize = 256;
+/// stays, in the element around. Browsers stop at 512; of 156 real pages the
+/// deepest had 36. What reads the page after `balance` may take the square of
+/// the depth: at 250 levels `dom_smoothie` took 17 s for 650 KB.
+const MAX_DEPTH: usize = 100;
 
 /// How many bytes of attributes a tag has before they are counted: then the
 /// first [`MAX_ATTRIBUTES`] stay, without those longer than
@@ -102,7 +103,7 @@ const DROPPED: &[&str] = &[
     "u",
 ];
 
-pub(super) const VOID: &[&str] = &[
+pub(in crate::content) const VOID: &[&str] = &[
     "area", "base", "bgsound", "br", "col", "embed", "frame", "hr", "image", "img", "input",
     "keygen", "link", "meta", "param", "source", "track", "wbr",
 ];
@@ -115,11 +116,11 @@ const CELLS: &[&str] = &[
 ];
 
 /// The page `html`, or a part of one, balanced and bounded: see the module.
-/// The conversion needs a limit and calls [`balance_within`]; the extraction of
-/// an article (TAR-041) reads whole pages with this one.
+/// The conversion and the extraction of an article (TAR-041) need a limit and
+/// call [`balance_within`]; this one has none, and the tests call it.
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "the extraction of an article, TAR-041, calls it")
+    expect(dead_code, reason = "only the tests call it: the others set a limit")
 )]
 pub(in crate::content) fn balance(html: &str) -> String {
     balance_within(html, usize::MAX).unwrap_or_default()
@@ -1182,7 +1183,7 @@ mod tests {
 
     #[test]
     fn the_end_tag_of_a_dropped_tag_leaves_the_depth_alone() {
-        // `<i>` the 256th element, and the second one beyond it.
+        // `<i>` the hundredth element, and the second one beyond it.
         let html = format!("{}<i><i>a</mi></i>b</i>c", "<div>".repeat(MAX_DEPTH - 1));
         let balanced = balance(&html);
         let ends = format!("<i>ab</i>c{}", "</div>".repeat(MAX_DEPTH - 1));
@@ -1287,7 +1288,8 @@ mod tests {
     fn nesting_stops_at_the_limit_and_the_text_stays() {
         let html = format!("{}a{}b", "<div>".repeat(400), "</div>".repeat(400));
         let balanced = balance(&html);
-        assert_eq!(depth(&balanced), MAX_DEPTH);
+        // The number itself: the time of `dom_smoothie` is measured at it.
+        assert_eq!(depth(&balanced), 100);
         assert!(balanced.ends_with("</div>b"));
         assert!(balanced.contains(">a<"));
     }

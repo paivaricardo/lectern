@@ -22,9 +22,10 @@ workspace = true
 # HTML cleaned (ammonia) and turned into Markdown (htmd), TAR-040.
 ammonia = "4.2.6"
 htmd = "0.7.0"
-# Local extraction of an article (TAR-041), and the charset of a downloaded
-# page, at the versions lectern-gtk already uses.
-article_scraper = "4.0.0"
+# Local extraction of an article and of what its page says of itself
+# (TAR-041), and the charset of a downloaded page, at the versions lectern-gtk
+# already uses: its article_scraper is built on dom_smoothie.
+dom_smoothie = "0.20.0"
 encoding_rs = "0.8.34"
 # The XDG folders of the database and the image cache (the facade, TAR-060).
 directories = "6.0.0"
@@ -71,11 +72,3 @@ tempfile = "3.27.0"
 # `#[tokio::test]`, on one thread or several, and a paused clock for the
 # retries (`test-util`).
 tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "test-util"] }
-
-# Declared by the Stage 3 contract (TAR-036); the manager removes each entry
-# when the task that uses it is integrated.
-[package.metadata.cargo-machete]
-ignored = [
-  "article_scraper",
-  "encoding_rs",
-]

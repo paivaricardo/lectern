@@ -7,6 +7,7 @@
 //! `extract.rs`, TAR-041), the images kept on disk (`images.rs`, TAR-042)
 //! and the language and length of the text (`metrics.rs`, TAR-043).
 
+mod download;
 pub mod extract;
 pub mod fetch;
 pub mod images;
@@ -31,7 +32,7 @@ pub enum ContentError {
     #[error("{0}")]
     Request(RequestFailure),
     /// The server answered with a status other than a success, or with only a
-    /// part of an image (206).
+    /// part of what was asked (206).
     #[error("the server answered {0}")]
     Status(u16),
     /// The page is not HTML; its media type, when it is a well-formed one.
@@ -48,6 +49,10 @@ pub enum ContentError {
         limit: usize,
         announced: Option<u64>,
     },
+    /// The page has more than `limit` elements, too many to look for the
+    /// article among them.
+    #[error("the page has more than {limit} elements")]
+    TooManyElements { limit: usize },
     /// The page has no text.
     #[error("the page is empty")]
     Empty,

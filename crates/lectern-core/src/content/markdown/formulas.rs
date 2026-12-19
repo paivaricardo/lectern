@@ -13,9 +13,9 @@ use super::tree::Tree;
 pub(super) const MATH: &str = "x-math";
 pub(super) const TEX: &str = "x-tex";
 /// On a formula that is a block by itself.
-pub(super) const DISPLAY: &str = "data-display";
+pub(in crate::content) const DISPLAY: &str = "data-display";
 /// On one that came from the `<script>` `MathJax` draws from.
-pub(super) const SCRIPT: &str = "data-script";
+pub(in crate::content) const SCRIPT: &str = "data-script";
 
 /// The elements of `MathJax` 3: the formula, the drawn copy, and the one for
 /// screen readers, which is the `<math>`.
