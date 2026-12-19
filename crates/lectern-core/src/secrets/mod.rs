@@ -100,13 +100,13 @@ pub enum SecretError {
 }
 
 /// A [`SecretStore`] in memory, for the tests.
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 #[derive(Debug, Default)]
 pub struct MemorySecretStore {
     secrets: std::sync::Mutex<std::collections::HashMap<SecretKey, Secret>>,
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 impl MemorySecretStore {
     fn secrets(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<SecretKey, Secret>> {
         // A test that panicked while holding the lock leaves the map as it
@@ -119,7 +119,7 @@ impl MemorySecretStore {
 
 // Nothing here waits, so each method returns a ready future: clippy refuses
 // an `async fn` without `.await` (`unused_async_trait_impl`).
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 impl SecretStore for MemorySecretStore {
     fn store(
         &self,

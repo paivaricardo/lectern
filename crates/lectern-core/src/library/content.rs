@@ -187,6 +187,46 @@ pub fn unmark_unavailable(connection: &Connection, id: ItemId) -> Result<(), Lib
     Ok(())
 }
 
+/// What the library has of an item's text, without the text: for the footer
+/// of a row, which says "Not downloaded" or the minutes to read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stored {
+    /// The text is there, with the words it has when they were counted.
+    Ready { words: Option<u32> },
+    /// The text cannot be had ([`mark_unavailable`]).
+    Unavailable,
+}
+
+/// What the library has of the texts of `ids`, in one query that reads no
+/// Markdown. An item that has no text yet, or is not in the library, is not
+/// in the answer.
+pub fn stored(
+    connection: &Connection,
+    ids: &[ItemId],
+) -> Result<std::collections::HashMap<ItemId, Stored>, LibraryError> {
+    // One parameter, whatever the number of items: SQLite limits the others.
+    let list = serde_json::to_string(&ids.iter().map(|id| id.0).collect::<Vec<_>>())
+        .map_err(|_| LibraryError::Statement)?;
+    let mut statement = connection.prepare_cached(
+        "SELECT item_id, state, words FROM content
+         WHERE item_id IN (SELECT value FROM json_each(?1))",
+    )?;
+    let rows = statement.query_map([list], |row| {
+        let state: ContentState = row.get(1)?;
+        let words: Option<i64> = row.get(2)?;
+        Ok((
+            row.get::<_, ItemId>(0)?,
+            match state {
+                ContentState::Unavailable => Stored::Unavailable,
+                ContentState::Ready => Stored::Ready {
+                    words: words.and_then(|words| u32::try_from(words).ok()),
+                },
+            },
+        ))
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 /// Deletes the text of the item `id`, or its mark; with neither, it does
 /// nothing. The item stays.
 ///
@@ -1063,6 +1103,44 @@ mod tests {
             }
             assert!(!plan.contains("SCAN") && !plan.contains("TEMP"), "{plan}");
         }
+        Ok(())
+    }
+
+    #[test]
+    fn the_state_of_many_texts_comes_in_one_query_without_the_markdown() -> TestResult {
+        let connection = library()?;
+        connection.execute_batch(
+            "UPDATE content SET words = 120 WHERE item_id = 2;
+             INSERT INTO items (id, origin, residence, remote_id, url, title, saved_at)
+             VALUES (3, 'url', 'local', NULL, 'https://example.org/chair', 'A chair', 3),
+                    (4, 'url', 'local', NULL, 'https://example.org/stool', 'A stool', 4);
+             INSERT INTO content (item_id, state, plain_text, words, source, fetched_at)
+             VALUES (3, 'unavailable', '', NULL, 'local', 4);",
+        )?;
+        let states = stored(&connection, &[DESK, LAMP, ItemId(3), ItemId(4), GONE])?;
+        assert_eq!(states.get(&LAMP), Some(&Stored::Ready { words: Some(120) }));
+        assert_eq!(states.get(&ItemId(3)), Some(&Stored::Unavailable));
+        // No text yet, and no such item: nothing to say.
+        assert_eq!(states.get(&DESK), None);
+        assert_eq!(states.get(&ItemId(4)), None);
+        assert_eq!(states.get(&GONE), None);
+        assert_eq!(states.len(), 2);
+        assert!(stored(&connection, &[])?.is_empty());
+        // A text whose words were not counted.
+        connection.execute("UPDATE content SET words = NULL WHERE item_id = 2", [])?;
+        assert_eq!(
+            stored(&connection, &[LAMP])?.get(&LAMP),
+            Some(&Stored::Ready { words: None })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_long_list_of_items_is_one_parameter() -> TestResult {
+        let connection = library()?;
+        let many: Vec<ItemId> = (0..5_000).map(ItemId).collect();
+        let states = stored(&connection, &many)?;
+        assert_eq!(states.len(), 1);
         Ok(())
     }
 }

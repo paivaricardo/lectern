@@ -18,6 +18,13 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Only adds, never changes: the fake Instapaper, the keyring in memory and
+# `AppCore::for_testing`, so that a screen is tested against a real core with
+# no network, no keyring and no library of the user (TAR-060). Cargo unifies
+# features, so nothing that exists may depend on it being off.
+testing = []
+
 [dependencies]
 # HTML cleaned (ammonia) and turned into Markdown (htmd), TAR-040.
 ammonia = "4.2.6"

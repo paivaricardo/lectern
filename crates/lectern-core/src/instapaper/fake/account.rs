@@ -716,7 +716,7 @@ impl Account {
         self.check_folder(Some(id))?;
         self.check_title(title, Some(id))?;
         if let Some(folder) = self.folders.get_mut(&id) {
-            folder.title = title.trim().to_owned();
+            title.trim().clone_into(&mut folder.title);
             folder.slug = slug(&folder.title);
         }
         self.folder_by_id(id)
@@ -782,7 +782,7 @@ impl Account {
         self.tag_by_id(id)?;
         self.check_tag_name(name, Some(id))?;
         if let Some(tag) = self.tags.get_mut(&id) {
-            tag.name = name.trim().to_owned();
+            name.trim().clone_into(&mut tag.name);
             tag.slug = slug(&tag.name);
         }
         self.tag_by_id(id)

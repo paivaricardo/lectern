@@ -81,8 +81,14 @@ pub struct Item {
     pub folder_id: Option<FolderId>,
     pub archived: bool,
     pub liked: bool,
-    /// `None` before the item is first opened.
+    /// The place: the first visible line, as Instapaper has it. `None` before
+    /// the item is first opened.
     pub progress: Option<Progress>,
+    /// What was seen: the share of the article down to the last visible line,
+    /// which the list's row, the thin line and the minutes show. Local: it
+    /// never goes to Instapaper, and it is never behind the place, so a place
+    /// that comes from there and is further on takes it along.
+    pub seen: Option<f64>,
     /// The order of the lists.
     pub saved_at: Timestamp,
     pub published_at: Option<Timestamp>,

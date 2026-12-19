@@ -50,6 +50,12 @@ CREATE TABLE items (
     -- switch on lives on Instapaper before the outbox pushes it, with no
     -- remote id yet.
     residence    TEXT NOT NULL CHECK (residence IN ('local', 'instapaper')),
+    -- 1 when the owner chose that it stays in Lectern: "Save Only in Lectern",
+    -- or "Keep in Lectern" as the answer to the question that comes when the
+    -- sync is turned on (DEC-061). The question counts the local items that
+    -- have no mark, so it asks once for each item. Not part of what Instapaper
+    -- has: the pull never writes it, and an item that goes there keeps it.
+    stays_local  INTEGER NOT NULL DEFAULT 0 CHECK (stays_local IN (0, 1)),
     -- Instapaper's bookmark id; the pull upserts on it. Instapaper answers
     -- the save of a URL it already holds with that bookmark, so a save can
     -- return an id another item already has: then the outbox (TAR-058)
@@ -75,8 +81,14 @@ CREATE TABLE items (
     archived     INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
     liked        INTEGER NOT NULL DEFAULT 0 CHECK (liked IN (0, 1)),
     -- From 0.0 to 1.0, and when it was recorded: both, or neither.
+    -- The place: the first visible line, which is what goes to and comes from
+    -- Instapaper (whose progress is the top edge of the view).
     progress     REAL CHECK (progress BETWEEN 0.0 AND 1.0),
     progress_at  INTEGER,
+    -- What was seen: the last visible line. It is what a row, the thin line and
+    -- the minutes show, and it never goes to Instapaper. Never behind the
+    -- place, which the triggers below see to; going back in the text lowers it.
+    seen         REAL CHECK (seen BETWEEN 0.0 AND 1.0),
     -- The order of the lists.
     saved_at     INTEGER NOT NULL,
     published_at INTEGER,
@@ -187,6 +199,19 @@ END;
 CREATE TRIGGER fetches_after_new_home AFTER UPDATE OF url, remote_id ON items
 WHEN NEW.url IS NOT OLD.url OR NEW.remote_id IS NOT OLD.remote_id BEGIN
     DELETE FROM fetches WHERE item_id = NEW.id AND kind = 'text';
+END;
+
+-- What was seen is never behind the place. A place that comes from Instapaper
+-- (it has only the place), or the reader's own, that is further on takes what
+-- was seen along; one that goes back leaves it where it is.
+CREATE TRIGGER items_seen_after_insert AFTER INSERT ON items
+WHEN NEW.progress IS NOT NULL AND (NEW.seen IS NULL OR NEW.seen < NEW.progress) BEGIN
+    UPDATE items SET seen = NEW.progress WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER items_seen_after_update AFTER UPDATE OF progress, seen ON items
+WHEN NEW.progress IS NOT NULL AND (NEW.seen IS NULL OR NEW.seen < NEW.progress) BEGIN
+    UPDATE items SET seen = NEW.progress WHERE id = NEW.id;
 END;
 
 -- The app's settings, by key. The keys and the encoding of the values belong

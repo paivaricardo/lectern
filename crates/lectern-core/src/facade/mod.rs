@@ -6,7 +6,71 @@
 //! business logic of its own.
 //!
 //! TAR-060 owns this folder: it adds its files and their `pub mod` lines
-//! here. The contract (TAR-036) only fixes [`FacadeError`].
+//! here. The contract (TAR-036) only fixes [`FacadeError`]. The design, the
+//! order of the locks and the list of tests are in `plans/TAR-060.md`.
+//!
+//! # Reading order
+//!
+//! - [`app`]: [`AppCore`], the one value an interface holds (a concrete type
+//!   that hides every generic one behind a [`Door`]), and [`Core`], what is
+//!   behind it.
+//! - [`door`]: every command and query, with what it answers when there is no
+//!   network, no account, or the switch is off.
+//! - [`task`]: what a command or a query hands back, a future that is already
+//!   running on the core's runtime and that the thread of GTK never waits for.
+//! - [`events`]: what changed, so that a list reloads only what it must.
+//! - [`list`]: the order of a list, and what part of it a screen has loaded.
+//! - [`state`], [`notice`], [`row`], [`answer`], [`account`], [`undo`], [`input`],
+//!   [`paths`]: the values that go in and out.
+//! - [`order`]: how the commands keep the order they were called in.
+//! - `testing` (with the `testing` feature): a core on a fake Instapaper, for
+//!   the tests of an interface.
+//!
+//! # What is written
+//!
+//! The contract is final: every public type, and every command and query as a
+//! method of [`door::Door`]. The queries that only read the library, the
+//! events, the order, the sync state and the locks are written and tested. The
+//! rest (part B of TAR-060) answers [`FacadeError::Unwritten`] until its file
+//! is written: [`lifecycle`] and the engine (`scheduler`, `accounts`,
+//! `session`) by one executor, the library's commands (`saving`, `items`,
+//! `tags_folders`, `undoing`, `reading`) by another, with no file in common.
+
+pub mod account;
+pub mod answer;
+pub mod app;
+pub mod door;
+pub mod events;
+pub mod input;
+pub mod list;
+pub mod notice;
+pub mod order;
+pub mod paths;
+pub mod row;
+pub mod state;
+pub mod task;
+pub mod undo;
+
+// Internal to the core: `pub` and hidden, since nothing else keeps the
+// compiler from calling them dead until part B uses them.
+#[doc(hidden)]
+pub mod locks;
+#[doc(hidden)]
+pub mod session;
+
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
+
+mod accounts;
+mod door_impl;
+mod items;
+mod lifecycle;
+mod queries;
+mod reading;
+mod saving;
+mod scheduler;
+mod tags_folders;
+mod undoing;
 
 use std::io;
 
@@ -15,6 +79,11 @@ use crate::instapaper::ApiError;
 use crate::library::LibraryError;
 use crate::secrets::SecretError;
 use crate::sync::SyncError;
+
+pub use self::app::{AppCore, Core};
+pub use self::door::Door;
+pub use self::events::{Event, Events};
+pub use self::task::{Attempt, Task};
 
 /// Why a command or a query of the facade failed. The interface turns each
 /// variant into its own translated sentence.
@@ -42,6 +111,19 @@ pub enum FacadeError {
     /// was stored ([`SyncError::InvalidToken`]).
     #[error("Instapaper refused the token")]
     InvalidToken,
+    /// The switch "Sync with Instapaper" is off, and the command needs it on
+    /// (`sync_now`). A command on an article that lives on Instapaper does not
+    /// fail for this: it is queued (DEC-056).
+    #[error("the sync with Instapaper is off")]
+    SyncOff,
+    /// The core is closed (or closing): nothing more is accepted, and what
+    /// was running did not finish. Also what a work that panicked answers.
+    #[error("the core is closed")]
+    Closed,
+    /// The command is part of the contract and its body is not written yet.
+    /// Temporary: part B of TAR-060 deletes it with the last stub.
+    #[error("not written yet")]
+    Unwritten,
     #[error(transparent)]
     Library(#[from] LibraryError),
     #[error(transparent)]

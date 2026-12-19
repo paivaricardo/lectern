@@ -7,7 +7,8 @@
 //! clients share that account and record the token each one got, so a test
 //! of the facade can connect, disconnect and reconnect. Its clients
 //! implement all five traits, so they meet the facade's
-//! `C::Api: InstapaperApi` bound. Compiled for the tests only. Written by
+//! `C::Api: InstapaperApi` bound. Compiled for the tests, and with the
+//! `testing` feature of the core, for the tests of an interface. Written by
 //! TAR-044.
 //!
 //! # Driving it

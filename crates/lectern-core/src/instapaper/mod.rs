@@ -26,7 +26,7 @@ pub mod account;
 pub mod bookmarks;
 pub mod client;
 pub mod error;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub mod fake;
 pub mod folders;
 pub mod highlights;

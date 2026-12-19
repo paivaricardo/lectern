@@ -100,7 +100,7 @@ pub(super) const COLUMNS: &str = "
     items.id, items.origin, items.residence, items.remote_id, items.url, items.domain,
     items.title, items.author, items.description, items.image_url, items.folder_id,
     items.archived, items.liked, items.progress, items.progress_at, items.saved_at,
-    items.published_at";
+    items.published_at, items.seen";
 
 /// The item in a row of [`COLUMNS`].
 pub(super) fn from_row(row: &Row<'_>) -> rusqlite::Result<Item> {
@@ -129,6 +129,7 @@ pub(super) fn from_row(row: &Row<'_>) -> rusqlite::Result<Item> {
             }),
         saved_at: row.get::<_, Instant>(15)?.0,
         published_at: row.get::<_, Option<Instant>>(16)?.map(|instant| instant.0),
+        seen: row.get(17)?,
     })
 }
 
@@ -466,6 +467,26 @@ pub fn set_progress(
     )?)
 }
 
+/// Records what the reader has seen of the item `id`: the share of the article
+/// down to the last visible line, from 0.0 to 1.0.
+///
+/// It replaces the stored one, going back too (back in the text lowers it), but
+/// never to less than the place: what was seen is never behind it.
+/// [`set_progress`] and an upsert already take it as far as the place they
+/// write, so this is called after them. Fails with [`LibraryError::Statement`]
+/// for a number that is not from 0.0 to 1.0, and with
+/// [`LibraryError::NotFound`] when there is no such item.
+pub fn set_seen(connection: &Connection, id: ItemId, seen: f64) -> Result<(), LibraryError> {
+    // A NaN would be stored as NULL, and say that nothing was seen.
+    if !(0.0..=1.0).contains(&seen) {
+        return Err(LibraryError::Statement);
+    }
+    found(connection.execute(
+        "UPDATE items SET seen = MAX(?2, COALESCE(progress, 0.0)) WHERE id = ?1",
+        params![id, seen],
+    )?)
+}
+
 /// Changes what the item `id` says about its article: the title or the
 /// description the user edited, or what the extraction of a saved URL found.
 pub fn set_details(
@@ -532,6 +553,55 @@ pub fn set_local_only(connection: &Connection, id: ItemId) -> Result<(), Library
     )?)
 }
 
+/// Whether the owner chose that the item `id` stays in Lectern ("Save Only in
+/// Lectern", or "Keep in Lectern" to the question of turning the sync on).
+/// [`LibraryError::NotFound`] if there is no such item.
+pub fn stays_local(connection: &Connection, id: ItemId) -> Result<bool, LibraryError> {
+    Ok(connection
+        .prepare_cached("SELECT stays_local FROM items WHERE id = ?1")?
+        .query_row([id], |row| row.get(0))?)
+}
+
+/// Sets, or clears, the owner's choice that the item `id` stays in Lectern.
+/// Only the choice: where the item lives is [`set_on_instapaper`] and
+/// [`set_local_only`], and neither touches it. [`LibraryError::NotFound`] if
+/// there is no such item.
+pub fn set_stays_local(
+    connection: &Connection,
+    id: ItemId,
+    stays: bool,
+) -> Result<(), LibraryError> {
+    found(connection.execute(
+        "UPDATE items SET stays_local = ?2 WHERE id = ?1",
+        params![id, stays],
+    )?)
+}
+
+/// The items that turning the sync on could send to Instapaper, newest first,
+/// for the question "send them, or keep them in Lectern?" (DEC-061).
+///
+/// An item counts when it lives only in Lectern, came from a URL or a file
+/// (not a document or a feed), the owner has not chosen that it stays
+/// ([`stays_local`]), and Instapaper could take it: it has a URL or a stored
+/// text to upload, and it is in no folder or in one that lives on Instapaper
+/// (a folder only in Lectern is a choice too).
+pub fn unsent(connection: &Connection) -> Result<Vec<ItemId>, LibraryError> {
+    let mut statement = connection.prepare_cached(
+        "SELECT items.id
+         FROM items LEFT JOIN folders ON folders.id = items.folder_id
+         WHERE items.residence = 'local'
+           AND items.origin = 'url'
+           AND items.stays_local = 0
+           AND (items.folder_id IS NULL OR folders.residence = 'instapaper')
+           AND (items.url IS NOT NULL
+                OR EXISTS (SELECT 1 FROM content
+                           WHERE content.item_id = items.id AND content.state = 'ready'))
+         ORDER BY items.saved_at DESC, items.id DESC",
+    )?;
+    let ids = statement.query_map([], |row| row.get(0))?;
+    Ok(ids.collect::<rusqlite::Result<_>>()?)
+}
+
 /// Deletes the item `id`, with its tags and its content. Its actions in the
 /// outbox stay, with the bookmark they target and no item.
 pub fn delete(connection: &Connection, id: ItemId) -> Result<(), LibraryError> {
@@ -550,9 +620,9 @@ pub fn restore(connection: &Connection, item: &Item) -> Result<(), LibraryError>
         "INSERT INTO items (
              id, origin, residence, remote_id, url, domain, title, author, description,
              image_url, folder_id, archived, liked, progress, progress_at, saved_at,
-             published_at
+             published_at, seen
          )
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
         params![
             item.id,
             item.origin,
@@ -571,6 +641,7 @@ pub fn restore(connection: &Connection, item: &Item) -> Result<(), LibraryError>
             item.progress.map(|progress| progress.timestamp.as_second()),
             item.saved_at.as_second(),
             item.published_at.map(Timestamp::as_second),
+            item.seen,
         ],
     )?;
     Ok(())
@@ -672,7 +743,10 @@ pub fn merge(
              progress = CASE WHEN items.progress_at >= duplicate.progress_at THEN items.progress
                              ELSE COALESCE(duplicate.progress, items.progress) END,
              progress_at = CASE WHEN items.progress_at >= duplicate.progress_at THEN items.progress_at
-                                ELSE COALESCE(duplicate.progress_at, items.progress_at) END
+                                ELSE COALESCE(duplicate.progress_at, items.progress_at) END,
+             seen = CASE WHEN items.seen IS NULL THEN duplicate.seen
+                         WHEN duplicate.seen IS NULL THEN items.seen
+                         ELSE MAX(items.seen, duplicate.seen) END
          FROM items AS duplicate
          WHERE duplicate.id = ?1 AND items.id = ?2",
         [duplicate, kept],
@@ -857,6 +931,8 @@ mod tests {
             progress: progress(0.25, 500),
             saved_at: at(1_000),
             published_at: Some(at(900)),
+            // Instapaper has only the place: what was seen is as far.
+            seen: Some(0.25),
         };
         assert_eq!(get(&connection, id)?, item);
         assert_eq!(find_by_remote_id(&connection, BookmarkId(500))?, Some(item));
@@ -992,10 +1068,11 @@ mod tests {
             ..walnut.clone()
         };
         // Filled in, changed, and changed back: each field goes both ways.
-        for (new, domain, word) in [
-            (walnut, "www.example.org", "walnut"),
-            (cherry, "example.net", "cherry"),
-            (back, "www.example.org", "walnut"),
+        for (new, domain, word, seen) in [
+            (walnut, "www.example.org", "walnut", 0.25),
+            (cherry, "example.net", "cherry", 0.5),
+            // The place went back, and what was seen stayed.
+            (back, "www.example.org", "walnut", 0.5),
         ] {
             assert_eq!(upsert(&connection, &new)?, (id, Upserted::Updated));
             let expected = Item {
@@ -1015,6 +1092,7 @@ mod tests {
                 progress: new.progress,
                 saved_at: new.saved_at,
                 published_at: new.published_at,
+                seen: Some(seen),
             };
             assert_eq!(get(&connection, id)?, expected);
             assert_eq!(search(&connection, "walnut OR cherry")?, [id]);
@@ -1723,10 +1801,116 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
                 check_change(
                     &item,
                     |connection, id| set_progress(connection, id, read),
-                    |item| item.progress = Some(read),
+                    |item| {
+                        item.progress = Some(read);
+                        // What was seen is never behind the place.
+                        item.seen = Some(item.seen.map_or(0.75, |seen| seen.max(0.75)));
+                    },
                 )?;
             }
         }
+        Ok(())
+    }
+
+    #[test]
+    fn what_was_seen_goes_with_a_place_that_goes_further_and_stays_when_it_goes_back() -> TestResult
+    {
+        let connection = library()?;
+        let new = |place| NewItem {
+            progress: place,
+            ..bookmark(500)
+        };
+        let id = store(&connection, &new(None))?;
+        assert_eq!(get(&connection, id)?.seen, None);
+        // What comes from Instapaper has only the place.
+        for (place, second, seen) in [
+            (0.2, 600, 0.2),
+            (0.5, 601, 0.5),
+            (0.3, 602, 0.5),
+            (0.9, 603, 0.9),
+        ] {
+            upsert(&connection, &new(progress(place, second)))?;
+            let item = get(&connection, id)?;
+            assert_eq!(item.progress, progress(place, second), "place {place}");
+            assert_eq!(item.seen, Some(seen), "place {place}");
+        }
+        // The reader's own place does as much.
+        let read = |percentage, second| Progress {
+            percentage,
+            timestamp: at(second),
+        };
+        set_progress(&connection, id, read(0.95, 700))?;
+        assert_eq!(get(&connection, id)?.seen, Some(0.95));
+        set_progress(&connection, id, read(0.1, 701))?;
+        assert_eq!(get(&connection, id)?.seen, Some(0.95));
+        // A new item comes with its place as far as it has been seen.
+        let other = store(
+            &connection,
+            &NewItem {
+                progress: progress(0.4, 5),
+                ..bookmark(501)
+            },
+        )?;
+        assert_eq!(get(&connection, other)?.seen, Some(0.4));
+        Ok(())
+    }
+
+    #[test]
+    fn what_was_seen_goes_back_with_the_reader_but_never_behind_the_place() -> TestResult {
+        let connection = library()?;
+        let id = store(
+            &connection,
+            &NewItem {
+                progress: progress(0.4, 5),
+                ..bookmark(500)
+            },
+        )?;
+        for (seen, expected) in [(0.7, 0.7), (0.5, 0.5), (0.1, 0.4), (0.0, 0.4), (1.0, 1.0)] {
+            set_seen(&connection, id, seen)?;
+            assert_eq!(get(&connection, id)?.seen, Some(expected), "{seen}");
+            assert_eq!(get(&connection, id)?.progress, progress(0.4, 5));
+        }
+        // An item that was never read has no place to hold it back.
+        let fresh = store(
+            &connection,
+            &NewItem {
+                progress: None,
+                ..bookmark(501)
+            },
+        )?;
+        set_seen(&connection, fresh, 0.3)?;
+        assert_eq!(get(&connection, fresh)?.seen, Some(0.3));
+        assert_eq!(get(&connection, fresh)?.progress, None);
+        for refused in [f64::NAN, 1.5, -0.1, f64::INFINITY] {
+            assert_eq!(
+                set_seen(&connection, id, refused),
+                Err(LibraryError::Statement)
+            );
+        }
+        assert_eq!(get(&connection, id)?.seen, Some(1.0));
+        assert_eq!(
+            set_seen(&connection, ItemId(99), 0.5),
+            Err(LibraryError::NotFound)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_restored_item_keeps_what_was_seen() -> TestResult {
+        let connection = library()?;
+        let id = store(
+            &connection,
+            &NewItem {
+                progress: progress(0.4, 5),
+                ..bookmark(500)
+            },
+        )?;
+        set_seen(&connection, id, 0.8)?;
+        let before = get(&connection, id)?;
+        delete(&connection, id)?;
+        restore(&connection, &before)?;
+        assert_eq!(get(&connection, id)?, before);
+        assert_eq!(get(&connection, id)?.seen, Some(0.8));
         Ok(())
     }
 
@@ -2352,13 +2536,29 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
             )?;
             assert_eq!(item.liked, duplicate || kept);
         }
-        for (duplicate, kept, expected) in [
-            (progress(0.2, 9), progress(0.5, 10), progress(0.5, 10)),
-            (progress(0.2, 10), progress(0.5, 10), progress(0.5, 10)),
-            (progress(0.2, 11), progress(0.5, 10), progress(0.2, 11)),
-            (None, progress(0.5, 10), progress(0.5, 10)),
-            (progress(0.2, 9), None, progress(0.2, 9)),
-            (None, None, None),
+        for (duplicate, kept, expected, seen) in [
+            (
+                progress(0.2, 9),
+                progress(0.5, 10),
+                progress(0.5, 10),
+                Some(0.5),
+            ),
+            (
+                progress(0.2, 10),
+                progress(0.5, 10),
+                progress(0.5, 10),
+                Some(0.5),
+            ),
+            // The newer place is behind, and what was seen is not taken back.
+            (
+                progress(0.2, 11),
+                progress(0.5, 10),
+                progress(0.2, 11),
+                Some(0.5),
+            ),
+            (None, progress(0.5, 10), progress(0.5, 10), Some(0.5)),
+            (progress(0.2, 9), None, progress(0.2, 9), Some(0.2)),
+            (None, None, None, None),
         ] {
             let item = merge_of(
                 &NewItem {
@@ -2371,6 +2571,7 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
                 },
             )?;
             assert_eq!(item.progress, expected);
+            assert_eq!(item.seen, seen);
         }
         Ok(())
     }
@@ -2643,6 +2844,121 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
             .call(move |connection| get(connection, duplicate))
             .await;
         assert_eq!(gone.unwrap_err(), LibraryError::NotFound);
+        Ok(())
+    }
+    // --- What stays in Lectern by choice ---------------------------------------
+
+    #[test]
+    fn the_choice_to_keep_an_item_in_lectern_is_stored_and_changes_nothing_else() -> TestResult {
+        let connection = library()?;
+        let id = store(&connection, &saved_url("https://example.org/a", 10))?;
+        assert!(!stays_local(&connection, id)?, "no choice is no mark");
+        let before = get(&connection, id)?;
+        set_stays_local(&connection, id, true)?;
+        assert!(stays_local(&connection, id)?);
+        assert_eq!(get(&connection, id)?, before);
+        // Where the item lives never changes the choice.
+        set_on_instapaper(&connection, id, None)?;
+        set_local_only(&connection, id)?;
+        assert!(stays_local(&connection, id)?);
+        set_stays_local(&connection, id, false)?;
+        assert!(!stays_local(&connection, id)?);
+        assert_eq!(
+            stays_local(&connection, ItemId(99)),
+            Err(LibraryError::NotFound)
+        );
+        assert_eq!(
+            set_stays_local(&connection, ItemId(99), true),
+            Err(LibraryError::NotFound)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_pull_never_writes_the_choice_and_a_restored_item_starts_without_one() -> TestResult {
+        let connection = library()?;
+        let id = store(&connection, &bookmark(500))?;
+        set_stays_local(&connection, id, true)?;
+        // The pull stores the same bookmark again, with a change.
+        let again = NewItem {
+            liked: false,
+            ..bookmark(500)
+        };
+        assert_eq!(store(&connection, &again)?, id);
+        assert!(stays_local(&connection, id)?);
+        // `restore` puts back what the item is, which has no choice in it: the
+        // caller that deleted it puts the choice back (the facade does).
+        let item = get(&connection, id)?;
+        delete(&connection, id)?;
+        restore(&connection, &item)?;
+        assert!(!stays_local(&connection, id)?);
+        Ok(())
+    }
+
+    #[test]
+    fn only_what_could_go_to_instapaper_and_has_no_choice_is_unsent() -> TestResult {
+        let connection = library()?;
+        let plain = store(&connection, &saved_url("https://example.org/plain", 10))?;
+        let newest = store(&connection, &saved_url("https://example.org/newest", 40))?;
+        let kept = store(&connection, &saved_url("https://example.org/kept", 20))?;
+        set_stays_local(&connection, kept, true)?;
+        let in_remote_folder = store(
+            &connection,
+            &NewItem {
+                folder_id: Some(REMOTE_FOLDER),
+                ..saved_url("https://example.org/folder", 30)
+            },
+        )?;
+        // A folder only in Lectern is a choice too.
+        store(
+            &connection,
+            &NewItem {
+                folder_id: Some(LOCAL_FOLDER),
+                ..saved_url("https://example.org/local-folder", 50)
+            },
+        )?;
+        // On Instapaper already.
+        store(&connection, &bookmark(500))?;
+        // A document of the owner is not an article to send.
+        store(
+            &connection,
+            &NewItem {
+                url: text("https://example.org/document"),
+                ..NewItem::new(Origin::Document, Residence::Local, at(60))
+            },
+        )?;
+        // A file: no URL, and a text to upload.
+        let file = store(
+            &connection,
+            &NewItem::new(Origin::Url, Residence::Local, at(5)),
+        )?;
+        put_text(&connection, file, "Notes", false)?;
+        // No URL and no text: there is nothing to send.
+        store(
+            &connection,
+            &NewItem::new(Origin::Url, Residence::Local, at(6)),
+        )?;
+        assert_eq!(
+            unsent(&connection)?,
+            [newest, in_remote_folder, plain, file],
+            "newest first"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_deleted_folder_sends_its_items_back_to_the_ones_that_could_go() -> TestResult {
+        let connection = library()?;
+        let id = store(
+            &connection,
+            &NewItem {
+                folder_id: Some(LOCAL_FOLDER),
+                ..saved_url("https://example.org/a", 10)
+            },
+        )?;
+        assert_eq!(unsent(&connection)?, []);
+        connection.execute("DELETE FROM folders WHERE id = ?1", [LOCAL_FOLDER])?;
+        assert_eq!(unsent(&connection)?, [id]);
         Ok(())
     }
 }

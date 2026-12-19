@@ -209,6 +209,12 @@ async fn while_connected(
     }
 }
 
+/// How many changes wait in the outbox, whatever they are and whichever
+/// account they are for: what the interface says as "N changes waiting".
+pub fn waiting(connection: &Connection) -> Result<u64, LibraryError> {
+    count(connection, "SELECT count(*) FROM outbox")
+}
+
 /// The answer of a `SELECT count(*)`.
 fn count(connection: &Connection, query: &str) -> Result<u64, LibraryError> {
     let rows: i64 = connection.query_row(query, [], |row| row.get(0))?;
@@ -393,6 +399,29 @@ impl OtherAccount {
     /// How many changes not sent yet would be lost.
     pub fn changes(&self) -> u64 {
         self.change.changes
+    }
+}
+
+#[cfg(test)]
+impl OtherAccount {
+    /// A question made by hand, for the tests of what is said of it (the
+    /// facade's `Question` must leave out the name and the token).
+    pub(crate) fn made_for_a_test(
+        token: &str,
+        username: &str,
+        articles: u64,
+        changes: u64,
+    ) -> Self {
+        Self {
+            token: Secret::new(token),
+            change: Change {
+                from: UserId(1),
+                to: UserId(2),
+                username: Some(username.to_owned()),
+                articles,
+                changes,
+            },
+        }
     }
 }
 
@@ -2412,6 +2441,24 @@ mod tests {
         disconnect(&app.library).await?;
         app.discard_token().await?;
         assert_eq!(log.text().lines().count(), 1);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn the_changes_that_wait_are_counted_for_the_interface() -> TestResult {
+        let app = App::new().await?;
+        let waiting_now = || app.library.call(|connection| waiting(connection));
+        assert_eq!(waiting_now().await?, 0);
+        app.library
+            .call(|connection| {
+                connection.execute_batch(
+                    "INSERT INTO outbox (id, item_id, remote_id, action, created_at) VALUES
+                         (1, NULL, 509, 'delete', 100), (2, NULL, NULL, 'create_folder', 101)",
+                )?;
+                Ok(())
+            })
+            .await?;
+        assert_eq!(waiting_now().await?, 2);
         Ok(())
     }
 
