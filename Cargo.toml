@@ -50,6 +50,9 @@ missing_panics_doc = "allow"
 # workspace, and `#[must_use]` on every pure function and getter is noise.
 # Results and the types that matter are must_use already.
 must_use_candidate = "allow"
+# `assert!(list.is_empty())` says what it means; the lint asks for
+# `assert_eq!(list, [] as [Type; 0])`.
+assert_is_empty = "allow"
 
 # Cargo only reads profiles from the workspace root.
 [profile.release]

@@ -38,7 +38,7 @@ pub(super) struct Formula {
 /// The formula of the [`MATH`] at `at`.
 pub(super) fn formula(tree: &Tree, at: usize) -> Formula {
     let source = tree.children(at).find(|&child| tree.tag(child) == TEX);
-    let written = source.map(|source| tree.text(source)).unwrap_or_default();
+    let written = source.map_or_default(|source| tree.text(source));
     let plain: String = tree
         .children(at)
         .filter(|&child| Some(child) != source)

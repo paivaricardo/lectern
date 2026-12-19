@@ -478,9 +478,7 @@ async fn message(response: Response) -> String {
     let Ok(body) = read(response, MAX_ERROR_BYTES).await else {
         return String::new();
     };
-    serde_json::from_slice::<ErrorBody>(&body)
-        .map(|body| body.error.message)
-        .unwrap_or_default()
+    serde_json::from_slice::<ErrorBody>(&body).map_or_default(|body| body.error.message)
 }
 
 /// Reads a JSON answer as a `T`. The log gets only where the reading

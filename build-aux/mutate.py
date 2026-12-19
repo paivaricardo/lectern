@@ -12,9 +12,10 @@ of the file, and the `new` one; keep it out of the repository. With FIRST, the
 run begins at that rule, counted from 1.
 
 The tests run once before any change, and must pass. FILE.rs is put back after
-each rule, also on Ctrl+C. A run longer than LIMIT is stopped, and is a hang:
-the tests noticed, but one of them should fail instead. Exit 1 when a rule is
-broken and no test fails, or the tests hang, or the rule does not compile.
+each rule, also on Ctrl+C and on a SIGTERM. A run longer than LIMIT is stopped,
+and is a hang: the tests noticed, but one of them should fail instead. Exit 1
+when a rule is broken and no test fails, or the tests hang, or the rule does not
+compile.
 """
 import os
 import re
@@ -58,6 +59,11 @@ def verdict(result):
 
 
 def main(path, test_filter, rules_path, first='1'):
+    # A shell starts a background job with SIGINT ignored, and a SIGTERM ends
+    # Python without its `finally`: both would leave the broken rule in FILE.rs.
+    for stop in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(stop, signal.default_int_handler)
+
     with open(path, encoding='utf-8') as file:
         original = file.read()
     with open(rules_path, 'rb') as file:
