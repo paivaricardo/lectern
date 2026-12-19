@@ -24,7 +24,7 @@ use std::time::Duration;
 
 use jiff::fmt::rfc2822::DateTimeParser;
 use jiff::Timestamp;
-use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, RETRY_AFTER};
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, DATE, RETRY_AFTER};
 use reqwest::redirect::Policy;
 use reqwest::{ClientBuilder, Method, RequestBuilder, Response, StatusCode};
 use serde::de::DeserializeOwned;
@@ -260,6 +260,18 @@ impl Client {
         self.json(Method::GET, path, Retry::Idempotent, Ok).await
     }
 
+    /// [`Client::get`], with the server's time: the `Date` header of the answer
+    /// that was read, `None` when it has none or it cannot be read. An answer
+    /// that cannot be read has no time either: it is an error.
+    pub async fn get_timed<T: DeserializeOwned>(
+        &self,
+        path: &[&str],
+    ) -> Result<(T, Option<Timestamp>), ApiError> {
+        let response = self.send(Method::GET, path, Retry::Idempotent, Ok).await?;
+        let date = date_of(response.headers());
+        Ok((decode(&read(response, MAX_ANSWER_BYTES).await?)?, date))
+    }
+
     /// A `POST` of `body`, as JSON, to `path`, and its JSON answer as a `T`
     /// (see [`Client::json`]).
     pub async fn post<T, B>(&self, path: &[&str], retry: Retry, body: &B) -> Result<T, ApiError>
@@ -405,6 +417,14 @@ fn retry_after(headers: &HeaderMap, now: Timestamp) -> Option<Duration> {
         Duration::try_from(at.duration_since(now)).unwrap_or(Duration::ZERO)
     };
     Some(asked.min(LONGEST_RETRY_AFTER))
+}
+
+/// The time that the server wrote in the `Date` header of an answer, in the
+/// format of HTTP (`Sun, 06 Nov 1994 08:49:37 GMT`), to the second; `None` when
+/// there is no header, or it is no date.
+fn date_of(headers: &HeaderMap) -> Option<Timestamp> {
+    let value = headers.get(DATE)?.to_str().ok()?;
+    DateTimeParser::new().parse_timestamp(value).ok()
 }
 
 /// The error body of the reference: `{"error": {"code": ..., "message":
@@ -1686,6 +1706,36 @@ mod tests {
         assert_eq!(read("-1"), None);
         assert_eq!(retry_after(&HeaderMap::new(), now), None);
         Ok(())
+    }
+
+    #[test]
+    fn the_date_of_an_answer_is_read_or_it_is_no_time() {
+        let read = |value: &'static str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(DATE, HeaderValue::from_static(value));
+            date_of(&headers)
+        };
+        let at = |text: &str| text.parse::<Timestamp>().ok();
+        assert_eq!(
+            read("Sun, 06 Nov 1994 08:49:37 GMT"),
+            at("1994-11-06T08:49:37Z")
+        );
+        assert_eq!(
+            read(" Thu, 31 Dec 2026 23:59:59 GMT "),
+            at("2026-12-31T23:59:59Z")
+        );
+        // Another zone is the same time.
+        assert_eq!(
+            read("Sun, 06 Nov 1994 05:49:37 -0300"),
+            at("1994-11-06T08:49:37Z")
+        );
+        assert_eq!(read(""), None);
+        assert_eq!(read("soon"), None);
+        assert_eq!(read("1700000000"), None);
+        assert_eq!(read("Sun, 31 Feb 1994 08:49:37 GMT"), None);
+        // No header: the HTTP layer of the real server always sends one, a proxy
+        // may not.
+        assert_eq!(date_of(&HeaderMap::new()), None);
     }
 
     // --- The log --------------------------------------------------------------

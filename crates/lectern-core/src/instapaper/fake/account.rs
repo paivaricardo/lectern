@@ -13,7 +13,7 @@ use std::time::Duration;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
-use super::{NewBookmark, Since};
+use super::{DateHeader, NewBookmark, Since};
 use crate::instapaper::bookmarks::{base_name, UPLOAD_LIMIT};
 use crate::instapaper::types::{
     ArticleAuthor, ArticleContent, ArticleMetadata, Bookmark, BookmarkId, BookmarkPage,
@@ -48,6 +48,7 @@ struct Common {
     /// With its fraction of a second, which [`Shared::now`] leaves out.
     now: Timestamp,
     since: Since,
+    date: DateHeader,
     /// Where each URL leads, for those that do not lead to themselves.
     redirects: HashMap<String, String>,
     last_id: i64,
@@ -58,6 +59,7 @@ impl Shared {
         Self(Mutex::new(Common {
             now: Timestamp::from_second(START).unwrap_or(Timestamp::UNIX_EPOCH),
             since: Since::Exclusive,
+            date: DateHeader::Server,
             redirects: HashMap::new(),
             last_id: 0,
         }))
@@ -80,6 +82,24 @@ impl Shared {
     pub(super) fn advance(&self, by: Duration) {
         let mut common = self.common();
         common.now = common.now.saturating_add(by).unwrap_or(Timestamp::MAX);
+    }
+
+    /// The `Date` of an answer now, if it has one.
+    pub(super) fn date(&self) -> Option<Timestamp> {
+        let date = self.common().date;
+        match date {
+            DateHeader::Server => Some(self.now()),
+            DateHeader::Missing => None,
+            DateHeader::Fixed(date) => Some(date),
+            DateHeader::Offset(seconds) => {
+                let date = self.now().as_second().saturating_add(seconds);
+                Some(Timestamp::from_second(date).unwrap_or(Timestamp::UNIX_EPOCH))
+            }
+        }
+    }
+
+    pub(super) fn set_date(&self, date: DateHeader) {
+        self.common().date = date;
     }
 
     fn since(&self) -> Since {

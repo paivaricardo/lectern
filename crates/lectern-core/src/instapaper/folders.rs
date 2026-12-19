@@ -38,6 +38,7 @@
 //! with no look, a folder that was created is a 400, as a title that was
 //! taken before is.
 
+use jiff::Timestamp;
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
 
@@ -52,6 +53,13 @@ impl FoldersApi for Client {
     async fn list_folders(&self) -> Result<Vec<Folder>, ApiError> {
         let list: FolderList = self.get(&["folders"]).await?;
         Ok(list.folders)
+    }
+
+    /// The folders and the `Date` of the answer, which the pull takes for the
+    /// server's time (see [`FoldersApi::list_folders_timed`]).
+    async fn list_folders_timed(&self) -> Result<(Vec<Folder>, Option<Timestamp>), ApiError> {
+        let (list, date): (FolderList, _) = self.get_timed(&["folders"]).await?;
+        Ok((list.folders, date))
     }
 
     async fn create_folder(&self, title: &str) -> Result<Folder, ApiError> {
@@ -99,6 +107,7 @@ struct NewOrder<'a> {
 
 #[cfg(test)]
 mod tests {
+    use jiff::Timestamp;
     use mockito::Server;
 
     use super::*;
@@ -159,6 +168,93 @@ mod tests {
 
         mock.assert_async().await;
         assert_eq!(listed, Ok(folders()));
+        Ok(())
+    }
+
+    /// The pull takes where the next cycle reads from out of the `Date` of this
+    /// answer, the first of the cycle (TAR-082).
+    #[tokio::test(start_paused = true)]
+    async fn the_folders_come_with_the_date_of_the_answer() -> TestResult {
+        let mut server = Server::new_async().await;
+        for (date, expected) in [
+            // The format of HTTP, as a server sends it.
+            (
+                "Sun, 06 Nov 1994 08:49:37 GMT",
+                Some(Timestamp::from_second(784_111_777)?),
+            ),
+            (
+                "Thu, 31 Dec 2026 23:59:59 GMT",
+                Some(Timestamp::from_second(1_798_761_599)?),
+            ),
+            // Spaces around it are no harm.
+            (
+                "  Sun, 06 Nov 1994 08:49:37 GMT ",
+                Some(Timestamp::from_second(784_111_777)?),
+            ),
+            // None that can be read is no time, and no error: the folders came.
+            // (No header at all is in `client.rs`: the test server always sends
+            // one.)
+            ("", None),
+            ("yesterday", None),
+            ("1700000000", None),
+            ("Sun, 31 Feb 1994 08:49:37 GMT", None),
+        ] {
+            let listed = mock(&mut server, "GET", "/folders", "")
+                .with_header("date", date)
+                .with_body(FOLDERS)
+                .create_async()
+                .await;
+
+            let answer = paused_client(&server)?.list_folders_timed().await;
+
+            listed.assert_async().await;
+            assert_eq!(answer, Ok((folders(), expected)), "{date:?}");
+        }
+        Ok(())
+    }
+
+    /// The list is asked again after a failure, as every `GET` is, and the time
+    /// is of the answer that came.
+    #[tokio::test(start_paused = true)]
+    async fn the_date_is_of_the_answer_that_came_after_a_retry() -> TestResult {
+        let mut server = Server::new_async().await;
+        let failed = mock(&mut server, "GET", "/folders", "")
+            .with_status(503)
+            .with_header("date", "Sun, 06 Nov 1994 08:49:00 GMT")
+            .create_async()
+            .await;
+        let listed = mock(&mut server, "GET", "/folders", "")
+            .with_header("date", "Sun, 06 Nov 1994 08:49:37 GMT")
+            .with_body(FOLDERS)
+            .create_async()
+            .await;
+
+        let answer = paused_client(&server)?.list_folders_timed().await;
+
+        failed.assert_async().await;
+        listed.assert_async().await;
+        assert_eq!(
+            answer,
+            Ok((folders(), Some(Timestamp::from_second(784_111_777)?)))
+        );
+        Ok(())
+    }
+
+    /// A date that is no answer: the folders that cannot be read are an error,
+    /// with or without a header.
+    #[tokio::test(start_paused = true)]
+    async fn a_list_that_cannot_be_read_has_no_date_either() -> TestResult {
+        let mut server = Server::new_async().await;
+        let listed = mock(&mut server, "GET", "/folders", "")
+            .with_header("date", "Sun, 06 Nov 1994 08:49:37 GMT")
+            .with_body("{}")
+            .create_async()
+            .await;
+
+        let answer = paused_client(&server)?.list_folders_timed().await;
+
+        listed.assert_async().await;
+        assert_eq!(answer, Err(ApiError::InvalidResponse));
         Ok(())
     }
 

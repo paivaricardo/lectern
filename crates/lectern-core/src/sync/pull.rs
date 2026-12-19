@@ -30,6 +30,17 @@
 //! The end of a whole cycle joins the articles that wait for their save with the
 //! bookmarks it brought ([`outbox::after_pull`], [`Report::notices`]).
 //!
+//! The next `since` is the time at which the cycle began, less five minutes,
+//! and the server reads it by its own clock. So the cycle goes by the server's
+//! time, from the `Date` of its first answer (the list of the folders,
+//! [`FoldersApi::list_folders_timed`]), and only when there is none, or it is
+//! no time, by the computer's: a computer whose clock is off by a day would
+//! otherwise lose the changes of the other devices, or read a day again at
+//! every cycle. Only the `since` and its check ([`begin`]) are of the server's
+//! clock. The time of the last pull (`pulled_at`) and the day of the cuts
+//! (`missing_at`) are the computer's, written and read: the outbox compares the
+//! first with its own times.
+//!
 //! A wrong answer never empties the library. An article leaves only by the
 //! deleted ids; the folders and the tags that a wrong list takes away come
 //! back with the next good one, which asks for a complete pull.
@@ -96,9 +107,10 @@ use crate::net::RequestFailure;
 /// with the deleted ids.
 const FIRST: i64 = 1;
 
-/// How far before its start a cycle's `since` is. With the computer's clock
-/// ahead of the server's, a change made meanwhile would be out of every later
-/// pull; and reading some changes twice costs nothing.
+/// How far before its start a cycle's `since` is. A change made after the page
+/// that would hold it was read has a time from the start on, and a server that
+/// stamps it a little before, or a `Date` that is a little late, would put it out
+/// of every later pull; and reading some changes twice costs nothing.
 const CLOCK_SKEW: SignedDuration = SignedDuration::from_mins(5);
 
 /// What a cycle did, so far or in the end.
@@ -201,7 +213,9 @@ const PAGING: Paging = Paging {
 ///
 /// `account` is the one that `api` is a client of, as the caller learned when
 /// it built the client, and not the one of the library: a new account and an
-/// old client would otherwise go together. `now` is the clock of the computer.
+/// old client would otherwise go together. `now` is the clock of the computer;
+/// the next `since` goes by the server's, which `api` tells in its first answer,
+/// and by `now` only when it does not.
 /// `progress` is called after each transaction of a page or of the lists, with
 /// the report so far: what it tells is already in the library, also when the
 /// cycle fails later. The report of the end is the answer.
@@ -305,10 +319,13 @@ where
     }
     write(library, account, |_| Ok(())).await?;
 
-    let folders = readable(api.list_folders().await)?;
+    // The first answer of the cycle is the one whose `Date` is the time that the
+    // server will read the next `since` by.
+    let (folders, served) = readable_timed(api.list_folders_timed().await)?;
     let tags = readable(api.list_tags().await)?;
+    let at_start = start_of(started, served);
     let begun = write(library, account, move |transaction| {
-        begin(transaction, started, folders, tags)
+        begin(transaction, at_start, folders, tags)
     })
     .await?;
     report.folders = begun.folders;
@@ -385,8 +402,16 @@ where
 
     let ended = now();
     let (came, passed) = (reading.came(), reading.passed);
+    // What a cut that the count taken as wrong left out: more than a few is
+    // enough to hide a bookmark, and the pull is no proof that it is not there.
+    let hidden = report.missing > few(report.total);
     report.notices = write(library, account, move |transaction| {
-        finish(transaction, begun.since, (started, ended), (came, &passed))
+        finish(
+            transaction,
+            begun.since,
+            (at_start, ended),
+            (came, hidden, &passed),
+        )
     })
     .await?;
     report.unconfirmed = u64::try_from(known.len()).unwrap_or(u64::MAX);
@@ -546,6 +571,45 @@ where
     changed.ok_or(Halt::Stopped)
 }
 
+/// [`readable`] for the list that comes with the server's time, which a list
+/// that cannot be read does not have.
+#[allow(clippy::type_complexity)]
+fn readable_timed<T>(
+    list: Result<(Vec<T>, Option<Timestamp>), ApiError>,
+) -> Result<(Option<Vec<T>>, Option<Timestamp>), ApiError> {
+    match list {
+        Ok((list, served)) => Ok((Some(list), served)),
+        Err(error) => readable(Err(error)).map(|list: Option<Vec<T>>| (list, None)),
+    }
+}
+
+/// When the cycle began, by the clock that the next `since` is read by: the
+/// server's, from the `Date` of its first answer, and when there is none, or it
+/// is too near the epoch for a `since` five minutes before it, the computer's
+/// `started`.
+///
+/// Any other time is believed, whatever its distance from the computer's clock,
+/// which is no better a witness than the server's; and what it does when it is
+/// wrong costs a longer answer, or one complete pull, and loses nothing: an old
+/// one (a cache) moves `since` back; one that is ahead leaves `since` in the
+/// future, and the next cycle, by a right time, asks for a complete pull
+/// ([`begin`]).
+fn start_of(started: Timestamp, served: Option<Timestamp>) -> Timestamp {
+    let Some(served) = served.filter(|served| served.as_second() >= FIRST + CLOCK_SKEW.as_secs())
+    else {
+        return started;
+    };
+    let off = served.as_second().saturating_sub(started.as_second());
+    if off.unsigned_abs() > CLOCK_SKEW.as_secs().unsigned_abs() {
+        // Seconds alone: no time of the account is in the line.
+        tracing::warn!(
+            seconds = off,
+            "the clock of the computer is not Instapaper's"
+        );
+    }
+    served
+}
+
 /// A list of the account, or `None` when it cannot be read: the folders or the
 /// tags here then stay as they are, and the articles still come. What they
 /// miss, such as a folder made since, the next good list brings.
@@ -586,7 +650,7 @@ struct Begun {
 /// Stores the lists, and settles where the pages are read from.
 fn begin(
     transaction: &Transaction<'_>,
-    started: Timestamp,
+    at_start: Timestamp,
     folders: Option<Vec<remote::Folder>>,
     tags: Option<Vec<remote::Tag>>,
 ) -> Result<Begun, LibraryError> {
@@ -605,6 +669,12 @@ fn begin(
     if let Some(tags) = tags {
         begun.tags = mirror_tags(transaction, tags, &waiting, &mut complete)?;
     }
+    // The lists took away a tag that only an article with a delete that waits
+    // had, and the cycle may not end whole (an error, a cut, a drop, a
+    // disconnect): the undo of the delete then brings the article back with the
+    // tag made again here, and nothing of the account says that it is not
+    // there. The end of a whole cycle asks too, but this one may never come.
+    complete |= begun.tags.removed > 0 && !begun.deleting.is_empty();
     if complete {
         account::request_complete_pull(transaction)?;
     }
@@ -616,9 +686,10 @@ fn begin(
         |row| row.get(0),
     )?;
     // One after the start comes from a clock that was wrong and was put right:
-    // nobody knows what it missed.
+    // nobody knows what it missed. It is a time of the server, as the start is,
+    // when the cycle has one.
     let since = since
-        .filter(|since| (FIRST..=started.as_second()).contains(since))
+        .filter(|since| (FIRST..=at_start.as_second()).contains(since))
         .unwrap_or(FIRST);
     if since == FIRST {
         // What was missing from another `since` says nothing of this pull.
@@ -791,7 +862,8 @@ fn cut(
 }
 
 /// Records that everything since `since` was read by a cycle that began at
-/// `started` and ended at `ended`, and joins the articles that wait for their
+/// `at_start`, by the clock of the server when it had told, and ended at `ended`, by
+/// the computer's, and joins the articles that wait for their
 /// save with the bookmarks that it brought ([`outbox::after_pull`]), in the same
 /// transaction: a failure of that leaves `since` where it was, and the next
 /// cycle reads the same again.
@@ -804,6 +876,15 @@ fn cut(
 /// that really is empty, that undo keeps the article until a pull brings
 /// something.
 ///
+/// `pulled_at` is the proof that the undo of a save takes from a whole pull: the
+/// bookmark that the save found there already would have been brought. A pull
+/// that was cut and taken for whole, with more `hidden` than a few missing, has
+/// not brought it, and `since` goes on past it: no later pull does. So such a
+/// pull clears `pulled_at`, and no pull writes it again but a complete one that
+/// is read to its end: an incremental one only moves a time that is there. Until
+/// then the undo of a save keeps the article, a save with no answer waits a day
+/// and not a pull, and the facade has no time of the last sync.
+///
 /// What the cycle passed over ([`Passed`]) and the user brought back before
 /// the end (the undo of a delete, of an article or of a folder) had its changes
 /// dropped, and no later `since` brings them: the next pull is complete. A
@@ -814,8 +895,8 @@ fn cut(
 fn finish(
     transaction: &mut Transaction<'_>,
     since: Timestamp,
-    (started, ended): (Timestamp, Timestamp),
-    (came, passed): (bool, &Passed),
+    (at_start, ended): (Timestamp, Timestamp),
+    (came, hidden, passed): (bool, bool, &Passed),
 ) -> Result<Vec<Notice>, LibraryError> {
     let notices = outbox::after_pull(transaction)?;
     if came_back(transaction, passed)? {
@@ -825,7 +906,7 @@ fn finish(
     let next = if nothing {
         FIRST
     } else {
-        started.as_second() - CLOCK_SKEW.as_secs()
+        at_start.as_second() - CLOCK_SKEW.as_secs()
     };
     // Someone may have asked for a complete pull during the cycle: the column
     // is then NULL, which is equal to nothing. And with nothing that came, no
@@ -833,11 +914,23 @@ fn finish(
     // it for a proof that its bookmark was not there before.
     transaction.execute(
         "UPDATE sync_state
-         SET pulled_at = CASE WHEN ?4 THEN pulled_at ELSE ?1 END,
+         SET pulled_at = CASE
+                 WHEN ?5 THEN NULL
+                 WHEN ?4 THEN pulled_at
+                 WHEN ?6 OR pulled_at IS NOT NULL THEN ?1
+                 ELSE pulled_at
+             END,
              missing = NULL, missing_at = NULL,
              since = CASE WHEN since = ?2 THEN ?3 ELSE since END
          WHERE service = 'instapaper'",
-        params![ended.as_second(), since.as_second(), next, nothing],
+        params![
+            ended.as_second(),
+            since.as_second(),
+            next,
+            nothing,
+            hidden,
+            since.as_second() == FIRST
+        ],
     )?;
     Ok(notices)
 }

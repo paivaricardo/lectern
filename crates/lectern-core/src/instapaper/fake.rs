@@ -334,6 +334,21 @@ impl<T> From<Result<T, ApiError>> for Answer<T> {
     }
 }
 
+/// The `Date` header that the fake sends with the list of the folders, the first
+/// answer of a pull ([`FoldersApi::list_folders_timed`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DateHeader {
+    /// The server's own time, as a real server sends: the default.
+    Server,
+    /// None, as a server or a proxy that leaves it out.
+    Missing,
+    /// Always this time, as a cache that keeps an old answer.
+    Fixed(Timestamp),
+    /// The server's time, that many seconds later (or earlier, if negative): a
+    /// proxy whose clock is wrong.
+    Offset(i64),
+}
+
 /// How the server reads the `since` of a sync: the reference says "changed
 /// since then", and not whether a change of that very second is in the page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -669,6 +684,11 @@ impl FakeInstapaper {
     /// and the fractions add up.
     pub fn advance(&self, by: Duration) {
         self.server().shared.advance(by);
+    }
+
+    /// The `Date` that the list of the folders carries from now on.
+    pub fn set_date(&self, date: DateHeader) {
+        self.server().shared.set_date(date);
     }
 
     /// How the server reads `since`; a test of the pull should pass under
@@ -1123,6 +1143,15 @@ impl BookmarksApi for FakeInstapaper {
 impl FoldersApi for FakeInstapaper {
     fn list_folders(&self) -> impl Future<Output = Result<Vec<Folder>, ApiError>> + Send {
         deliver(self.answer(Call::ListFolders, |account| Ok(account.folders())))
+    }
+
+    /// The same call, with the `Date` of [`DateHeader`] as of the answer.
+    fn list_folders_timed(
+        &self,
+    ) -> impl Future<Output = Result<(Vec<Folder>, Option<Timestamp>), ApiError>> + Send {
+        let answer = self.answer(Call::ListFolders, |account| Ok(account.folders()));
+        let date = self.server().shared.date();
+        async move { deliver(answer).await.map(|folders| (folders, date)) }
     }
 
     fn create_folder(&self, title: &str) -> impl Future<Output = Result<Folder, ApiError>> + Send {

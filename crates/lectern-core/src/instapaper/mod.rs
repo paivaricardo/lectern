@@ -35,6 +35,8 @@ pub mod types;
 
 use std::future::Future;
 
+use jiff::Timestamp;
+
 pub use self::error::ApiError;
 use self::types::{
     Bookmark, BookmarkId, BookmarkPage, BookmarkTags, Folder, FolderId, FolderPosition, Highlight,
@@ -131,6 +133,19 @@ pub trait BookmarksApi: Send + Sync {
 pub trait FoldersApi: Send + Sync {
     /// `GET /folders`, in the user's order.
     fn list_folders(&self) -> impl Future<Output = Result<Vec<Folder>, ApiError>> + Send;
+
+    /// [`list_folders`](Self::list_folders), with the server's time: the `Date`
+    /// header of that answer, `None` when it has none or cannot be read.
+    ///
+    /// The pull asks the folders first in every cycle and takes from this time
+    /// where the next one reads from (`sync/pull.rs`, TAR-082): the computer's
+    /// clock may be far from the server's, and the server reads `since` by its
+    /// own. The default has no time, and the pull then uses the computer's.
+    fn list_folders_timed(
+        &self,
+    ) -> impl Future<Output = Result<(Vec<Folder>, Option<Timestamp>), ApiError>> + Send {
+        async move { Ok((self.list_folders().await?, None)) }
+    }
 
     /// `POST /folders`; a title the user already has is a 400.
     fn create_folder(&self, title: &str) -> impl Future<Output = Result<Folder, ApiError>> + Send;

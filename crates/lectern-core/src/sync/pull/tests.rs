@@ -9,7 +9,9 @@ use std::task::Poll;
 use std::time::Duration;
 
 use super::*;
-use crate::instapaper::fake::{Call, Endpoint, FakeInstapaper, NewBookmark, Since, Step};
+use crate::instapaper::fake::{
+    Call, DateHeader, Endpoint, FakeInstapaper, NewBookmark, Since, Step,
+};
 use crate::instapaper::types::{
     BookmarkPage, BookmarkTags, Folder, FolderId, FolderPosition, ListRequest, MoveTarget,
     ParseRequest, ParsedArticle, SaveRequest, SyncPage, Tag, TagId, TagRef, TagsRequest,
@@ -342,6 +344,29 @@ impl App {
             }
         })
         .await
+    }
+
+    /// Saves a page, which waits in the outbox, with the way to undo it.
+    async fn save_to_undo(&self, url: &'static str) -> Result<outbox::Unsave, LibraryError> {
+        self.act(move |transaction, now| {
+            let mut item = NewItem::new(Origin::Url, Residence::Local, now);
+            item.url = Some(url.to_owned());
+            match outbox::save(transaction, &item, false, now, None)? {
+                outbox::Saved::New { undo, .. } => Ok(undo),
+                outbox::Saved::Already { .. } => Err(LibraryError::Duplicate),
+            }
+        })
+        .await
+    }
+
+    /// Undoes a save, the push after it included: what the user does and what
+    /// reaches Instapaper.
+    async fn undo_save(&self, undo: outbox::Unsave) -> Result<outbox::Unsaved, SyncError> {
+        let undone = self
+            .act(move |transaction, now| outbox::undo_save(transaction, &undo, now))
+            .await?;
+        self.push().await?;
+        Ok(undone)
     }
 
     /// Sends what waits.
@@ -752,6 +777,13 @@ impl FoldersApi for Server<'_> {
         (self.folders)(self.app.fake.list_folders().await?)
     }
 
+    /// What the pull asks for: the same request, with the fake's `Date`.
+    async fn list_folders_timed(&self) -> Result<(Vec<Folder>, Option<Timestamp>), ApiError> {
+        self.arrive().await;
+        let (folders, date) = self.app.fake.list_folders_timed().await?;
+        Ok(((self.folders)(folders)?, date))
+    }
+
     as_the_fake! {
         create_folder(title: &str) -> Folder;
         delete_folder(id: FolderId) -> ();
@@ -1047,6 +1079,245 @@ async fn a_change_between_two_pages_comes_in_the_next_cycle() -> TestResult {
     Ok(())
 }
 
+/// A day, in seconds, for a clock that is wrong by that much.
+const DAY: i64 = 86_400;
+
+/// The clock of the computer is `skew` seconds off the server's, and the
+/// server tells its own time in the `Date` of its first answer. Every change
+/// that another app makes, between two cycles and in the middle of one, comes.
+async fn nothing_is_lost_with_a_clock_off_by(skew: i64) -> TestResult {
+    let app = App::new().await?;
+    let seeds = seed(&app.fake);
+    let first = app.fake.now().as_second();
+    app.pull_skewed(&app.fake, SMALL, skew).await?;
+
+    // The next `since` is the server's time at the start, less five minutes;
+    // the time of the pull is the computer's, which is what the outbox reads.
+    assert_eq!(app.since().await?, Some(first - 300));
+    assert_eq!(
+        app.number("SELECT pulled_at FROM sync_state").await?,
+        Some(first + skew)
+    );
+    app.check().await?;
+
+    // A minute after the cycle began, and more changes than a page holds.
+    app.fake.advance(MINUTE);
+    let other = app.fake.other_app();
+    drop(other.unlike_bookmark(seeds[7]));
+    // More than a page of changes, none of which asks for a complete pull.
+    for seed in &seeds[..4] {
+        drop(other.like_bookmark(*seed));
+    }
+    drop(other.move_bookmark(seeds[5], MoveTarget::Archive));
+    app.fake.advance(MINUTE);
+    let second = app.fake.now().as_second();
+    app.fake.clear_calls();
+    // The second page of the cycle: another app likes a bookmark that the
+    // first page already passed.
+    app.fake.before_next(Endpoint::SyncBookmarks, |_| {});
+    app.fake.before_next(Endpoint::SyncBookmarks, move |other| {
+        drop(other.like_bookmark(seeds[4]));
+    });
+    app.pull_skewed(&app.fake, SMALL, skew).await?;
+    // The first cycle's `since`, not a complete pull: the clock of the server
+    // decided that, and not the computer's.
+    assert_eq!(pages(&app.fake)[0].0, first - 300);
+    assert_eq!(app.since().await?, Some(second - 300));
+
+    app.fake.advance(10 * MINUTE);
+    app.pull_skewed(&app.fake, SMALL, skew).await?;
+    assert!(app.item(seeds[4]).await?.liked, "{skew}");
+    app.check().await
+}
+
+#[tokio::test]
+async fn a_clock_a_day_ahead_loses_no_change() -> TestResult {
+    nothing_is_lost_with_a_clock_off_by(DAY).await
+}
+
+#[tokio::test]
+async fn a_clock_a_day_behind_loses_no_change_and_asks_for_no_more_than_it_needs() -> TestResult {
+    nothing_is_lost_with_a_clock_off_by(-DAY).await
+}
+
+#[tokio::test]
+async fn a_clock_just_over_the_margin_loses_no_change() -> TestResult {
+    nothing_is_lost_with_a_clock_off_by(10 * 60).await?;
+    nothing_is_lost_with_a_clock_off_by(-10 * 60).await
+}
+
+/// Without the header, or with one that cannot be read, the computer's time
+/// holds, as it did: with it ten minutes ahead, a change in the five minutes
+/// after the start is lost, and only a complete pull brings it.
+#[tokio::test]
+async fn without_a_date_the_clock_of_the_computer_holds() -> TestResult {
+    for date in [
+        DateHeader::Missing,
+        // Before the epoch, or so near that `since` would be under 1.
+        DateHeader::Fixed(Timestamp::UNIX_EPOCH),
+        DateHeader::Fixed(Timestamp::from_second(200)?),
+        DateHeader::Fixed(Timestamp::from_second(300)?),
+        DateHeader::Fixed(Timestamp::MIN),
+    ] {
+        let app = App::new().await?;
+        app.fake.set_date(date);
+        let seeds = seed(&app.fake);
+        let first = app.fake.now().as_second();
+        app.pull_skewed(&app.fake, SMALL, 600).await?;
+        assert_eq!(app.since().await?, Some(first + 300), "{date:?}");
+
+        app.fake.advance(MINUTE);
+        drop(app.fake.other_app().like_bookmark(seeds[0]));
+        app.fake.advance(10 * MINUTE);
+        app.pull_skewed(&app.fake, SMALL, 600).await?;
+        assert!(!app.item(seeds[0]).await?.liked, "lost, as it is known to");
+
+        app.library
+            .call(|connection| account::request_complete_pull(connection))
+            .await?;
+        app.pull_skewed(&app.fake, SMALL, 600).await?;
+        assert!(app.item(seeds[0]).await?.liked);
+        app.check().await?;
+    }
+    Ok(())
+}
+
+/// The earliest time that is believed is the one whose `since` is the least that
+/// the API takes.
+#[tokio::test]
+async fn a_date_five_minutes_and_a_second_after_the_epoch_is_believed() -> TestResult {
+    let app = App::new().await?;
+    seed(&app.fake);
+    app.fake
+        .set_date(DateHeader::Fixed(Timestamp::from_second(301)?));
+    app.pull_skewed(&app.fake, SMALL, 600).await?;
+    assert_eq!(app.since().await?, Some(1));
+    Ok(())
+}
+
+/// A list of the folders that cannot be read has no `Date` to take: the cycle
+/// goes on by the computer's clock.
+#[tokio::test]
+async fn a_list_of_folders_that_fails_leaves_the_clock_of_the_computer() -> TestResult {
+    let app = App::new().await?;
+    seed(&app.fake);
+    let first = app.fake.now().as_second();
+    app.fake
+        .fail_next_on(Endpoint::ListFolders, ApiError::InvalidResponse);
+    let report = app.pull_skewed(&app.fake, SMALL, 600).await?;
+    assert_eq!(report.end, Some(End::Whole));
+    assert_eq!(app.since().await?, Some(first + 300));
+    Ok(())
+}
+
+/// The time of the cycle is the one of its first answer: the server's clock
+/// may go on for hours while the pages come, and a change made meanwhile has a
+/// time after `since`.
+#[tokio::test]
+async fn the_time_of_the_cycle_is_the_one_of_its_first_answer() -> TestResult {
+    let app = App::new().await?;
+    let seeds = seed(&app.fake);
+    let first = app.fake.now().as_second();
+    app.fake.before_next(Endpoint::SyncBookmarks, |other| {
+        other.advance(Duration::from_hours(3));
+    });
+    app.pull().await?;
+    assert_eq!(app.since().await?, Some(first - 300));
+    drop(app.fake.other_app().like_bookmark(seeds[0]));
+    app.fake.advance(MINUTE);
+    app.pull().await?;
+    assert!(app.item(seeds[0]).await?.liked);
+    Ok(())
+}
+
+/// A proxy or a cache that sends an old answer: the `Date` is old, and `since`
+/// goes back with it, which costs a longer answer. It never goes forward.
+#[tokio::test]
+async fn an_old_date_moves_since_back_and_never_forward() -> TestResult {
+    let app = App::new().await?;
+    let seeds = seed(&app.fake);
+    let first = app.fake.now().as_second();
+    app.fake
+        .set_date(DateHeader::Fixed(Timestamp::from_second(first - 3_600)?));
+    app.pull().await?;
+    assert_eq!(app.since().await?, Some(first - 3_600 - 300));
+
+    // The same old answer again: `since` is not after it, and it is not a
+    // complete pull.
+    app.fake.advance(MINUTE);
+    drop(app.fake.other_app().like_bookmark(seeds[0]));
+    app.fake.clear_calls();
+    app.pull().await?;
+    assert_eq!(pages(&app.fake)[0].0, first - 3_600 - 300);
+    assert!(app.item(seeds[0]).await?.liked);
+
+    // A right answer after a right answer, then an old one: `since` was after
+    // that time, which may be of a clock that was wrong: a complete pull.
+    app.fake.set_date(DateHeader::Server);
+    app.fake.advance(10 * MINUTE);
+    app.pull().await?;
+    let right = app.since().await?;
+    assert_eq!(right, Some(app.fake.now().as_second() - 300));
+    app.fake.advance(MINUTE);
+    drop(app.fake.other_app().unlike_bookmark(seeds[0]));
+    app.fake
+        .set_date(DateHeader::Fixed(Timestamp::from_second(first - 7_200)?));
+    app.fake.clear_calls();
+    app.pull().await?;
+    assert_eq!(pages(&app.fake)[0].0, FIRST);
+    assert!(!app.item(seeds[0]).await?.liked);
+    assert_eq!(app.since().await?, Some(first - 7_200 - 300));
+    app.check().await
+}
+
+/// A `Date` years off, one way or the other: nothing is lost.
+#[tokio::test]
+async fn a_date_years_off_loses_nothing() -> TestResult {
+    let year = 365 * DAY;
+    // Years ahead: the `since` written is after any time to come, and the next
+    // cycle, by a right answer, takes it for the work of a wrong clock.
+    let app = App::new().await?;
+    let seeds = seed(&app.fake);
+    app.fake.set_date(DateHeader::Offset(year));
+    app.pull().await?;
+    assert!(app.since().await? > Some(app.fake.now().as_second() + year / 2));
+    app.fake.set_date(DateHeader::Server);
+    app.fake.advance(MINUTE);
+    drop(app.fake.other_app().like_bookmark(seeds[0]));
+    app.fake.advance(10 * MINUTE);
+    app.fake.clear_calls();
+    app.pull().await?;
+    assert_eq!(pages(&app.fake)[0].0, FIRST);
+    assert!(app.item(seeds[0]).await?.liked);
+    assert_eq!(app.since().await?, Some(app.fake.now().as_second() - 300));
+    // No header for the next one: the computer's time is the right one.
+    app.fake.set_date(DateHeader::Missing);
+    app.fake.advance(MINUTE);
+    drop(app.fake.other_app().unlike_bookmark(seeds[0]));
+    app.fake.advance(10 * MINUTE);
+    app.pull().await?;
+    app.check().await?;
+
+    // Years behind: every cycle reads a lot, and nothing less.
+    let app = App::new().await?;
+    let seeds = seed(&app.fake);
+    app.fake.set_date(DateHeader::Offset(-year));
+    app.pull().await?;
+    assert_eq!(
+        app.since().await?,
+        Some(app.fake.now().as_second() - year - 300)
+    );
+    app.fake.advance(MINUTE);
+    drop(app.fake.other_app().like_bookmark(seeds[0]));
+    app.fake.advance(10 * MINUTE);
+    let stored = app.since().await?;
+    app.fake.clear_calls();
+    app.pull().await?;
+    assert_eq!(Some(pages(&app.fake)[0].0), stored);
+    assert!(app.item(seeds[0]).await?.liked);
+    app.check().await
+}
+
 /// The clock of the computer is four minutes ahead: a change made on the
 /// server after the cycle has a time before the cycle's start.
 #[tokio::test]
@@ -1074,15 +1345,18 @@ async fn a_clock_that_is_ahead_loses_nothing() -> TestResult {
     Ok(())
 }
 
-/// The limit of the five minutes: the next `since` is the start of the cycle
-/// by the clock of the computer, less five minutes, and it is read by the
-/// server's. With a clock ten minutes ahead, it is five minutes after the
-/// server's start, and a change that the server takes in that time, after the
-/// page that would hold it, is older than the next `since`: no incremental
-/// cycle brings it. Only a complete pull does.
+/// The limit of the five minutes, for an answer with no `Date` (see
+/// `without_a_date_the_clock_of_the_computer_holds`): the next `since` is the
+/// start of the cycle by the clock of the computer, less five minutes, and it is
+/// read by the server's. With a clock ten minutes ahead, it is five minutes
+/// after the server's start, and a change that the server takes in that time,
+/// after the page that would hold it, is older than the next `since`: no
+/// incremental cycle brings it. Only a complete pull does.
 #[tokio::test]
-async fn a_clock_more_than_five_minutes_ahead_can_lose_a_change() -> TestResult {
+async fn a_clock_more_than_five_minutes_ahead_can_lose_a_change_if_the_server_says_no_time(
+) -> TestResult {
     let app = App::new().await?;
+    app.fake.set_date(DateHeader::Missing);
     let seeds = seed(&app.fake);
     let pull = || {
         let fake = app.fake.clone();
@@ -1116,6 +1390,8 @@ async fn a_clock_more_than_five_minutes_ahead_can_lose_a_change() -> TestResult 
 #[tokio::test]
 async fn a_since_in_the_future_asks_for_everything() -> TestResult {
     let app = App::new().await?;
+    // Written by the computer's clock, which is a year ahead.
+    app.fake.set_date(DateHeader::Missing);
     let seeds = seed(&app.fake);
     let fake = app.fake.clone();
     let year = Duration::from_hours(365 * 24);
@@ -1133,6 +1409,8 @@ async fn a_since_in_the_future_asks_for_everything() -> TestResult {
     app.fake.advance(MINUTE);
     drop(app.fake.other_app().like_bookmark(seeds[0]));
 
+    // The clock is put right, or the server tells its time: the same.
+    app.fake.set_date(DateHeader::Server);
     app.fake.clear_calls();
     app.pull().await?;
     assert_eq!(pages(&app.fake)[0].0, FIRST);
@@ -1820,6 +2098,39 @@ fn lost() -> Step {
     Step::LoseAnswer(ApiError::Network(RequestFailure::Timeout))
 }
 
+/// The cost that is accepted (the plan, item 4): an account that is really
+/// empty never has a pull that the outbox takes for the proof that a save with
+/// no answer did not land, so that save goes again after a day, and not after
+/// the next pull. Nothing is lost: the save makes the same bookmark.
+#[tokio::test]
+async fn with_an_empty_account_a_save_with_no_answer_waits_a_day_for_a_pull() -> TestResult {
+    let app = App::new().await?;
+    assert_eq!(app.pull().await?.end, Some(End::Whole));
+    let item = app.save(PAGE).await?;
+    let timeout = ApiError::Network(RequestFailure::Timeout);
+    app.fake
+        .script_on(Endpoint::SaveBookmark, [Step::Fail(timeout)]);
+    assert_eq!(app.push().await?.sent, 0);
+    assert_eq!(app.fake.calls_to(Endpoint::SaveBookmark).len(), 1);
+
+    // Every pull of an empty account is complete, comes to nothing and says no
+    // more than that.
+    app.fake.advance(Duration::from_hours(1));
+    assert_eq!(app.pull().await?.end, Some(End::Whole));
+    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+    assert_eq!(app.since().await?, Some(FIRST));
+    assert_eq!(app.push().await?.sent, 0);
+    assert_eq!(app.fake.calls_to(Endpoint::SaveBookmark).len(), 1);
+
+    app.fake.advance(Duration::from_hours(24));
+    assert_eq!(app.push().await?.sent, 1);
+    assert_eq!(app.fake.calls_to(Endpoint::SaveBookmark).len(), 2);
+    assert_eq!(app.items_of(PAGE).await?.len(), 1);
+    assert_eq!(app.items_of(PAGE).await?[0].0, item);
+    app.pull().await?;
+    app.check().await
+}
+
 /// A folder that was deleted here while nobody knew whether its creation had
 /// arrived has no id here, and the account has it by then: the pull passes it
 /// over by its title, or it would come back, and the delete would find it.
@@ -2475,11 +2786,133 @@ async fn a_tag_that_left_the_account_and_comes_back_with_an_undo_goes_in_the_nex
         assert_eq!(app.has(lonely).await?, undo.is_some(), "{case}");
         assert_eq!(app.since().await?.is_none(), undo.is_some(), "{case}");
         if undo.is_some() {
-            // The tag that the undo made again, in Lectern alone.
-            assert_eq!(app.tags(lonely).await?, ["lonely"], "{case}");
+            // The lists asked for a complete pull at once (the account lost a
+            // tag while a delete waited), so this cycle reads the bookmark too,
+            // and it takes the tag that the undo made again, in Lectern alone,
+            // away. The end asks for another all the same: nothing says that
+            // the undo did not come after the page.
+            assert_eq!(app.tags(lonely).await?, Vec::<String>::new(), "{case}");
             app.pull().await?;
             assert_eq!(app.tags(lonely).await?, Vec::<String>::new(), "{case}");
         }
+    }
+    Ok(())
+}
+
+/// The lists take a tag away with an article that waits for its delete, and the
+/// cycle does not end whole: an error, the future dropped, the switch off, a
+/// disconnect and a new connection. The undo then comes after, and the next pull
+/// brings nothing that tells the tag: it has to be complete, from the lists on.
+#[tokio::test]
+async fn a_tag_taken_by_the_lists_with_a_delete_that_waits_is_made_good_by_the_next_pull(
+) -> TestResult {
+    let stops = [
+        Stop::Error,
+        Stop::Dropped,
+        Stop::User(Meanwhile::TurnOff),
+        Stop::User(Meanwhile::Disconnect),
+    ];
+    for stop in stops {
+        let mut step = 2;
+        loop {
+            let app = App::new().await?;
+            let seeds = seed(&app.fake);
+            let lonely = seeds[8];
+            let request = TagsRequest {
+                add_tags: vec![TagRef::Name("lonely".to_owned())],
+                ..TagsRequest::default()
+            };
+            drop(app.fake.other_app().tag_bookmark(lonely, &request));
+            app.fake.advance(10 * MINUTE);
+            app.pull().await?;
+            app.fake.advance(10 * MINUTE);
+            let item = app.item(lonely).await?.id;
+            let deleted = app
+                .act(move |t, now| outbox::delete(t, item, now, Some(now + MINUTE)))
+                .await?;
+            // No bookmark changes with it.
+            let tag = app.fake.tags().into_iter().find(|tag| tag.name == "lonely");
+            drop(app.fake.remove_tag(tag.ok_or("no tag")?.id));
+            app.fake.advance(10 * MINUTE);
+            let before = app.since().await?;
+            assert!(before.is_some_and(|since| since > FIRST));
+
+            if !stop.at(step, &app).await? {
+                break;
+            }
+            let at = format!("{stop:?} at {step}");
+            let taken = app
+                .library
+                .call(|connection| {
+                    let lists = tags::list(connection)?;
+                    Ok(!lists.iter().any(|count| count.tag.name == "lonely"))
+                })
+                .await?;
+            // The lists were stored: the tag went with the article, and the next
+            // cycle is complete. A cycle stopped before them changed nothing.
+            if taken && stop != Stop::Dropped {
+                assert_eq!(app.since().await?, Some(FIRST), "{at}");
+            } else if taken {
+                // A future dropped after the end of the cycle: it is whole.
+                assert_ne!(app.since().await?, before, "{at}");
+            } else {
+                assert_eq!(app.since().await?, before, "{at}");
+            }
+
+            app.fake.advance(MINUTE);
+            app.connect().await?;
+            app.act(move |t, now| outbox::undo_delete(t, &deleted, now))
+                .await?;
+            let report = app.pull().await?;
+            assert_eq!(report.end, Some(End::Whole), "{at}");
+            assert_eq!(app.tags(lonely).await?, Vec::<String>::new(), "{at}");
+            // But for the tag that nothing of the account holds (a known gap).
+            let gap = app.the_tags_that_are_not_of_the_account().await?;
+            let mut here = app.everything().await?;
+            here.retain(|line| !gap.contains(line));
+            assert_eq!(here, account(&app.fake), "{at}");
+            step += 1;
+        }
+        // The two lists, the page, and the end.
+        assert!(step >= 4, "{stop:?}: {step} steps");
+    }
+    Ok(())
+}
+
+/// The lists ask for the complete pull when they take a tag away and a delete
+/// waits, whichever article it is: nothing tells whose tag it was. A tag that
+/// goes with nothing waiting, and a tag that is only renamed, ask for nothing.
+#[tokio::test]
+async fn a_tag_that_goes_or_is_renamed_asks_for_a_complete_pull_only_if_a_delete_waits(
+) -> TestResult {
+    for (waits, renamed) in [(false, false), (true, false), (true, true), (false, true)] {
+        let app = App::new().await?;
+        let seeds = seed(&app.fake);
+        let tag = app.fake.add_tag("extra");
+        app.pull().await?;
+        assert!(app.tags(seeds[0]).await?.is_empty());
+        app.fake.advance(10 * MINUTE);
+        if waits {
+            let item = app.item(seeds[0]).await?.id;
+            app.act(move |t, now| outbox::delete(t, item, now, Some(now + MINUTE)))
+                .await?;
+        }
+        if renamed {
+            drop(app.fake.other_app().rename_tag(tag, "renamed"));
+        } else {
+            drop(app.fake.remove_tag(tag));
+        }
+        app.fake.clear_calls();
+        let report = app.pull().await?;
+        let case = format!("a delete waits {waits}, renamed {renamed}");
+        let changes = if renamed {
+            report.tags.changed
+        } else {
+            report.tags.removed
+        };
+        assert_eq!(changes, 1, "{case}");
+        let complete = pages(&app.fake)[0].0 == FIRST;
+        assert_eq!(complete, waits && !renamed, "{case}");
     }
     Ok(())
 }
@@ -2787,6 +3220,149 @@ async fn a_count_that_is_wrong_by_another_number_every_time_is_whole_after_a_day
     let report = app.pull_paged(&servers[0], HUNDRED).await?;
     assert_eq!((report.end, report.missing), (Some(End::Whole), 200));
     assert_eq!(app.number("SELECT missing_at FROM sync_state").await?, None);
+    Ok(())
+}
+
+/// Whether the account has a bookmark of this address.
+fn on_the_account(fake: &FakeInstapaper, url: &str) -> bool {
+    fake.bookmarks()
+        .iter()
+        .any(|bookmark| bookmark.url.as_deref() == Some(url))
+}
+
+/// The answer was cut, and the day made it whole, but the bookmarks that it
+/// hid are not in the library: the proof of a whole pull is not given. The user
+/// saves the address of one of them, Instapaper answers with the old bookmark,
+/// and the undo of that save would delete it from the account for good.
+#[tokio::test]
+async fn a_cut_taken_for_whole_by_the_day_is_no_proof_for_the_undo_of_a_save() -> TestResult {
+    const HIDDEN: &str = "https://example.com/0";
+    // Two hundred of 300 missing: more than a few. The oldest are the hidden.
+    let app = App::new().await?;
+    crowded(&app, 300);
+    let mut server = Server::new(&app);
+    server.pages = keep::<100>;
+    assert_eq!(app.pull_paged(&server, HUNDRED).await?.end, Some(End::Cut));
+    app.fake.advance(Duration::from_hours(25));
+    let report = app.pull_paged(&server, HUNDRED).await?;
+    assert_eq!((report.end, report.missing), (Some(End::Whole), 200));
+    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+
+    let undo = app.save_to_undo(HIDDEN).await?;
+    app.push().await?;
+    assert_eq!(app.undo_save(undo).await?, outbox::Unsaved::Kept);
+    assert!(
+        on_the_account(&app.fake, HIDDEN),
+        "deleted from the account"
+    );
+
+    // The next pulls, which are whole and miss nothing, do not bring it back:
+    // what the cut hid is behind their `since`. They are no proof either.
+    app.fake.advance(Duration::from_hours(1));
+    let good = Server::new(&app);
+    assert_eq!(app.pull_from(&good).await?.end, Some(End::Whole));
+    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+    assert!(!app.has(BookmarkId(2)).await?);
+
+    // A complete pull that is read to its end gives it back.
+    app.library
+        .call(|connection| account::request_complete_pull(connection))
+        .await?;
+    assert_eq!(app.pull_paged(&good, HUNDRED).await?.end, Some(End::Whole));
+    assert!(app
+        .number("SELECT pulled_at FROM sync_state")
+        .await?
+        .is_some());
+    app.check().await?;
+    let new = "https://example.com/new";
+    let undo = app.save_to_undo(new).await?;
+    app.push().await?;
+    assert!(on_the_account(&app.fake, new));
+    assert_eq!(app.undo_save(undo).await?, outbox::Unsaved::Gone);
+    assert!(!on_the_account(&app.fake, new));
+    Ok(())
+}
+
+/// The same, with a whole pull before the cut: its `pulled_at` is cleared, and
+/// the pulls that come after, from a `since` that is past what the cut hid, do
+/// not write it again.
+#[tokio::test]
+async fn a_whole_pull_before_the_cut_is_no_proof_after_it() -> TestResult {
+    const HIDDEN: &str = "https://example.com/900";
+    let app = App::new().await?;
+    seed(&app.fake);
+    let good = Server::new(&app);
+    assert_eq!(app.pull_from(&good).await?.end, Some(End::Whole));
+    assert!(app
+        .number("SELECT pulled_at FROM sync_state")
+        .await?
+        .is_some());
+
+    // Four new bookmarks that another app made, and an answer without them.
+    for number in 900..904 {
+        app.fake.advance(MINUTE);
+        let url = format!("https://example.com/{number}");
+        app.fake.other_app().add_bookmark(NewBookmark::url(url));
+    }
+    app.fake.advance(10 * MINUTE);
+    let mut server = Server::new(&app);
+    server.pages = |request, mut all| {
+        all.bookmarks.clear();
+        Ok(page(request, all))
+    };
+    assert_eq!(app.pull_from(&server).await?.end, Some(End::Cut));
+    app.fake.advance(Duration::from_hours(25));
+    let report = app.pull_from(&server).await?;
+    assert_eq!((report.end, report.missing), (Some(End::Whole), 4));
+    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+
+    app.fake.advance(Duration::from_hours(1));
+    assert_eq!(app.pull_from(&good).await?.end, Some(End::Whole));
+    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+
+    let undo = app.save_to_undo(HIDDEN).await?;
+    app.push().await?;
+    assert_eq!(app.undo_save(undo).await?, outbox::Unsaved::Kept);
+    assert!(
+        on_the_account(&app.fake, HIDDEN),
+        "deleted from the account"
+    );
+    Ok(())
+}
+
+/// A pull that goes on from a `since` moves the time of the last pull, when
+/// there is one: it is the proof that the library is the account as of then.
+#[tokio::test]
+async fn an_incremental_pull_moves_the_time_of_the_last_pull() -> TestResult {
+    let app = App::new().await?;
+    seed(&app.fake);
+    app.pull().await?;
+    let first = app.number("SELECT pulled_at FROM sync_state").await?;
+    assert_eq!(first, Some(app.fake.now().as_second()));
+    app.fake.advance(Duration::from_hours(1));
+    app.pull().await?;
+    assert_ne!(pages(&app.fake).last().map(|page| page.0), Some(FIRST));
+    let second = app.number("SELECT pulled_at FROM sync_state").await?;
+    assert_eq!(second, Some(app.fake.now().as_second()));
+    Ok(())
+}
+
+/// A few missing, twice in a row, is the count that is wrong by a number: the
+/// pull is whole and is the proof, as before.
+#[tokio::test]
+async fn a_few_missing_are_still_a_proof() -> TestResult {
+    let app = App::new().await?;
+    crowded(&app, 300);
+    let mut server = Server::new(&app);
+    server.pages = keep::<297>;
+    assert_eq!(app.pull_paged(&server, HUNDRED).await?.end, Some(End::Cut));
+    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+    let report = app.pull_paged(&server, HUNDRED).await?;
+    assert_eq!((report.end, report.missing), (Some(End::Whole), 3));
+    assert!(app
+        .number("SELECT pulled_at FROM sync_state")
+        .await?
+        .is_some());
     Ok(())
 }
 
@@ -4145,17 +4721,49 @@ async fn cycle_of(
         told.push(format!("undo at {at}"));
         server.deleting = Some((at, Deleting::Undo(Arc::new(undo))));
     }
-    // Only a clock that is ahead by a few minutes or by far more than the
-    // history lasts, and for one cycle: the design loses the changes made
+    // The clock of the computer is off from the server's by as much as it
+    // likes when the server tells its time, which is what the cycle goes by. When
+    // it does not, only a clock that is ahead by a few minutes or by far more than
+    // the history lasts, and for one cycle: the design loses the changes made
     // meanwhile if it is ahead by more than the skew and the next cycle reads
     // from what it wrote.
-    let skew: i64 = match dice.roll(10) {
+    let mut skew: i64 = match dice.roll(10) {
         0 => -60 * i64::try_from(1 + dice.roll(30)).unwrap_or(1),
         1 => -3 * 86_400,
         2 => 60 * i64::try_from(1 + dice.roll(4)).unwrap_or(1),
         3 => 365 * 86_400,
         _ => 0,
     };
+    // The server's own clock, which is not the computer's whatever the skew: a
+    // `Date` that is right, left out, a proxy's that is a little late or a little
+    // early, a cache's that is hours old, or one that is a year ahead, which the
+    // next cycle takes for the work of a clock that was wrong and reads
+    // everything again. Not one that is hours ahead: no cycle can tell it. It
+    // rolls its own dice, so that the histories that the others make stay as
+    // they were.
+    let mut clocks = Dice(dice.0.rotate_left(17) ^ 0x2545_F491_4F6C_DD1D);
+    let now = app.fake.now().as_second();
+    let date = match clocks.roll(10) {
+        0 => DateHeader::Missing,
+        1 => DateHeader::Offset(-60 * i64::try_from(1 + clocks.roll(30)).unwrap_or(1)),
+        2 => DateHeader::Offset(60 * i64::try_from(1 + clocks.roll(4)).unwrap_or(1)),
+        3 => DateHeader::Offset(365 * 86_400),
+        4 => {
+            let old = now - 3_600 * i64::try_from(1 + clocks.roll(3)).unwrap_or(1);
+            DateHeader::Fixed(Timestamp::from_second(old).unwrap_or(Timestamp::UNIX_EPOCH))
+        }
+        _ => DateHeader::Server,
+    };
+    // With a `Date`, the computer's clock may be off by anything, in either
+    // direction: minutes, hours, days.
+    if date != DateHeader::Missing && clocks.roll(3) == 0 {
+        let off = 60 * i64::try_from(10 + clocks.roll(2_870)).unwrap_or(10);
+        skew = if clocks.roll(2) == 0 { off } else { -off };
+    }
+    app.fake.set_date(date);
+    if date != DateHeader::Server {
+        told.push(format!("date {date:?}"));
+    }
     if skew != 0 {
         told.push(format!("clock {skew}"));
     }
@@ -4218,6 +4826,7 @@ async fn live(dice: &mut Dice, turns: u32, log: &mut Vec<String>) -> TestResult 
             .advance(Duration::from_secs([1, 1, 20, 300, 30_000][dice.roll(5)]));
     }
     app.fake.clear_failures();
+    app.fake.set_date(DateHeader::Server);
     log.push("the end".to_owned());
     for _ in 0..40 {
         app.fake.advance(Duration::from_hours(7));

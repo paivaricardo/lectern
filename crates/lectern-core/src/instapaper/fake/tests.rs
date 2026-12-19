@@ -22,6 +22,11 @@ fn at(seconds: i64) -> Result<Timestamp, jiff::Error> {
     Timestamp::from_second(START + seconds)
 }
 
+/// The `Date` of the answer that lists the folders.
+async fn date(fake: &FakeInstapaper) -> Result<Option<Timestamp>, ApiError> {
+    fake.list_folders_timed().await.map(|(_, date)| date)
+}
+
 fn list(section: Section) -> ListRequest {
     ListRequest {
         section,
@@ -283,6 +288,34 @@ fn the_clock_moves_only_when_the_test_moves_it() -> TestResult {
     assert_eq!(fake.now(), at(91)?);
     fake.set_now(Timestamp::new(START + 7, 999_999_999)?);
     assert_eq!(fake.now(), at(7)?);
+    Ok(())
+}
+
+/// The list of the folders, the first answer of a pull, carries the server's
+/// `Date`; a test may leave it out, freeze it or move it.
+#[tokio::test]
+async fn the_list_of_the_folders_carries_a_date_that_a_test_can_change() -> TestResult {
+    let fake = FakeInstapaper::new();
+    fake.add_folder("Recipes");
+    assert_eq!(date(&fake).await, Ok(Some(at(0)?)));
+
+    fake.advance(Duration::from_secs(90));
+    assert_eq!(date(&fake).await, Ok(Some(at(90)?)));
+
+    fake.set_date(DateHeader::Missing);
+    assert_eq!(date(&fake).await, Ok(None));
+
+    fake.set_date(DateHeader::Fixed(at(-3_600)?));
+    fake.advance(Duration::from_secs(60));
+    assert_eq!(date(&fake).await, Ok(Some(at(-3_600)?)));
+
+    fake.set_date(DateHeader::Offset(-7_200));
+    assert_eq!(date(&fake).await, Ok(Some(at(150 - 7_200)?)));
+
+    fake.set_date(DateHeader::Server);
+    let (folders, date) = fake.list_folders_timed().await?;
+    assert_eq!((folders.len(), date), (1, Some(at(150)?)));
+    assert_eq!(fake.calls_to(Endpoint::ListFolders).len(), 6);
     Ok(())
 }
 
