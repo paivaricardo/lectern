@@ -26,7 +26,8 @@
 //!
 //! Known limit: Instapaper does not say whether a save made the bookmark or
 //! found it there. One that another app saved between the last pull and the
-//! save from here is taken for ours, and the undo of the save deletes it.
+//! moment the save leaves here, which may be days later without a network, is
+//! taken for ours, and the undo of the save deletes it.
 
 use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, Transaction};
@@ -86,8 +87,17 @@ impl Kept {
 
 /// The undo of a [`save`](super::save) that made a new article. Only a save
 /// gives one, so an article that was there before it is never deleted.
+///
+/// It keeps whether the library was known to hold all that the account has when
+/// the article was saved ([`proved`]): what the save answers with, a bookmark
+/// that it made or one that was there already, is told by that and not by what
+/// the library knows when the undo comes, which may be weeks later or after a
+/// pull that has since come.
 #[derive(Debug, PartialEq, Eq)]
-pub struct Unsave(ItemId);
+pub struct Unsave {
+    item: ItemId,
+    proved: bool,
+}
 
 /// What came of an [`undo_save`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,14 +105,15 @@ pub enum Unsaved {
     /// The article is gone.
     Gone,
     /// It stays: it may have been on Instapaper before the save. Either it
-    /// became one with an article that was already here, or no whole pull has
-    /// ended yet, and nobody knows.
+    /// became one with an article that was already here, or the library was not
+    /// known to hold all that the account has when it was saved, and nobody
+    /// knows.
     Kept,
 }
 
 impl Unsave {
-    pub(super) fn of(item: ItemId) -> Self {
-        Self(item)
+    pub(super) fn of(item: ItemId, proved: bool) -> Self {
+        Self { item, proved }
     }
 }
 
@@ -113,7 +124,7 @@ pub fn undo_save(
     undo: &Unsave,
     now: Timestamp,
 ) -> Result<Unsaved, LibraryError> {
-    let item = match items::get(transaction, undo.0) {
+    let item = match items::get(transaction, undo.item) {
         Ok(item) => item,
         Err(LibraryError::NotFound) => return Ok(Unsaved::Kept),
         Err(error) => return Err(error),
@@ -121,26 +132,33 @@ pub fn undo_save(
     let never_sent = item.residence == Residence::Local
         || (item.remote_id.is_none()
             && queue::save_of(transaction, item.id)?.is_none_or(|save| save.sent_at.is_none()));
-    if !never_sent && last_proof(transaction)?.is_none() {
+    if !never_sent && !undo.proved {
         return Ok(Unsaved::Kept);
     }
     delete(transaction, item.id, now, None)?;
     Ok(Unsaved::Gone)
 }
 
-/// When the library was last known to hold all that the account has: what a
-/// whole pull that was read to its end, or one that missed a few at most, tells.
-/// Not the time of the last pull ([`last_pull`](super::push::last_pull)), which
-/// every whole pull writes.
-fn last_proof(connection: &Connection) -> Result<Option<i64>, LibraryError> {
-    Ok(connection
+/// How old the proof may be for a save to count on it: the interval of the sync
+/// goes up to a day, and a pull that is late or fails once does not take it away.
+const PROOF_LASTS: i64 = 2 * 24 * 3_600;
+
+/// Whether the library is known to hold all that the account has, at `now`: a
+/// whole pull read to its end, or missing a few at most, ended not long ago
+/// (`sync_state.known_at`, which every such pull moves). Not the time of the last
+/// pull ([`last_pull`](super::push::last_pull)), which every whole pull writes.
+/// With the app closed or the account disconnected for weeks, a bookmark that
+/// another app made may be on the account and not here.
+pub(super) fn proved(connection: &Connection, now: Timestamp) -> Result<bool, LibraryError> {
+    let known: Option<i64> = connection
         .query_row(
             "SELECT known_at FROM sync_state WHERE service = 'instapaper'",
             [],
             |row| row.get(0),
         )
         .optional()?
-        .flatten())
+        .flatten();
+    Ok(known.is_some_and(|known| (0..PROOF_LASTS).contains(&(now.as_second() - known))))
 }
 
 // --- Deleting an article ----------------------------------------------------

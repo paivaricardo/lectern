@@ -97,6 +97,13 @@ impl App {
         Ok(())
     }
 
+    /// When the library was last known to hold all that the account has.
+    async fn known_at(&self) -> TestResult<Option<i64>> {
+        Ok(self
+            .act(|t, _| Ok(t.query_row("SELECT known_at FROM sync_state", [], |row| row.get(0))?))
+            .await?)
+    }
+
     fn advance(&self, seconds: u64) {
         self.server.advance(Duration::from_secs(seconds));
     }

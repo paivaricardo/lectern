@@ -241,7 +241,8 @@ CREATE TABLE sync_state (
     pulled_at  INTEGER,
     -- When the library was last known to hold all that the account has, which
     -- is what the undo of a save needs to tell a bookmark that the save made
-    -- from one that was there (TAR-082); only that undo reads it. A whole pull
+    -- from one that was there (TAR-082): a save reads it when it is made, and
+    -- counts on it if it is less than two days old. A whole pull
     -- writes it, but one that came to nothing, and one that was cut and taken
     -- for whole with more than a few missing, which clears it; a pull from a
     -- `since` only moves it when it is there. NULL before a proof, and when the

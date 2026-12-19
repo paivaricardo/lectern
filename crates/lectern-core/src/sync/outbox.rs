@@ -472,7 +472,7 @@ fn store(
     }
     Ok(Saved::New {
         item: id,
-        undo: Unsave::of(id),
+        undo: Unsave::of(id, undo::proved(transaction, now)?),
     })
 }
 

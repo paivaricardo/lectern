@@ -260,15 +260,111 @@ async fn a_save_taken_back_before_any_whole_pull_may_be_of_a_page_that_was_there
     Ok(())
 }
 
+/// The older bookmark of the page, which the save finds and answers with, is
+/// still in the account after the undo: the proof that the library holds all that
+/// the account has is fixed when the article is saved (TAR-082).
+async fn an_older_bookmark_survives_the_undo(app: &App, undo: Unsave) -> TestResult {
+    app.push_all().await?;
+    assert_eq!(app.undo_a_save(undo).await?, Unsaved::Kept);
+    app.push_all().await?;
+    assert!(app.bookmark(PAGE).is_some());
+    assert_eq!(app.queue().await?, [""; 0]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_save_after_weeks_with_the_app_closed_is_kept_by_its_undo() -> TestResult {
+    let app = App::new().await?;
+    app.server.add_bookmark(NewBookmark::url(PAGE));
+    app.advance(21 * 24 * 3_600);
+    let (_, undo) = app.save(PAGE).await?;
+    an_older_bookmark_survives_the_undo(&app, undo).await
+}
+
+#[tokio::test]
+async fn a_save_after_weeks_disconnected_is_kept_by_its_undo() -> TestResult {
+    let app = App::new().await?;
+    account::disconnect(&app.library).await?;
+    app.advance(21 * 24 * 3_600);
+    app.server.add_bookmark(NewBookmark::url(PAGE));
+    app.connect().await?;
+    let (_, undo) = app.save(PAGE).await?;
+    an_older_bookmark_survives_the_undo(&app, undo).await
+}
+
+#[tokio::test]
+async fn a_save_out_before_the_first_pull_is_kept_by_its_undo_also_after_that_pull() -> TestResult {
+    for pulled in [false, true] {
+        let app = App::unpulled().await?;
+        app.server.add_bookmark(NewBookmark::url(PAGE));
+        let (_, undo) = app.save(PAGE).await?;
+        app.push_all().await?;
+        if pulled {
+            // The pull ends whole, and is the proof for the next saves.
+            app.pull().await?;
+            assert!(app.known_at().await?.is_some());
+        }
+        assert_eq!(
+            app.undo_a_save(undo).await?,
+            Unsaved::Kept,
+            "pulled: {pulled}"
+        );
+        app.push_all().await?;
+        assert!(app.bookmark(PAGE).is_some(), "pulled: {pulled}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_save_after_a_pull_with_a_proof_is_taken_back_again() -> TestResult {
+    // The proof was lost for weeks, a pull gives it back, and the next save
+    // counts on it. The proof moves with every pull: two days is the age that
+    // it may have, and the interval of the sync goes up to one day.
+    let app = App::new().await?;
+    app.advance(21 * 24 * 3_600);
+    let (_, undo) = app.save("https://example.org/before").await?;
+    app.push_all().await?;
+    assert_eq!(app.undo_a_save(undo).await?, Unsaved::Kept);
+    app.pull().await?;
+    app.advance(24 * 3_600);
+    let (_, undo) = app.save(PAGE).await?;
+    app.push_all().await?;
+    assert_eq!(app.undo_a_save(undo).await?, Unsaved::Gone);
+    app.push_all().await?;
+    assert!(app.bookmark(PAGE).is_none());
+
+    // At the edge: a proof of a day and a half is a proof, one of two days is not.
+    for (age, undone) in [(47 * 3_600, Unsaved::Gone), (48 * 3_600, Unsaved::Kept)] {
+        let app = App::new().await?;
+        app.advance(age);
+        let (_, undo) = app.save(PAGE).await?;
+        app.push_all().await?;
+        assert_eq!(app.undo_a_save(undo).await?, undone, "age {age}");
+    }
+
+    // A proof from the future was written by a clock that has been put right.
+    let app = App::new().await?;
+    app.act(|t, now| {
+        let later = now.as_second() + 3_600;
+        t.execute("UPDATE sync_state SET known_at = ?1", [later])?;
+        Ok(())
+    })
+    .await?;
+    let (_, undo) = app.save(PAGE).await?;
+    app.push_all().await?;
+    assert_eq!(app.undo_a_save(undo).await?, Unsaved::Kept);
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_save_taken_back_twice_changes_nothing_the_second_time() -> TestResult {
     let app = App::new().await?;
     let (item, _) = app.save(PAGE).await?;
     app.push_all().await?;
-    let first = app.undo_a_save(Unsave::of(item)).await?;
+    let first = app.undo_a_save(Unsave::of(item, true)).await?;
     assert_eq!(first, Unsaved::Gone);
     let before = app.dump().await?;
-    let second = app.undo_a_save(Unsave::of(item)).await?;
+    let second = app.undo_a_save(Unsave::of(item, true)).await?;
     assert_eq!(second, Unsaved::Kept);
     assert_eq!(app.dump().await?, before);
     Ok(())
