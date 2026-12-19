@@ -161,7 +161,7 @@ pub async fn set_sync(library: &Library, on: bool) -> Result<(), SyncError> {
 
 /// The account that the synced data of the library belongs to, connected or
 /// not.
-fn account(connection: &Connection) -> Result<Option<UserId>, LibraryError> {
+pub(super) fn account(connection: &Connection) -> Result<Option<UserId>, LibraryError> {
     let account = connection
         .query_row(
             "SELECT account_id FROM sync_state WHERE service = 'instapaper'",
@@ -591,7 +591,8 @@ fn take(
     }
     transaction.execute(
         "INSERT INTO sync_state (service, account_id) VALUES ('instapaper', ?1)
-         ON CONFLICT (service) DO UPDATE SET account_id = excluded.account_id",
+         ON CONFLICT (service) DO UPDATE
+         SET account_id = excluded.account_id, paused_until = NULL",
         [user.id],
     )?;
     INSTAPAPER_USERNAME.write(&transaction, &Some(user.username.clone()))?;
@@ -612,12 +613,17 @@ fn change_to(connection: &Connection, to: UserId) -> Result<Option<Change>, Libr
         to,
         username: INSTAPAPER_USERNAME.read(connection)?,
         articles: items::count_on_instapaper(connection)?,
-        // All of the queue, but for what was done to an article never sent:
-        // it stays as it is, so nothing of it is lost.
+        // What the old account would have got, but for what stays here: what
+        // was done to an article that has no bookmark (it stays as it is), the
+        // folders and the tags that were never created there (they stay, only
+        // in Lectern), and the save of an article that was deleted after it
+        // left, which its delete tells.
         changes: count(
             connection,
             "SELECT count(*) FROM outbox LEFT JOIN items ON items.id = outbox.item_id
-             WHERE items.id IS NULL OR items.remote_id IS NOT NULL",
+             WHERE outbox.action NOT IN ('create_folder', 'create_tag')
+               AND (items.remote_id IS NOT NULL
+                    OR (items.id IS NULL AND outbox.action NOT IN ('save', 'upload')))",
         )?,
     }))
 }
@@ -635,6 +641,35 @@ fn remove_account(transaction: &Transaction<'_>) -> Result<(), LibraryError> {
     transaction.execute(
         "UPDATE sync_state SET pulled_at = NULL WHERE service = 'instapaper'",
         [],
+    )?;
+    Ok(())
+}
+
+/// Until when a 429 asked Lectern to leave Instapaper alone, if it still does.
+/// A time further ahead than the longest wait is of a clock that was ahead and
+/// was corrected, and does not count; the next 429 writes it again.
+pub(super) fn paused_until(
+    connection: &Connection,
+    now: i64,
+    longest: i64,
+) -> Result<Option<i64>, LibraryError> {
+    let until: Option<i64> = connection
+        .query_row(
+            "SELECT paused_until FROM sync_state WHERE service = 'instapaper'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten();
+    Ok(until.filter(|until| *until > now && *until <= now.saturating_add(longest)))
+}
+
+/// Writes the time that a 429 asks Lectern to wait until. It belongs to the
+/// account: connecting or disconnecting clears it.
+pub(super) fn pause_until(connection: &Connection, until: i64) -> Result<(), LibraryError> {
+    connection.execute(
+        "UPDATE sync_state SET paused_until = ?1 WHERE service = 'instapaper'",
+        [until],
     )?;
     Ok(())
 }
@@ -663,6 +698,10 @@ pub fn request_complete_pull(connection: &Connection) -> Result<(), LibraryError
 pub async fn disconnect(library: &Library) -> Result<(), SyncError> {
     while_connected(library, |transaction| {
         let sync = INSTAPAPER_SYNC.read(transaction)?;
+        transaction.execute(
+            "UPDATE sync_state SET paused_until = NULL WHERE service = 'instapaper'",
+            [],
+        )?;
         INSTAPAPER_LINK.write(transaction, &InstapaperLink::Undoable { sync })?;
         INSTAPAPER_SYNC.write(transaction, &false)
     })
@@ -1001,7 +1040,7 @@ mod tests {
     ///
     /// Articles 1 and 2 are on Instapaper; 3 and 4 were never sent; 5 and 6
     /// are only in Lectern. Of the seven changes that wait, three are of the
-    /// articles never sent.
+    /// articles never sent, and one only creates a folder: three are lost.
     const LIBRARY: &str = "
         INSERT INTO folders (id, residence, remote_id, title, position) VALUES
             (1, 'instapaper', 71, 'Someday', 1),
@@ -1120,6 +1159,7 @@ mod tests {
             [[
                 Value::Text("instapaper".to_owned()),
                 Value::Integer(42),
+                Value::Null,
                 Value::Null,
                 Value::Null,
             ]]
@@ -1785,8 +1825,9 @@ mod tests {
             let question = app.ask().await?;
             assert_eq!(question.username(), Some("reader@example.com"));
             assert_eq!(question.articles(), 2);
-            // Of the seven that wait, three are of articles that stay.
-            assert_eq!(question.changes(), 4);
+            // Of the seven that wait, three are of articles that stay, and one
+            // creates a folder that stays.
+            assert_eq!(question.changes(), 3);
 
             // Cancel.
             drop(question);
@@ -1810,7 +1851,62 @@ mod tests {
         ] {
             let app = App::disconnected().await?;
             app.change(sql).await?;
-            assert_eq!(app.ask().await?.changes(), 4, "{sql}");
+            assert_eq!(app.ask().await?.changes(), 3, "{sql}");
+        }
+        Ok(())
+    }
+
+    /// What is made here is not lost: a folder or a tag that Instapaper never
+    /// got stays, only in Lectern. The save of an article that was deleted
+    /// after it left is told by its delete, which counts once.
+    #[tokio::test]
+    async fn only_what_the_old_account_would_have_got_is_a_lost_change() -> TestResult {
+        let cases = [
+            ("DELETE FROM outbox", 0),
+            (
+                "INSERT INTO outbox (action, created_at) VALUES ('create_tag', 107)",
+                3,
+            ),
+            (
+                "INSERT INTO outbox (action, created_at) VALUES ('create_folder', 107)",
+                3,
+            ),
+            (
+                "INSERT INTO outbox (action, created_at) VALUES ('delete_folder', 107)",
+                4,
+            ),
+            (
+                "INSERT INTO outbox (action, created_at) VALUES ('reorder_folders', 107)",
+                4,
+            ),
+            (
+                "INSERT INTO outbox (action, created_at) VALUES ('rename_tag', 107)",
+                4,
+            ),
+            // The article was deleted: its row has no item, and its delete says
+            // what became of it.
+            (
+                "INSERT INTO outbox (item_id, action, created_at, sent_at)
+                 VALUES (NULL, 'save', 107, 106)",
+                3,
+            ),
+            (
+                "INSERT INTO outbox (item_id, action, created_at, sent_at)
+                 VALUES (NULL, 'upload', 107, 106)",
+                3,
+            ),
+            // The article that was sent, and whose answer is not known, stays.
+            (
+                "UPDATE outbox SET sent_at = 106 WHERE id = 2;
+                 INSERT INTO outbox (item_id, action, created_at)
+                 VALUES (3, 'add_tag', 107)",
+                3,
+            ),
+        ];
+        for (sql, changes) in cases {
+            let app = App::disconnected().await?;
+            app.change(sql).await?;
+            assert_eq!(app.ask().await?.changes(), changes, "{sql}");
         }
         Ok(())
     }
@@ -1872,7 +1968,7 @@ mod tests {
             }
             assert_eq!(
                 text(&app, "SELECT * FROM sync_state").await?,
-                "instapaper|977||",
+                "instapaper|977|||",
                 "the next pull is a whole one"
             );
             assert_eq!(
@@ -1912,7 +2008,7 @@ mod tests {
             }
             assert_eq!(
                 text(&app, "SELECT * FROM sync_state").await?,
-                "instapaper|977||"
+                "instapaper|977|||"
             );
             assert_eq!(app.open().await?, Access::Token(Secret::new(OTHER_TOKEN)));
         }
@@ -1971,26 +2067,26 @@ mod tests {
             "INSERT INTO items (origin, residence, remote_id, saved_at)
              VALUES ('instapaper', 'instapaper', 503, 70)",
             3,
-            4,
+            3,
         ),
-        ("DELETE FROM items WHERE id = 2", 1, 4),
+        ("DELETE FROM items WHERE id = 2", 1, 3),
         // A change more, and one less.
         (
             "INSERT INTO outbox (item_id, remote_id, action, created_at)
              VALUES (2, 502, 'like', 107)",
             2,
-            5,
+            4,
         ),
-        ("DELETE FROM outbox WHERE id = 1", 2, 3),
+        ("DELETE FROM outbox WHERE id = 1", 2, 2),
         // An article never sent that was sent: it would leave now.
         (
             "UPDATE items SET remote_id = 504 WHERE id = 4;
              DELETE FROM outbox WHERE id = 7",
             3,
-            4,
+            3,
         ),
         // Another account, connected meanwhile.
-        ("UPDATE sync_state SET account_id = 43", 2, 4),
+        ("UPDATE sync_state SET account_id = 43", 2, 3),
     ];
 
     #[tokio::test]
@@ -2251,7 +2347,7 @@ mod tests {
             .await?;
         assert_eq!(
             text(&app, "SELECT * FROM sync_state").await?,
-            "instapaper|42||1060"
+            "instapaper|42|||1060"
         );
         // With no account, the first pull is a complete one anyway.
         let app = App::new().await?;

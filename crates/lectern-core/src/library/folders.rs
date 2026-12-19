@@ -139,6 +139,28 @@ pub fn delete(connection: &Connection, id: FolderId) -> Result<Folder, LibraryEr
     Ok(folder)
 }
 
+/// Puts back a folder that [`delete`] returned, as it was and with the id it
+/// had: no other can have taken it, since the ids are never used again. Its
+/// items stay where they are.
+///
+/// Its position may be another folder's by now: the caller puts the list in
+/// order ([`reorder`]). Never writes over a folder: [`LibraryError::Duplicate`]
+/// when one has the id, the title or the remote id.
+pub fn restore(connection: &Connection, folder: &Folder) -> Result<(), LibraryError> {
+    connection.execute(
+        "INSERT INTO folders (id, residence, remote_id, title, position)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![
+            folder.id,
+            folder.residence,
+            folder.remote_id,
+            folder.title,
+            folder.position
+        ],
+    )?;
+    Ok(())
+}
+
 /// Puts the folders of `order` in that order.
 ///
 /// The list may be older than the library, such as a screen drawn before a
@@ -547,6 +569,12 @@ mod tests {
             self.0.call(move |connection| delete(connection, id)).await
         }
 
+        async fn restore(&self, folder: Folder) -> Result<(), LibraryError> {
+            self.0
+                .call(move |connection| restore(connection, &folder))
+                .await
+        }
+
         async fn reorder(&self, order: Vec<FolderId>) -> Result<(), LibraryError> {
             self.0
                 .call(move |connection| {
@@ -828,6 +856,105 @@ mod tests {
         folders.delete(before[0].id).await?;
         folders.create("Fourth", Local).await?;
         assert_eq!(folders.titles().await?, ["Third", "Fourth"]);
+        Ok(())
+    }
+
+    // --- Restoring -----------------------------------------------------------
+
+    #[tokio::test]
+    async fn a_restored_folder_is_the_one_that_was_deleted() -> TestResult {
+        let folders = Folders::open().await?;
+        folders.create("First", Local).await?;
+        let work = folders.create("Work", Instapaper).await?;
+        folders.link(work.id, 70).await?;
+        folders.create("Last", Instapaper).await?;
+        let linked = folders.get(work.id).await?;
+        let item = folders.add_item(work.id, Instapaper, false).await?;
+
+        folders.delete(work.id).await?;
+        folders.restore(linked.clone()).await?;
+        assert_eq!(folders.get(work.id).await?, linked);
+        assert_eq!(folders.titles().await?, ["First", "Work", "Last"]);
+        // Its items do not come back with it: they are the caller's.
+        assert_eq!(folders.items().await?, [(item, None, false)]);
+
+        let local = folders.create("Home", Local).await?;
+        folders.delete(local.id).await?;
+        folders.restore(local.clone()).await?;
+        assert_eq!(folders.get(local.id).await?, local);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn the_id_of_a_deleted_folder_is_never_taken_by_another() -> TestResult {
+        let folders = Folders::open().await?;
+        let work = folders.create("Work", Instapaper).await?;
+        folders.delete(work.id).await?;
+        let home = folders.create("Home", Local).await?;
+        assert_ne!(home.id, work.id);
+
+        folders.restore(work.clone()).await?;
+        assert_eq!(folders.get(work.id).await?, work);
+        assert_eq!(folders.get(home.id).await?, home);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_restore_never_writes_over_a_folder() -> TestResult {
+        let folders = Folders::open().await?;
+        let work = folders.create("Work", Instapaper).await?;
+        folders.link(work.id, 70).await?;
+        let work = folders.get(work.id).await?;
+        let home = folders.create("Home", Instapaper).await?;
+        folders.add_item(work.id, Instapaper, false).await?;
+        let before = (folders.list().await?, folders.items().await?);
+
+        let cases = [
+            // The id, with another title.
+            Folder {
+                title: "Another".to_owned(),
+                ..work.clone()
+            },
+            // The title, in another case, with another id.
+            Folder {
+                id: FolderId(99),
+                title: "wORK".to_owned(),
+                remote_id: None,
+                ..work.clone()
+            },
+            // The remote id.
+            Folder {
+                id: FolderId(99),
+                title: "Elsewhere".to_owned(),
+                ..work.clone()
+            },
+            Folder {
+                id: home.id,
+                ..work
+            },
+        ];
+        for folder in cases {
+            assert_eq!(folders.restore(folder).await, Err(LibraryError::Duplicate));
+            assert_eq!((folders.list().await?, folders.items().await?), before);
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_restored_folder_keeps_its_number_even_if_another_has_it_now() -> TestResult {
+        let (folders, ids) = four().await?;
+        let second = folders.get(ids[1]).await?;
+        folders.delete(ids[1]).await?;
+        folders.restore(second.clone()).await?;
+        assert_eq!(folders.titles().await?, ["A", "B", "C", "D"]);
+
+        // A reorder numbers the others again, and one of them has its number.
+        folders.delete(ids[1]).await?;
+        folders.reorder(vec![ids[3], ids[2], ids[0]]).await?;
+        folders.restore(second.clone()).await?;
+        assert_eq!(folders.get(ids[1]).await?.position, second.position);
+        assert_eq!(folders.get(ids[2]).await?.position, second.position);
+        assert_eq!(folders.titles().await?, ["D", "B", "C", "A"]);
         Ok(())
     }
 

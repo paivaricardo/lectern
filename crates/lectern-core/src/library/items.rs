@@ -538,6 +538,44 @@ pub fn delete(connection: &Connection, id: ItemId) -> Result<(), LibraryError> {
     found(connection.execute("DELETE FROM items WHERE id = ?1", [id])?)
 }
 
+/// Puts back an item that was deleted, as it was and with the id it had: no
+/// other can have taken it, since the ids are never used again. Its tags, its
+/// content and its actions in the outbox are the caller's.
+///
+/// Never writes over an item: [`LibraryError::Duplicate`] when one has the id,
+/// or the bookmark. A folder is refused as in [`upsert`].
+pub fn restore(connection: &Connection, item: &Item) -> Result<(), LibraryError> {
+    check_folder(connection, item.residence, item.folder_id)?;
+    connection.execute(
+        "INSERT INTO items (
+             id, origin, residence, remote_id, url, domain, title, author, description,
+             image_url, folder_id, archived, liked, progress, progress_at, saved_at,
+             published_at
+         )
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+        params![
+            item.id,
+            item.origin,
+            item.residence,
+            item.remote_id,
+            item.url,
+            item.domain,
+            item.title,
+            item.author,
+            item.description,
+            item.image_url,
+            item.folder_id,
+            item.archived,
+            item.liked,
+            item.progress.map(|progress| progress.percentage),
+            item.progress.map(|progress| progress.timestamp.as_second()),
+            item.saved_at.as_second(),
+            item.published_at.map(Timestamp::as_second),
+        ],
+    )?;
+    Ok(())
+}
+
 /// How many items have a bookmark on Instapaper: those that [`detach_all`]
 /// deletes.
 pub fn count_on_instapaper(connection: &Connection) -> Result<u64, LibraryError> {
@@ -1914,6 +1952,140 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
         Ok(check_index(&connection)?)
     }
 
+    // --- Restoring -----------------------------------------------------------
+
+    #[test]
+    fn a_restored_item_is_the_one_that_was_deleted() -> TestResult {
+        let connection = library()?;
+        let items = [
+            bookmark(500),
+            NewItem::new(Origin::Document, Residence::Local, at(7)),
+            NewItem {
+                folder_id: Some(LOCAL_FOLDER),
+                ..saved_url("https://example.org/only-here", 30)
+            },
+        ];
+        for item in items {
+            let id = store(&connection, &item)?;
+            let before = get(&connection, id)?;
+            delete(&connection, id)?;
+            assert_eq!(get(&connection, id), Err(LibraryError::NotFound));
+            restore(&connection, &before)?;
+            assert_eq!(get(&connection, id)?, before);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn the_id_of_a_deleted_item_is_never_taken_by_another() -> TestResult {
+        let connection = library()?;
+        let id = store(&connection, &bookmark(500))?;
+        let before = get(&connection, id)?;
+        delete(&connection, id)?;
+        let next = store(&connection, &bookmark(501))?;
+        let last = store(&connection, &saved_url("https://example.org/", 5))?;
+        assert!(id < next && next < last);
+
+        restore(&connection, &before)?;
+        assert_eq!(get(&connection, id)?, before);
+        assert_eq!(get(&connection, next)?.remote_id, Some(BookmarkId(501)));
+        Ok(())
+    }
+
+    #[test]
+    fn a_restored_item_is_found_by_the_search_again() -> TestResult {
+        let connection = library()?;
+        let id = store(&connection, &bookmark(500))?;
+        put_tag(&connection, id, RUST)?;
+        put_text(&connection, id, "Sanded by hand", false)?;
+        let before = get(&connection, id)?;
+        delete(&connection, id)?;
+        assert_eq!(search(&connection, "walnut OR sanded OR rust")?, []);
+
+        // The title and the domain are the item's; the text and the tags are
+        // put back by the caller, and then the index follows.
+        restore(&connection, &before)?;
+        assert_eq!(search(&connection, "walnut")?, [id]);
+        assert_eq!(search(&connection, "sanded OR rust")?, []);
+        put_tag(&connection, id, RUST)?;
+        put_text(&connection, id, "Sanded by hand", false)?;
+        assert_eq!(search(&connection, "sanded")?, [id]);
+        assert_eq!(search(&connection, "rust")?, [id]);
+        Ok(check_index(&connection)?)
+    }
+
+    #[test]
+    fn a_restore_never_writes_over_an_item() -> TestResult {
+        let connection = library()?;
+        let id = store(&connection, &bookmark(500))?;
+        let other = store(&connection, &bookmark(501))?;
+        for item in [id, other] {
+            put_tag(&connection, item, RUST)?;
+            put_text(&connection, item, "Sanded by hand", false)?;
+        }
+        connection.execute(
+            "INSERT INTO outbox (item_id, remote_id, action, created_at)
+             VALUES (?1, 500, 'like', 0)",
+            [id],
+        )?;
+        let taken = get(&connection, id)?;
+        let before = snapshot(&connection)?;
+        let cases = [
+            // The id is taken: it would replace the item, with its tags and text.
+            Item {
+                title: text("Another"),
+                ..taken.clone()
+            },
+            // The bookmark is another item's.
+            Item {
+                id: ItemId(99),
+                ..taken.clone()
+            },
+            Item {
+                id: ItemId(99),
+                remote_id: Some(BookmarkId(501)),
+                ..taken
+            },
+        ];
+        for item in cases {
+            assert_eq!(restore(&connection, &item), Err(LibraryError::Duplicate));
+            assert_eq!(snapshot(&connection)?, before);
+        }
+        Ok(check_index(&connection)?)
+    }
+
+    #[test]
+    fn a_restored_item_goes_back_only_into_a_folder_that_can_have_it() -> TestResult {
+        let connection = library()?;
+        let id = store(&connection, &bookmark(500))?;
+        let before = get(&connection, id)?;
+        delete(&connection, id)?;
+        let snapshot_before = snapshot(&connection)?;
+
+        // The folder is gone, or it is only in Lectern.
+        let gone = Item {
+            folder_id: Some(FolderId(99)),
+            ..before.clone()
+        };
+        assert_eq!(restore(&connection, &gone), Err(LibraryError::NotFound));
+        let here = Item {
+            folder_id: Some(LOCAL_FOLDER),
+            ..before.clone()
+        };
+        assert_eq!(restore(&connection, &here), Err(LibraryError::LocalFolder));
+        assert_eq!(snapshot(&connection)?, snapshot_before);
+
+        // An item that only lives here may go into either.
+        let local = Item {
+            residence: Residence::Local,
+            remote_id: None,
+            ..here
+        };
+        restore(&connection, &local)?;
+        assert_eq!(get(&connection, id)?, local);
+        Ok(())
+    }
+
     /// The items that matter to a change of account: two bookmarks, two
     /// articles never sent, and an article and a document only in Lectern,
     /// each with a tag and a text.
@@ -2327,8 +2499,8 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
         ] {
             connection.execute(
                 "INSERT INTO outbox (item_id, remote_id, action, data, attachment, created_at,
-                                     attempts, not_before)
-                 VALUES (?1, ?2, ?3, '{\"a\":1}', x'00', 5, 2, 6)",
+                                     attempts, not_before, sent_at)
+                 VALUES (?1, ?2, ?3, '{\"a\":1}', x'00', 5, 2, 6, 7)",
                 params![item, remote_id, action],
             )?;
         }
@@ -2345,6 +2517,7 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
                 Value::Integer(5),
                 Value::Integer(2),
                 Value::Integer(6),
+                Value::Integer(7),
             ]
         };
         assert_eq!(

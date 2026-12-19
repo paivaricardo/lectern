@@ -204,6 +204,10 @@ CREATE TABLE sync_state (
     -- token belongs to the same account or to another one. NULL before the
     -- first connection.
     account_id INTEGER,
+    -- Until when a 429 of Instapaper asks Lectern to leave it alone (the outbox,
+    -- TAR-058). It belongs to the account: connecting or disconnecting clears
+    -- it. A time further ahead than a day does not count.
+    paused_until INTEGER,
     -- The `since` of the next incremental pull: when the last whole pull
     -- began. NULL until a pull completes, so the next one is complete.
     since      INTEGER,
@@ -233,12 +237,18 @@ CREATE TABLE outbox (
     attachment BLOB,
     created_at INTEGER NOT NULL,
     attempts   INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
-    -- The earliest time of the next attempt, after a 429 or a 5xx.
-    not_before INTEGER
+    -- The earliest time of the next attempt: after a 429 or a 5xx, or so that
+    -- an undo can come first.
+    not_before INTEGER,
+    -- When a request for it left whose answer is not known. NULL while
+    -- Instapaper surely has nothing of it.
+    sent_at    INTEGER
 ) STRICT;
 
 CREATE INDEX outbox_by_item ON outbox (item_id);
 CREATE INDEX outbox_by_remote_id ON outbox (remote_id);
+-- The time of the next request, without reading the file of an upload.
+CREATE INDEX outbox_by_not_before ON outbox (not_before);
 
 -- The full-text index of the search, over the title, the author, the
 -- description, the domain, the plain text (`body`) and the tag names. The
