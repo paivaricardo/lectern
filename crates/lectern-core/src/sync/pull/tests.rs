@@ -33,6 +33,7 @@ const SMALL: Paging = Paging {
 };
 
 const MINUTE: Duration = Duration::from_mins(1);
+const HOUR: Duration = Duration::from_hours(1);
 
 /// How many random walks [`the_library_follows_the_account_through_anything`]
 /// takes: a couple of seconds of them.
@@ -125,6 +126,15 @@ impl App {
         self.number("SELECT since FROM sync_state").await
     }
 
+    /// The time of the last sync, as the facade tells it.
+    async fn last_sync(&self) -> Result<Option<i64>, LibraryError> {
+        let status = self.library.call(|connection| account::status(connection));
+        match status.await? {
+            account::Status::Connected { last_sync, .. } => Ok(last_sync.map(Timestamp::as_second)),
+            _ => Err(LibraryError::InvalidData),
+        }
+    }
+
     async fn item(&self, id: BookmarkId) -> Result<Item, Box<dyn std::error::Error>> {
         self.library
             .call(move |connection| items::find_by_remote_id(connection, id))
@@ -210,7 +220,11 @@ impl App {
                         item.saved_at,
                     ));
                 }
-                for folder in folders {
+                // A folder that lives only in Lectern is not of the account.
+                for folder in folders
+                    .iter()
+                    .filter(|folder| folder.residence != Residence::Local)
+                {
                     lines.push(format!("{:?} {}", folder.remote_id, folder.title));
                 }
                 let mut tags: Vec<_> = tags::list(connection)?
@@ -291,31 +305,6 @@ impl App {
 }
 
 impl App {
-    /// The titles, in lower case, of the folders of the account that hold
-    /// bookmarks and that the library does not know, such as one that a wrong
-    /// list took away. A folder made here with such a title is linked to it by
-    /// the push, which asks for no complete pull, and no later pull puts its
-    /// bookmarks in it: a gap of the outbox, written down in the plan. So the
-    /// user in the histories does not make one, nor brings one back by undo.
-    async fn unknown_folders(&self) -> Result<Vec<String>, LibraryError> {
-        let known: Vec<remote::FolderId> = self
-            .library
-            .call(|connection| {
-                Ok(folders::list(connection)?
-                    .into_iter()
-                    .filter_map(|folder| folder.remote_id)
-                    .collect())
-            })
-            .await?;
-        Ok(self
-            .fake
-            .folders()
-            .into_iter()
-            .filter(|folder| folder.count > 0 && !known.contains(&folder.id))
-            .map(|folder| folder.title.to_lowercase())
-            .collect())
-    }
-
     /// What the user does in the library, in one transaction, as the facade
     /// does it.
     async fn act<T, F>(&self, change: F) -> Result<T, LibraryError>
@@ -610,25 +599,17 @@ struct Server<'a> {
 /// Something that the user may undo, as the facade keeps it in memory.
 enum Undo {
     Delete(outbox::Deleted),
-    /// The delete of a folder, and its title.
-    Folder(outbox::DeletedFolder, String),
+    /// The delete of a folder.
+    Folder(outbox::DeletedFolder),
     Save(outbox::Unsave),
 }
 
 impl Undo {
-    /// Undoes it, whatever comes of that. A folder is not brought back with
-    /// the title of one of the account that the library does not know (see
-    /// [`App::unknown_folders`]).
-    fn apply(
-        &self,
-        transaction: &Transaction<'_>,
-        now: Timestamp,
-        unknown: &[String],
-    ) -> Result<(), LibraryError> {
+    /// Undoes it, whatever comes of that.
+    fn apply(&self, transaction: &Transaction<'_>, now: Timestamp) -> Result<(), LibraryError> {
         match self {
             Self::Delete(deleted) => outbox::undo_delete(transaction, deleted, now).map(drop),
-            Self::Folder(_, title) if unknown.contains(&title.to_lowercase()) => Ok(()),
-            Self::Folder(deleted, _) => {
+            Self::Folder(deleted) => {
                 outbox::undo_delete_folder(transaction, deleted, now).map(drop)
             }
             Self::Save(save) => outbox::undo_save(transaction, save, now).map(drop),
@@ -696,11 +677,7 @@ impl<'a> Server<'a> {
             }
             Some((at, Deleting::Undo(undo))) if *at == request => {
                 let undo = Arc::clone(undo);
-                let unknown = self.app.unknown_folders().await.unwrap();
-                let undone = self
-                    .app
-                    .act(move |t, now| undo.apply(t, now, &unknown))
-                    .await;
+                let undone = self.app.act(move |t, now| undo.apply(t, now)).await;
                 // A name that is taken, or a folder that Lectern keeps to itself.
                 let allowed = matches!(
                     undone,
@@ -1316,6 +1293,29 @@ async fn a_date_years_off_loses_nothing() -> TestResult {
     assert_eq!(Some(pages(&app.fake)[0].0), stored);
     assert!(app.item(seeds[0]).await?.liked);
     app.check().await
+}
+
+/// A `Date` an hour ahead, once, costs a complete pull only when the next cycle
+/// comes before the clock of the server reaches the `since` that it wrote. When
+/// it comes later, the `since` is in the past again, and the change made in the
+/// hour is older than it: lost, until a complete pull. The limit that the plan
+/// writes down.
+#[tokio::test]
+async fn a_date_an_hour_ahead_once_costs_a_complete_pull_only_if_the_next_cycle_is_in_time(
+) -> TestResult {
+    for (wait, kept) in [(30 * MINUTE, true), (3 * HOUR, false)] {
+        let app = App::new().await?;
+        let seeds = seed(&app.fake);
+        app.fake.set_date(DateHeader::Offset(3_600));
+        app.pull().await?;
+        app.fake.set_date(DateHeader::Server);
+        app.fake.advance(MINUTE);
+        drop(app.fake.other_app().like_bookmark(seeds[0]));
+        app.fake.advance(wait);
+        app.pull().await?;
+        assert_eq!(app.item(seeds[0]).await?.liked, kept, "after {wait:?}");
+    }
+    Ok(())
 }
 
 /// The clock of the computer is four minutes ahead: a change made on the
@@ -2098,12 +2098,13 @@ fn lost() -> Step {
     Step::LoseAnswer(ApiError::Network(RequestFailure::Timeout))
 }
 
-/// The cost that is accepted (the plan, item 4): an account that is really
-/// empty never has a pull that the outbox takes for the proof that a save with
-/// no answer did not land, so that save goes again after a day, and not after
-/// the next pull. Nothing is lost: the save makes the same bookmark.
+/// A save with no answer goes again after the next pull, also in an account
+/// that is really empty, where no pull brings something and none is a proof
+/// for the undo of a save (the plan, item 4): the outbox reads the time of the
+/// last pull, and that pull has ended.
 #[tokio::test]
-async fn with_an_empty_account_a_save_with_no_answer_waits_a_day_for_a_pull() -> TestResult {
+async fn with_an_empty_account_a_save_with_no_answer_goes_again_after_the_next_pull() -> TestResult
+{
     let app = App::new().await?;
     assert_eq!(app.pull().await?.end, Some(End::Whole));
     let item = app.save(PAGE).await?;
@@ -2113,16 +2114,16 @@ async fn with_an_empty_account_a_save_with_no_answer_waits_a_day_for_a_pull() ->
     assert_eq!(app.push().await?.sent, 0);
     assert_eq!(app.fake.calls_to(Endpoint::SaveBookmark).len(), 1);
 
-    // Every pull of an empty account is complete, comes to nothing and says no
-    // more than that.
+    // Every pull of an empty account is complete and comes to nothing: it is no
+    // proof for the undo of a save, and it is a pull all the same.
     app.fake.advance(Duration::from_hours(1));
     assert_eq!(app.pull().await?.end, Some(End::Whole));
-    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+    assert_eq!(app.number("SELECT known_at FROM sync_state").await?, None);
+    assert_eq!(
+        app.number("SELECT pulled_at FROM sync_state").await?,
+        Some(app.fake.now().as_second())
+    );
     assert_eq!(app.since().await?, Some(FIRST));
-    assert_eq!(app.push().await?.sent, 0);
-    assert_eq!(app.fake.calls_to(Endpoint::SaveBookmark).len(), 1);
-
-    app.fake.advance(Duration::from_hours(24));
     assert_eq!(app.push().await?.sent, 1);
     assert_eq!(app.fake.calls_to(Endpoint::SaveBookmark).len(), 2);
     assert_eq!(app.items_of(PAGE).await?.len(), 1);
@@ -3246,7 +3247,7 @@ async fn a_cut_taken_for_whole_by_the_day_is_no_proof_for_the_undo_of_a_save() -
     app.fake.advance(Duration::from_hours(25));
     let report = app.pull_paged(&server, HUNDRED).await?;
     assert_eq!((report.end, report.missing), (Some(End::Whole), 200));
-    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+    assert_eq!(app.number("SELECT known_at FROM sync_state").await?, None);
 
     let undo = app.save_to_undo(HIDDEN).await?;
     app.push().await?;
@@ -3261,7 +3262,7 @@ async fn a_cut_taken_for_whole_by_the_day_is_no_proof_for_the_undo_of_a_save() -
     app.fake.advance(Duration::from_hours(1));
     let good = Server::new(&app);
     assert_eq!(app.pull_from(&good).await?.end, Some(End::Whole));
-    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+    assert_eq!(app.number("SELECT known_at FROM sync_state").await?, None);
     assert!(!app.has(BookmarkId(2)).await?);
 
     // A complete pull that is read to its end gives it back.
@@ -3270,7 +3271,7 @@ async fn a_cut_taken_for_whole_by_the_day_is_no_proof_for_the_undo_of_a_save() -
         .await?;
     assert_eq!(app.pull_paged(&good, HUNDRED).await?.end, Some(End::Whole));
     assert!(app
-        .number("SELECT pulled_at FROM sync_state")
+        .number("SELECT known_at FROM sync_state")
         .await?
         .is_some());
     app.check().await?;
@@ -3283,7 +3284,7 @@ async fn a_cut_taken_for_whole_by_the_day_is_no_proof_for_the_undo_of_a_save() -
     Ok(())
 }
 
-/// The same, with a whole pull before the cut: its `pulled_at` is cleared, and
+/// The same, with a whole pull before the cut: its `known_at` is cleared, and
 /// the pulls that come after, from a `since` that is past what the cut hid, do
 /// not write it again.
 #[tokio::test]
@@ -3294,7 +3295,7 @@ async fn a_whole_pull_before_the_cut_is_no_proof_after_it() -> TestResult {
     let good = Server::new(&app);
     assert_eq!(app.pull_from(&good).await?.end, Some(End::Whole));
     assert!(app
-        .number("SELECT pulled_at FROM sync_state")
+        .number("SELECT known_at FROM sync_state")
         .await?
         .is_some());
 
@@ -3314,11 +3315,11 @@ async fn a_whole_pull_before_the_cut_is_no_proof_after_it() -> TestResult {
     app.fake.advance(Duration::from_hours(25));
     let report = app.pull_from(&server).await?;
     assert_eq!((report.end, report.missing), (Some(End::Whole), 4));
-    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+    assert_eq!(app.number("SELECT known_at FROM sync_state").await?, None);
 
     app.fake.advance(Duration::from_hours(1));
     assert_eq!(app.pull_from(&good).await?.end, Some(End::Whole));
-    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+    assert_eq!(app.number("SELECT known_at FROM sync_state").await?, None);
 
     let undo = app.save_to_undo(HIDDEN).await?;
     app.push().await?;
@@ -3330,20 +3331,65 @@ async fn a_whole_pull_before_the_cut_is_no_proof_after_it() -> TestResult {
     Ok(())
 }
 
-/// A pull that goes on from a `since` moves the time of the last pull, when
-/// there is one: it is the proof that the library is the account as of then.
+/// A pull that goes on from a `since` moves the time of the last pull, and the
+/// time of the proof only when there is one: it is the proof that the library is
+/// the account as of then.
 #[tokio::test]
-async fn an_incremental_pull_moves_the_time_of_the_last_pull() -> TestResult {
+async fn an_incremental_pull_moves_the_time_of_the_proof_only_if_there_is_one() -> TestResult {
     let app = App::new().await?;
     seed(&app.fake);
     app.pull().await?;
-    let first = app.number("SELECT pulled_at FROM sync_state").await?;
-    assert_eq!(first, Some(app.fake.now().as_second()));
+    let first = Some(app.fake.now().as_second());
+    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, first);
+    assert_eq!(app.number("SELECT known_at FROM sync_state").await?, first);
     app.fake.advance(Duration::from_hours(1));
     app.pull().await?;
     assert_ne!(pages(&app.fake).last().map(|page| page.0), Some(FIRST));
-    let second = app.number("SELECT pulled_at FROM sync_state").await?;
-    assert_eq!(second, Some(app.fake.now().as_second()));
+    let second = Some(app.fake.now().as_second());
+    assert_eq!(
+        app.number("SELECT pulled_at FROM sync_state").await?,
+        second
+    );
+    assert_eq!(app.number("SELECT known_at FROM sync_state").await?, second);
+
+    // With no proof, the pulls go on and the proof stays away.
+    app.run("UPDATE sync_state SET known_at = NULL").await?;
+    app.fake.advance(Duration::from_hours(1));
+    app.pull().await?;
+    let third = Some(app.fake.now().as_second());
+    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, third);
+    assert_eq!(app.number("SELECT known_at FROM sync_state").await?, None);
+    Ok(())
+}
+
+/// What the user sees as the time of the last sync is of every whole pull, also
+/// of the one that the rule of the day took for whole and that is no proof, and
+/// of the one that came to nothing.
+#[tokio::test]
+async fn the_last_sync_shows_after_the_rule_of_the_day() -> TestResult {
+    let app = App::new().await?;
+    crowded(&app, 300);
+    let mut server = Server::new(&app);
+    server.pages = keep::<100>;
+    assert_eq!(app.pull_paged(&server, HUNDRED).await?.end, Some(End::Cut));
+    assert_eq!(app.last_sync().await?, None);
+    app.fake.advance(Duration::from_hours(25));
+    let report = app.pull_paged(&server, HUNDRED).await?;
+    assert_eq!((report.end, report.missing), (Some(End::Whole), 200));
+    assert_eq!(app.number("SELECT known_at FROM sync_state").await?, None);
+    assert_eq!(app.last_sync().await?, Some(app.fake.now().as_second()));
+    app.fake.advance(Duration::from_hours(1));
+    assert_eq!(
+        app.pull_from(&Server::new(&app)).await?.end,
+        Some(End::Whole)
+    );
+    assert_eq!(app.last_sync().await?, Some(app.fake.now().as_second()));
+
+    // An account with nothing in it: no proof, and the sync shows all the same.
+    let app = App::new().await?;
+    assert_eq!(app.pull().await?.end, Some(End::Whole));
+    assert_eq!(app.number("SELECT known_at FROM sync_state").await?, None);
+    assert_eq!(app.last_sync().await?, Some(app.fake.now().as_second()));
     Ok(())
 }
 
@@ -3360,7 +3406,7 @@ async fn a_few_missing_are_still_a_proof() -> TestResult {
     let report = app.pull_paged(&server, HUNDRED).await?;
     assert_eq!((report.end, report.missing), (Some(End::Whole), 3));
     assert!(app
-        .number("SELECT pulled_at FROM sync_state")
+        .number("SELECT known_at FROM sync_state")
         .await?
         .is_some());
     Ok(())
@@ -3481,7 +3527,7 @@ async fn a_complete_pull_answered_with_nothing_is_no_proof_for_the_undo_of_a_sav
     };
     let report = app.pull_from(&server).await?;
     assert_eq!(report.end, Some(End::Whole));
-    assert_eq!(app.number("SELECT pulled_at FROM sync_state").await?, None);
+    assert_eq!(app.number("SELECT known_at FROM sync_state").await?, None);
 
     let saved = app
         .act(|t, now| {
@@ -3505,7 +3551,7 @@ async fn a_complete_pull_answered_with_nothing_is_no_proof_for_the_undo_of_a_sav
     app.fake.advance(10 * MINUTE);
     app.pull().await?;
     assert!(app
-        .number("SELECT pulled_at FROM sync_state")
+        .number("SELECT known_at FROM sync_state")
         .await?
         .is_some());
     Ok(())
@@ -4504,12 +4550,7 @@ struct Wish {
 
 impl Wish {
     /// Does it with the actions of the outbox. What can be undone is returned.
-    fn come_true(
-        self,
-        t: &Transaction<'_>,
-        now: Timestamp,
-        unknown: &[String],
-    ) -> Result<Option<Undo>, LibraryError> {
+    fn come_true(self, t: &Transaction<'_>, now: Timestamp) -> Result<Option<Undo>, LibraryError> {
         let Self {
             what,
             number,
@@ -4566,15 +4607,12 @@ impl Wish {
                 undo = Some(Undo::Delete(outbox::delete(t, item, now, None)?));
             }
             (8, _) => {
-                if !unknown.contains(&title.to_lowercase()) {
-                    outbox::create_folder(t, title, now)?;
-                }
+                outbox::create_folder(t, title, now)?;
             }
             (9, _) => {
                 if let Some(folder) = folder {
-                    let title = folders::get(t, folder)?.title;
                     let deleted = outbox::delete_folder(t, folder, now, None)?;
-                    undo = Some(Undo::Folder(deleted, title));
+                    undo = Some(Undo::Folder(deleted));
                 }
             }
             (10, _) => {
@@ -4620,7 +4658,6 @@ async fn user(
             ))
         })
         .await?;
-    let unknown = app.unknown_folders().await?;
     let item = dice.pick(&items);
     let folder = dice.pick(&folders);
     let name = TAGS[dice.roll(TAGS.len())];
@@ -4643,10 +4680,10 @@ async fn user(
     let done = app
         .act(move |t, now| {
             if let Some(undo) = undo {
-                undo.apply(t, now, &unknown)?;
+                undo.apply(t, now)?;
                 return Ok(None);
             }
-            wish.come_true(t, now, &unknown)
+            wish.come_true(t, now)
         })
         .await;
     match done {

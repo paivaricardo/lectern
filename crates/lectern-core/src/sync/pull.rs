@@ -589,11 +589,13 @@ fn readable_timed<T>(
 /// `started`.
 ///
 /// Any other time is believed, whatever its distance from the computer's clock,
-/// which is no better a witness than the server's; and what it does when it is
-/// wrong costs a longer answer, or one complete pull, and loses nothing: an old
-/// one (a cache) moves `since` back; one that is ahead leaves `since` in the
-/// future, and the next cycle, by a right time, asks for a complete pull
-/// ([`begin`]).
+/// which is no better a witness than the server's. One that is wrong costs a
+/// longer answer when it is old (a cache moves `since` back). One that is ahead
+/// leaves `since` ahead of the time that the server stamps its changes with:
+/// the next cycle, by a right time, finds it in the future and asks for a
+/// complete pull ([`begin`]), but only if it comes before the server's clock
+/// reaches that `since`. A `Date` an hour ahead, once, with three hours to the
+/// next cycle, loses what changed in between, until a complete pull.
 fn start_of(started: Timestamp, served: Option<Timestamp>) -> Timestamp {
     let Some(served) = served.filter(|served| served.as_second() >= FIRST + CLOCK_SKEW.as_secs())
     else {
@@ -817,7 +819,11 @@ fn few(total: u64) -> u64 {
 /// before the count is taken as wrong, whatever is missing and whether it was
 /// the same each time: an account whose count is never right, or wrong by a
 /// number that changes, would never have a whole pull, and the outbox waits for
-/// one.
+/// one. The pull that the day makes whole is a pull for the outbox and for the
+/// last sync, but not for the undo of a save when more than a few are missing
+/// ([`finish`]): what the cut hid stays out of the library until the next
+/// complete pull, and asking for one at each cut would read all again at each
+/// cycle of an account whose count is always wrong.
 const A_DAY: SignedDuration = SignedDuration::from_hours(24);
 
 /// Records that a cycle that read from `since` got `missing` entries less than
@@ -870,20 +876,24 @@ fn cut(
 ///
 /// A complete pull that `came` to nothing, and a count of nothing, is no proof
 /// that the account is empty: `since` stays at 1, and the next cycle asks for
-/// everything again, with the deletions. It is no whole pull either:
-/// `pulled_at` stays as it was, for the undo of a save would take the account
-/// for empty, and delete a bookmark that it only found there. In an account
-/// that really is empty, that undo keeps the article until a pull brings
-/// something.
+/// everything again, with the deletions. It is a whole pull all the same, and
+/// `pulled_at` says so, for the last sync and for the outbox; but `known_at`
+/// stays as it was, for the undo of a save would take the account for empty,
+/// and delete a bookmark that it only found there. In an account that really is
+/// empty, that undo keeps the article until a pull brings something.
 ///
-/// `pulled_at` is the proof that the undo of a save takes from a whole pull: the
+/// `known_at` is the proof that the undo of a save takes from a whole pull: the
 /// bookmark that the save found there already would have been brought. A pull
 /// that was cut and taken for whole, with more `hidden` than a few missing, has
 /// not brought it, and `since` goes on past it: no later pull does. So such a
-/// pull clears `pulled_at`, and no pull writes it again but a complete one that
+/// pull clears `known_at`, and no pull writes it again but a complete one that
 /// is read to its end: an incremental one only moves a time that is there. Until
-/// then the undo of a save keeps the article, a save with no answer waits a day
-/// and not a pull, and the facade has no time of the last sync.
+/// then the undo of a save keeps the article. What the cut hid stays out of the
+/// library until the next complete pull: asking for one at every cut would
+/// read everything again at each cycle of an account whose count is never
+/// right, and that is not worth it. `pulled_at` is not touched by any of this:
+/// the last sync shows, and a save with no answer waits for a pull and not for
+/// a day.
 ///
 /// What the cycle passed over ([`Passed`]) and the user brought back before
 /// the end (the undo of a delete, of an article or of a folder) had its changes
@@ -909,16 +919,17 @@ fn finish(
         at_start.as_second() - CLOCK_SKEW.as_secs()
     };
     // Someone may have asked for a complete pull during the cycle: the column
-    // is then NULL, which is equal to nothing. And with nothing that came, no
-    // pull has ended: `pulled_at` stays as it was, as the undo of a save takes
-    // it for a proof that its bookmark was not there before.
+    // is then NULL, which is equal to nothing. And with nothing that came, the
+    // proof for the undo of a save stays as it was, as that undo takes it for a
+    // proof that its bookmark was not there before.
     transaction.execute(
         "UPDATE sync_state
-         SET pulled_at = CASE
+         SET pulled_at = ?1,
+             known_at = CASE
                  WHEN ?5 THEN NULL
-                 WHEN ?4 THEN pulled_at
-                 WHEN ?6 OR pulled_at IS NOT NULL THEN ?1
-                 ELSE pulled_at
+                 WHEN ?4 THEN known_at
+                 WHEN ?6 OR known_at IS NOT NULL THEN ?1
+                 ELSE known_at
              END,
              missing = NULL, missing_at = NULL,
              since = CASE WHEN since = ?2 THEN ?3 ELSE since END

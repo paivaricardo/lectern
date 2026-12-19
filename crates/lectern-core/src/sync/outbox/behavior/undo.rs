@@ -114,7 +114,7 @@ impl App {
     /// Connected, and no pull has ended: nobody knows what the account has.
     async fn unpulled() -> TestResult<Self> {
         let app = Self::new().await?;
-        app.sql("UPDATE sync_state SET since = NULL, pulled_at = NULL")
+        app.sql("UPDATE sync_state SET since = NULL, pulled_at = NULL, known_at = NULL")
             .await?;
         Ok(app)
     }

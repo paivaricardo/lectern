@@ -372,7 +372,7 @@ impl App {
                     }
                 }
                 t.execute(
-                    "UPDATE sync_state SET since = ?1, pulled_at = ?2",
+                    "UPDATE sync_state SET since = ?1, pulled_at = ?2, known_at = ?2",
                     [started, now.as_second()],
                 )?;
                 if meets {

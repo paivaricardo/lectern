@@ -31,7 +31,7 @@
 use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, Transaction};
 
-use super::push::{folder_place, last_pull};
+use super::push::folder_place;
 use super::queue::{self, RowId, Stored};
 use super::{queue_on, queue_order, queue_whole, Action, Destination};
 use crate::instapaper::types::{self as remote, UserId};
@@ -121,11 +121,26 @@ pub fn undo_save(
     let never_sent = item.residence == Residence::Local
         || (item.remote_id.is_none()
             && queue::save_of(transaction, item.id)?.is_none_or(|save| save.sent_at.is_none()));
-    if !never_sent && last_pull(transaction)?.is_none() {
+    if !never_sent && last_proof(transaction)?.is_none() {
         return Ok(Unsaved::Kept);
     }
     delete(transaction, item.id, now, None)?;
     Ok(Unsaved::Gone)
+}
+
+/// When the library was last known to hold all that the account has: what a
+/// whole pull that was read to its end, or one that missed a few at most, tells.
+/// Not the time of the last pull ([`last_pull`](super::push::last_pull)), which
+/// every whole pull writes.
+fn last_proof(connection: &Connection) -> Result<Option<i64>, LibraryError> {
+    Ok(connection
+        .query_row(
+            "SELECT known_at FROM sync_state WHERE service = 'instapaper'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten())
 }
 
 // --- Deleting an article ----------------------------------------------------

@@ -668,7 +668,7 @@ fn remove_account(transaction: &Transaction<'_>) -> Result<(), LibraryError> {
     folders::detach_all(transaction)?;
     request_complete_pull(transaction)?;
     transaction.execute(
-        "UPDATE sync_state SET pulled_at = NULL WHERE service = 'instapaper'",
+        "UPDATE sync_state SET pulled_at = NULL, known_at = NULL WHERE service = 'instapaper'",
         [],
     )?;
     Ok(())
@@ -705,8 +705,11 @@ pub(super) fn pause_until(connection: &Connection, until: i64) -> Result<(), Lib
 
 /// Makes the next pull a complete one, in the transaction of whatever asks for
 /// it: another account, a list that the server got wrong, or an action that it
-/// refused. The time of the last sync stays; what was missing from the last
-/// pull says nothing of the next one, and goes.
+/// refused. The time of the last sync stays, and so does the time of the last
+/// proof for the undo of a save (`known_at`): what the library had of the
+/// account is still there, and the next whole pull that is read to its end
+/// writes it again. What was missing from the last pull says nothing of the
+/// next one, and goes.
 pub fn request_complete_pull(connection: &Connection) -> Result<(), LibraryError> {
     connection.execute(
         "UPDATE sync_state SET since = NULL, missing = NULL, missing_at = NULL
@@ -1103,7 +1106,7 @@ mod tests {
             (6, NULL, NULL, 'rename_tag', 105),
             (7, 4, NULL, 'save', 106);
         INSERT INTO settings (key, value) VALUES ('sync.interval', '\"1d\"');
-        UPDATE sync_state SET since = 1000, pulled_at = 1060, missing = 2;";
+        UPDATE sync_state SET since = 1000, pulled_at = 1060, known_at = 1060, missing = 2;";
 
     /// Every row that `query` returns, with every column.
     fn rows(connection: &Connection, query: &str) -> Result<Vec<Vec<Value>>, LibraryError> {
@@ -1190,6 +1193,7 @@ mod tests {
             [[
                 Value::Text("instapaper".to_owned()),
                 Value::Integer(42),
+                Value::Null,
                 Value::Null,
                 Value::Null,
                 Value::Null,
@@ -2002,7 +2006,7 @@ mod tests {
             }
             assert_eq!(
                 text(&app, "SELECT * FROM sync_state").await?,
-                "instapaper|977|||||",
+                "instapaper|977||||||",
                 "the next pull is a whole one"
             );
             assert_eq!(
@@ -2042,7 +2046,7 @@ mod tests {
             }
             assert_eq!(
                 text(&app, "SELECT * FROM sync_state").await?,
-                "instapaper|977|||||"
+                "instapaper|977||||||"
             );
             assert_eq!(app.open().await?, Access::Token(Secret::new(OTHER_TOKEN)));
         }
@@ -2240,7 +2244,7 @@ mod tests {
              VALUES (9, 'instapaper', 'instapaper', 601, 90);
              INSERT INTO outbox (item_id, remote_id, action, created_at)
              VALUES (9, 601, 'like', 91);
-             UPDATE sync_state SET since = 2000, pulled_at = 2060, missing = 3;",
+             UPDATE sync_state SET since = 2000, pulled_at = 2060, known_at = 2060, missing = 3;",
         )
         .await?;
         let before = app.everything().await?;
@@ -2381,7 +2385,7 @@ mod tests {
             .await?;
         assert_eq!(
             text(&app, "SELECT * FROM sync_state").await?,
-            "instapaper|42|||1060||"
+            "instapaper|42|||1060|1060||"
         );
         // With no account, the first pull is a complete one anyway.
         let app = App::new().await?;

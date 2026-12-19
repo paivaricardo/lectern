@@ -236,8 +236,17 @@ CREATE TABLE sync_state (
     -- The `since` of the next incremental pull: when the last whole pull
     -- began. NULL until a pull completes, so the next one is complete.
     since      INTEGER,
-    -- When the last whole pull ended.
+    -- When the last whole pull ended: the time of the last sync that the user
+    -- sees, and what the outbox reads to tell whether a pull ran after a save.
     pulled_at  INTEGER,
+    -- When the library was last known to hold all that the account has, which
+    -- is what the undo of a save needs to tell a bookmark that the save made
+    -- from one that was there (TAR-082); only that undo reads it. A whole pull
+    -- writes it, but one that came to nothing, and one that was cut and taken
+    -- for whole with more than a few missing, which clears it; a pull from a
+    -- `since` only moves it when it is there. NULL before a proof, and when the
+    -- account goes.
+    known_at   INTEGER,
     -- How many changes less than the service counted came in the last pull,
     -- which was cut; NULL after a whole one, and whenever `since` is cleared.
     -- As many missing again from the same `since`, when that is a few, or any
