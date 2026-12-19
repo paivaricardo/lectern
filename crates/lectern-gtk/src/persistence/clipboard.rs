@@ -5,6 +5,13 @@
 use relm4::gtk::{self, prelude::WidgetExt};
 
 /// Puts `text` on the clipboard of `widget`'s display.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "copying an address comes back with the new reader (TAR-075)"
+    )
+)]
 pub fn copy(widget: &impl gtk::prelude::IsA<gtk::Widget>, text: &str) {
     widget.clipboard().set_text(text);
 }

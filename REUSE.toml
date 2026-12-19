@@ -17,7 +17,7 @@ SPDX-FileCopyrightText = [
 SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
 
 # JSON has no comments. The Devel manifest started from the GTK Rust template,
-# and the release manifest is a copy of it, without the Instapaper keys.
+# and the release manifest is a copy of it.
 [[annotations]]
 path = [
   "build-aux/io.github.paivaricardo.Lectern.Devel.json",

@@ -99,8 +99,7 @@ help:
 dirs:
 	@mkdir -p $(CARGO_DIR) $(SCCACHE_CACHE)
 
-# Meson generates config.rs (app ID, version and paths). No secret option is
-# passed here: the Instapaper keys only exist in the Flatpak manifest.
+# Meson generates config.rs (app ID, version and paths).
 $(CONFIG_RS): $(CONFIG_RS).in $(dir $(CONFIG_RS))meson.build meson.build meson_options.txt | dirs
 	$(Q)if [ -f $(BUILD_DIR)/meson/build.ninja ]; then \
 		$(MESON) setup --reconfigure $(BUILD_DIR)/meson --prefix=/usr; \

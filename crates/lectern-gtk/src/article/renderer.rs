@@ -28,6 +28,10 @@ fn selector(css: &str) -> Selector {
     Selector::parse(css).expect("a constant selector parses")
 }
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the reader waits for its new screen (TAR-075)")
+)]
 pub struct ArticleRenderer {
     content_box: gtk::Box,
     title_label: gtk::Label,
@@ -38,6 +42,10 @@ pub struct ArticleRenderer {
 #[expect(
     clippy::enum_variant_names,
     reason = "each message sets one part of the page; the renderer leaves in Stage 4"
+)]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the reader waits for its new screen (TAR-075)")
 )]
 pub enum ArticleRendererInput {
     SetTitle(String),
@@ -168,6 +176,10 @@ impl SimpleComponent for ArticleRenderer {
     }
 }
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the reader waits for its new screen (TAR-075)")
+)]
 impl ArticleRenderer {
     fn load_css() {
         use crate::config::RESOURCES_FILE;
@@ -693,6 +705,10 @@ impl ArticleRenderer {
     }
 }
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the reader waits for its new screen (TAR-075)")
+)]
 pub struct ArticleRendererWidgets {}
 
 #[cfg(test)]

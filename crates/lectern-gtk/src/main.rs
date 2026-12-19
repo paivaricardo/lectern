@@ -9,7 +9,6 @@ mod app;
 mod article;
 mod date;
 mod modals;
-mod network;
 mod persistence;
 
 #[cfg(test)]
@@ -108,8 +107,8 @@ fn env_log_filter(rust_log: Result<String, VarError>) -> (EnvFilter, Option<Rust
 /// and the lines go to `writer`.
 ///
 /// relm4 opens an INFO span for every component message and records the
-/// message's `Debug` output in it: a password typed in the login dialog, the
-/// OAuth token pair, the article HTML. Its spans are dropped whatever the
+/// message's `Debug` output in it: a password typed in a dialog, a token
+/// pair, the article HTML. Its spans are dropped whatever the
 /// filter says; its events still pass.
 fn log_subscriber<W>(
     filter: EnvFilter,

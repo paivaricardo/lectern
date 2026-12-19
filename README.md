@@ -7,24 +7,12 @@ SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
 
 # Lectern
 
-Lectern is a reading app for GNOME, written in Rust with GTK 4 and libadwaita. For now it is a native client for [Instapaper](https://www.instapaper.com/): it lets you read the articles saved in your Instapaper account.
+Lectern is a reading app for GNOME, written in Rust with GTK 4 and libadwaita. This branch is in the middle of a rewrite: the old window, a client of the v1 API of [Instapaper](https://www.instapaper.com/), is gone, and the app opens on an empty page and its menu until the new screens arrive.
 
 Lectern is based on [Cauldron](https://github.com/dottorblaster/cauldron) by Alessio Biancalana.
 
-
-<div align="center">
-
-![Main window](data/resources/screenshots/main_view.png "Main window")
-</div>
-
 ## Features
 
-- **Instapaper Integration**: Lectern seamlessly integrates with your Instapaper account, allowing you to access and read the articles you have saved.
-- **Native Article View**: Read your saved content directly in the app with a clean, distraction-free reading experience.
-- **Add Bookmarks**: Save new articles to your Instapaper account directly from Lectern without leaving the app.
-- **Article Filtering**: Quickly find specific articles with built-in search and filtering capabilities.
-- **Article Metadata**: View useful information like author, word count, and estimated reading time for each article.
-- **Persistent Storage**: Your articles are cached locally and persist across app restarts for quick access.
 - **GNOME-Friendly UI**: The application's user interface is designed to blend in with the GNOME desktop environment, providing a native and intuitive experience.
 - **Responsive Design**: Lectern's layout adapts to different screen sizes and resolutions, ensuring a great experience on a variety of devices.
 - **Dark Mode**: Full support for both light and dark themes that adapt to your system preferences.
@@ -37,8 +25,7 @@ Lectern is not on Flathub yet. Build and install it as a Flatpak from this repos
 
 - Build and install the Lectern Flatpak.
 - Launch the application from your GNOME application menu.
-- Sign in to your Instapaper account when prompted.
-- Start reading your saved articles!
+- The window opens on the empty page "No Article Open", with the menu.
 
 ## Building the project
 
@@ -57,7 +44,7 @@ make install   # build and install the development app, io.github.paivaricardo.L
 make install MANIFEST=build-aux/io.github.paivaricardo.Lectern.json   # the release app, io.github.paivaricardo.Lectern
 ```
 
-Both apps install alongside Cauldron from Flathub, under their own IDs. The release manifest does not carry Instapaper API keys yet, so for now only the development app can sign in.
+Both apps install alongside Cauldron from Flathub, under their own IDs.
 
 ## Running the project
 

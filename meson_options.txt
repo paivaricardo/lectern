@@ -15,20 +15,6 @@ option(
 )
 
 option(
-  'consumer_key',
-  type: 'string',
-  value: '',
-  description: 'Instapaper consumer key.'
-)
-
-option(
-  'consumer_secret',
-  type: 'string',
-  value: '',
-  description: 'Instapaper consumer secret.'
-)
-
-option(
   'sandboxed-build',
   type : 'boolean',
   value : false,

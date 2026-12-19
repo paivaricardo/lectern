@@ -12,8 +12,9 @@ and where the two differ, the spec wins. The owner approved the whole design on
 
 **What exists today.** The design is complete and approved: five clickable mockups,
 six specs, 167 screenshots, the app icon. The core library is mostly written. The GTK
-screens are **not** built yet: what `crates/lectern-gtk` draws is still the window
-inherited from Cauldron. Do not take that window as a reference. Take the mockups.
+screens are **not** built yet: `crates/lectern-gtk` opens a window with the empty page
+"No Article Open" and the menu, and nothing else (the window inherited from Cauldron
+left in TAR-063). Take the mockups as the reference.
 
 | To see | Open |
 | ------ | ---- |

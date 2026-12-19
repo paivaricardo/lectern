@@ -10,11 +10,24 @@ use relm4::gtk;
 use gtk::prelude::*;
 
 use crate::date::format_timestamp;
-use crate::network::instapaper::InstapaperBookmark;
 
-pub use renderer::{ArticleRenderer, ArticleRendererInput};
-
+// The tests build articles the way the lists will; nothing reads the address
+// and the id until then.
 #[derive(Debug, Clone)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the article card waits for the new lists (TAR-075)"
+    )
+)]
+#[cfg_attr(
+    test,
+    expect(
+        dead_code,
+        reason = "the address and the id are read by the new lists (TAR-075)"
+    )
+)]
 pub struct Article {
     pub title: String,
     pub uri: String,
@@ -24,6 +37,13 @@ pub struct Article {
     pub tags: Vec<String>,
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the article card waits for the new lists (TAR-075)"
+    )
+)]
 impl Article {
     fn truncated_description(&self) -> String {
         if self.description.is_empty() {
@@ -90,8 +110,8 @@ impl Article {
     /// The whole card is rendered through the item's `suffix` because
     /// `AdwSidebarItem` always ellipsizes its built-in title/subtitle to a
     /// single line. Using our own labels lets the title wrap and the tags sit
-    /// under the metadata; `App` hides the built-in title box so the card can
-    /// span the full row width.
+    /// under the metadata; the list that shows the cards hides the built-in
+    /// title box so a card can span the full row width.
     pub fn to_sidebar_item(&self) -> adw::SidebarItem {
         let card = gtk::Box::new(gtk::Orientation::Vertical, 6);
         card.add_css_class("article-card");
@@ -130,34 +150,8 @@ impl Article {
     }
 }
 
-pub fn parse_instapaper_response(bookmarks: Vec<InstapaperBookmark>) -> Vec<Article> {
-    let mut parsed_articles: Vec<Article> = bookmarks
-        .into_iter()
-        .map(|bookmark| Article {
-            item_id: bookmark.bookmark_id.to_string(),
-            title: if bookmark.title.is_empty() {
-                bookmark.url.clone()
-            } else {
-                bookmark.title
-            },
-            uri: bookmark.url,
-            description: bookmark.description,
-            time: bookmark.time,
-            tags: bookmark.tags.into_iter().map(|t| t.name).collect(),
-        })
-        .collect();
-
-    // Sort by bookmark_id descending (newest first)
-    parsed_articles
-        .sort_by_key(|element| std::cmp::Reverse(element.item_id.parse::<i64>().unwrap_or(0)));
-
-    parsed_articles
-}
-
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
-
     use super::*;
     use crate::testing::widget_inspection;
 
@@ -170,81 +164,6 @@ mod tests {
             time: 1_234_567_890.0,
             tags,
         }
-    }
-
-    #[test]
-    fn test_parse_instapaper_response() {
-        let bookmarks = vec![InstapaperBookmark {
-            description: "A sample description".to_owned(),
-            starred: "false".to_owned(),
-            extra: HashMap::new(),
-            bookmark_id: 12345,
-            title: "Test Article Title".to_owned(),
-            url: "https://example.com/article".to_owned(),
-            progress: 0.0,
-            time: 1_234_567_890.0,
-            hash: "abc123".to_owned(),
-            tags: vec![],
-        }];
-
-        let articles = parse_instapaper_response(bookmarks);
-        assert_eq!(articles[0].item_id, "12345");
-        assert_eq!(articles[0].title, "Test Article Title");
-        assert_eq!(articles[0].uri, "https://example.com/article");
-        assert_eq!(articles[0].description, "A sample description");
-        // Bit for bit: the time is copied, not computed.
-        assert_eq!(articles[0].time.to_bits(), 1_234_567_890.0_f64.to_bits());
-        assert!(articles[0].tags.is_empty());
-    }
-
-    #[test]
-    fn test_parse_instapaper_response_empty_title() {
-        let bookmarks = vec![InstapaperBookmark {
-            description: "A sample description".to_owned(),
-            starred: "false".to_owned(),
-            extra: HashMap::new(),
-            bookmark_id: 12345,
-            title: String::new(),
-            url: "https://example.com/article".to_owned(),
-            progress: 0.0,
-            time: 1_234_567_890.0,
-            hash: "abc123".to_owned(),
-            tags: vec![],
-        }];
-
-        let articles = parse_instapaper_response(bookmarks);
-        // When title is empty, should use URL as title
-        assert_eq!(articles[0].title, "https://example.com/article");
-    }
-
-    #[test]
-    fn test_parse_instapaper_response_with_tags() {
-        use crate::network::instapaper::InstapaperTag;
-
-        let bookmarks = vec![InstapaperBookmark {
-            description: String::new(),
-            starred: "false".to_owned(),
-            extra: HashMap::new(),
-            bookmark_id: 100,
-            title: "Tagged Article".to_owned(),
-            url: "https://example.com/tagged".to_owned(),
-            progress: 0.0,
-            time: 0.0,
-            hash: String::new(),
-            tags: vec![
-                InstapaperTag {
-                    id: 1,
-                    name: "Rust".to_owned(),
-                },
-                InstapaperTag {
-                    id: 2,
-                    name: "Programming".to_owned(),
-                },
-            ],
-        }];
-
-        let articles = parse_instapaper_response(bookmarks);
-        assert_eq!(articles[0].tags, vec!["Rust", "Programming"]);
     }
 
     #[test]

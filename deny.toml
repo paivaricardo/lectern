@@ -20,10 +20,6 @@ unmaintained = "all"
 unsound = "all"
 yanked = "deny"
 ignore = [
-  # proc-macro-error only runs at compile time, inside the oauth1-request-derive
-  # proc-macro; none of its code reaches the binary. oauth1-request 0.6.1 is
-  # the latest release.
-  { id = "RUSTSEC-2024-0370", reason = "proc-macro-error only runs at compile time, through oauth1-request-derive" },
   # The unic crates are the Unicode tables article_scraper uses to tell emoji
   # apart (unic_emoji_char::is_emoji); 4.0.0 is its latest release.
   { id = "RUSTSEC-2025-0075", reason = "unic-char-range: unmaintained Unicode tables of article_scraper, no known vulnerability" },

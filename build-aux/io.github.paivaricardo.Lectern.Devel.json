@@ -14,7 +14,7 @@
         "--socket=fallback-x11",
         "--socket=wayland",
         "--device=dri",
-        "--env=RUST_LOG=lectern=debug,lectern_core=debug,warn,article_scraper=off",
+        "--env=RUST_LOG=lectern=debug,lectern_core=debug,warn",
         "--env=G_MESSAGES_DEBUG=none",
         "--env=RUST_BACKTRACE=1"
     ],
@@ -45,9 +45,7 @@
                 "no-debuginfo": true
             },
             "config-opts": [
-                "-Dprofile=development",
-                "-Dconsumer_key=c479361eab394b71ab5229dceade8ec1",
-                "-Dconsumer_secret=387d72cd24aa4cd585c52158c835cbb7"
+                "-Dprofile=development"
             ],
             "sources": [
                 {
@@ -63,7 +61,6 @@
                         ".flatpak-builder",
                         "build-aux/app",
                         "build-aux/.flatpak-builder",
-                        "secrets.env",
                         "vendor",
                         ".vscode"
                     ]

@@ -5,10 +5,8 @@
 #
 # The checks of `make lint` and `make test`, and the Flatpak build.
 #
-# No job reads a secret or builds the Devel manifest: that manifest holds the
-# Instapaper keys in config-opts, and Meson prints its options in the build
-# log, which is public. The Flatpak job builds the release manifest, which has
-# no keys, until Stage 3 takes them out. The tests are offline and use fakes.
+# No job reads a secret. The Flatpak job builds the release manifest. The tests
+# are offline and use fakes.
 #
 # Every action is pinned to a commit, with its release in a comment, and
 # Dependabot keeps both up to date.
@@ -172,7 +170,7 @@ jobs:
           install -d -m 0700 /tmp/xdg-runtime
           echo "XDG_RUNTIME_DIR=/tmp/xdg-runtime" >> "$GITHUB_ENV"
 
-      # Meson generates config.rs, with no Instapaper keys.
+      # Meson generates config.rs.
       - name: Configure with Meson
         run: make crates/lectern-gtk/src/config.rs
 
@@ -258,8 +256,7 @@ jobs:
           org.freedesktop.Sdk.Extension.rust-stable//26.08
           org.freedesktop.Sdk.Extension.llvm23//26.08
 
-      # The release manifest, never the Devel one: the Devel manifest holds
-      # the Instapaper keys, and Meson would print them in this public log.
+      # The release manifest.
       # flatpak-builder runs directly, without --install-deps-from: on some
       # runners, updating the runtimes the image already has fails on the
       # container's overlay filesystem ("Invalid cross-device link"), and
