@@ -55,6 +55,9 @@ pub enum Output {
     /// The dialog is ready to show: the window presents it, on the page that
     /// the action asked for.
     Present,
+    /// A connection begins, by the button, by Enter or by Try Again: what the
+    /// toast on screen says of the last one is over, and the window closes it.
+    Connecting,
 }
 
 #[relm4::component(pub)]

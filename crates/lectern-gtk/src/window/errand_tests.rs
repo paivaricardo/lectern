@@ -260,7 +260,7 @@ fn a_connection_that_failed_says_so_until_the_person_closes_it() {
     let window = window_of(&shell);
     resize(&window, 1024, 768);
 
-    shell.send_input(Msg::Notice(Notice::with_try_again("You're offline")));
+    shell.send_input(Msg::Notice(Notice::with_try_again("You’re offline")));
 
     wait_until("the button", || button(&window, "Try Again").is_some());
     let timeout = shell
@@ -310,7 +310,7 @@ fn a_toast_that_stays_closes_with_the_dialog_that_it_is_in() {
     let window = window_of(&shell);
     resize(&window, 1024, 768);
     let dialog = open_preferences(&shell);
-    shell.send_input(Msg::Notice(Notice::with_try_again("You're offline")));
+    shell.send_input(Msg::Notice(Notice::with_try_again("You’re offline")));
     wait_until("the button", || button(&dialog, "Try Again").is_some());
 
     dialog.close();
@@ -359,4 +359,16 @@ fn the_place_of_an_undo_is_kept_when_the_core_says_that_its_entry_left_the_list(
         shell.process_events();
         shell.model().view == View::Liked
     });
+}
+
+#[gtk::test]
+fn a_connection_that_begins_closes_what_the_last_one_said() {
+    let shell = open();
+    let window = window_of(&shell);
+    shell.send_input(Msg::Notice(Notice::with_try_again("You’re offline")));
+    wait_until("the button", || button(&window, "Try Again").is_some());
+
+    shell.send_input(Msg::Preferences(preferences::Output::Connecting));
+
+    wait_until("the toast to go", || button(&window, "Try Again").is_none());
 }

@@ -349,6 +349,7 @@ impl SimpleComponent for Window {
             Msg::Folders(folders::Output::Present) => {
                 self.folders.widget().present(Some(&self.root));
             }
+            Msg::Preferences(preferences::Output::Connecting) => self.close_toast(),
             Msg::Preferences(preferences::Output::Present) => {
                 self.in_preferences = true;
                 self.preferences.widget().present(Some(&self.root));

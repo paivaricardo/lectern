@@ -42,7 +42,7 @@ pub fn sentence(error: &FacadeError) -> String {
 pub fn connection(error: &FacadeError) -> (String, bool) {
     match error {
         FacadeError::InvalidToken => (gettext("Instapaper did not accept this token"), false),
-        FacadeError::Offline => (gettext("You're offline"), true),
+        FacadeError::Offline => (gettext("You’re offline"), true),
         FacadeError::Api(ApiError::Network(_) | ApiError::Server { .. }) => {
             (gettext("Instapaper is not answering"), true)
         }
@@ -256,7 +256,7 @@ mod tests {
                 "Instapaper did not accept this token",
                 false,
             ),
-            (FacadeError::Offline, "You're offline", true),
+            (FacadeError::Offline, "You’re offline", true),
             (
                 FacadeError::Api(server),
                 "Instapaper is not answering",
