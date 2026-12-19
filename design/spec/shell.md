@@ -536,7 +536,7 @@ groups:
 
 | Area         | Items |
 | ------------ | ----- |
-| To Read      | Open in Browser `Ctrl+O`, Copy Link `Ctrl+L` — Move to Folder…, Export Annotations… — Delete `Del` |
+| To Read      | Open in Browser `Ctrl+O`, Copy Link `Ctrl+L` — Move to Folder…, Export Annotations… — Delete `Delete` |
 | Discover     | Open in Browser `Ctrl+O`, Copy Link `Ctrl+L` — Mute Site, Edit Subscription… |
 | My Documents | a sketch: Open Original File `Ctrl+O`, Show in Folder — Send to Instapaper, Reconvert with Docling, Export Annotations… |
 | Books        | a sketch: Book Details, Export Annotations… — Remove from Library |
@@ -558,7 +558,7 @@ groups:
 | L                       | Favorite, on and off |
 | T                       | Edit Tags |
 | R                       | Reading Settings |
-| Del                     | Delete, with Undo |
+| Delete                  | Delete, with Undo |
 | Ctrl+Z                  | Undo the last action, then the ones before it (question 3) |
 | Ctrl+O, Ctrl+L          | Open in Browser, Copy Link |
 | Ctrl+F                  | In the list: Search (what it does in the article is question 1 of [reader.md](reader.md#decided-with-the-owner)) |
@@ -571,7 +571,7 @@ groups:
 - The single letters work while the focus is in the list or in the sections, never
   in an entry or an open popover. In the article they are [the
   reader's](reader.md#keyboard-shortcuts), which has the same ones and more.
-- Del works in the list and in the article, and not in the sections, where it would
+- Delete works in the list and in the article, and not in the sections, where it would
   read as Delete Folder.
 - The table of the whole app is in
   [preferences.md](preferences.md#keyboard-shortcuts).

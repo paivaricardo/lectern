@@ -7,13 +7,13 @@
 //! in the place of the icon. So these tests look up the icons that the app
 //! brings in its resources, and the ones that it takes from the system.
 
+use crate::testing::resources::{compile_resources, resources_folder};
 use crate::RESOURCE_BASE_PATH;
+use gtk::gio;
 use gtk::prelude::*;
-use gtk::{gio, glib};
 use relm4::{adw, gtk};
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::process::Command;
 
 /// The folder of the app's icons, in `data/resources/` and in the resources.
 const APP_ICONS: &str = "icons/scalable/actions";
@@ -57,31 +57,6 @@ const SYSTEM_ICONS: &[&str] = &[
     "adw-avatar-default-symbolic",
     "adw-entry-edit-symbolic",
 ];
-
-/// The app's resources, compiled from `data/resources/`: `make test` runs no
-/// Meson build, so there is no gresource file to load.
-fn compile_resources() -> gio::Resource {
-    // A folder of its own in /tmp, which the sandboxes of the SDK share.
-    let folder = glib::mkdtemp(std::env::temp_dir().join("lectern-icons.XXXXXX"))
-        .expect("a temporary folder");
-    let target = folder.join("resources.gresource");
-
-    let status = Command::new("glib-compile-resources")
-        .current_dir(resources_folder())
-        .arg(format!("--target={}", target.display()))
-        .arg("resources.gresource.xml")
-        .status();
-    let resource = gio::Resource::load(&target);
-    std::fs::remove_dir_all(&folder).expect("remove the temporary folder");
-
-    assert!(status.expect("run glib-compile-resources").success());
-    resource.expect("load the compiled resources")
-}
-
-/// `data/resources/`, in the repository.
-fn resources_folder() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/resources")
-}
 
 /// The icon theme of the running app. As in `run`, the app has the resources
 /// and its base path, and GTK does the rest when the app starts.
@@ -159,4 +134,51 @@ fn the_system_has_every_icon_that_the_app_takes_from_it() {
         .collect();
 
     assert!(missing.is_empty(), "not in the system: {missing:?}");
+}
+
+/// Every name between quotes that ends in `-symbolic`, in the source of the
+/// screens: whatever icon a screen names must be one that the app has.
+fn symbolic_names_in_the_source() -> BTreeSet<String> {
+    fn walk(folder: &std::path::Path, found: &mut BTreeSet<String>) {
+        for entry in folder.read_dir().expect("a folder of the source") {
+            let path = entry.expect("an entry").path();
+            if path.is_dir() {
+                walk(&path, found);
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                let text = std::fs::read_to_string(&path).expect("a source file");
+                for part in text.split('"') {
+                    let is_name = part.ends_with("-symbolic")
+                        && part.len() > "-symbolic".len()
+                        && part
+                            .chars()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+                    if is_name {
+                        found.insert(part.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    let mut found = BTreeSet::new();
+    walk(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut found,
+    );
+    found
+}
+
+#[gtk::test]
+fn every_icon_that_a_screen_names_exists_and_the_catalog_names_only_those() {
+    let theme = icon_theme(&compile_resources());
+
+    let mut named = symbolic_names_in_the_source();
+    for def in crate::actions::catalog::ALL {
+        named.extend(def.icon.map(str::to_owned));
+        named.extend(def.alternate.map(|alternate| alternate.icon.to_owned()));
+    }
+    assert!(named.len() > 20, "the scan found {} names", named.len());
+
+    // An icon that does not exist is drawn as a broken image, with no error.
+    let missing: Vec<&String> = named.iter().filter(|name| !theme.has_icon(name)).collect();
+    assert!(missing.is_empty(), "no such icon: {missing:?}");
 }

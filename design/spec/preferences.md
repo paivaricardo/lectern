@@ -350,11 +350,11 @@ that owns it, and changes with it.
 |             | Edit Tags                            | `T`                              |                                                         |
 |             | Open in Browser                      | `Ctrl+O`                         | For a document, its original file                       |
 |             | Copy Link                            | `Ctrl+L`                         |                                                         |
-|             | Delete                               | `Del`                            |                                                         |
+|             | Delete                               | `Delete`                         |                                                         |
+|             | Undo                                 | `Ctrl+Z`                         | The last action, then the ones before it                |
 | Discover    | Save to To Read                      | `S`                              |                                                         |
 |             | Dismiss Item                         | `X`                              |                                                         |
 |             | Dismiss Seen Items                   | `Shift+X`                        |                                                         |
-|             | Undo                                 | `Ctrl+Z`                         | The last action, then the ones before it                |
 |             | Next Site with New Items             | `Shift+J`                        |                                                         |
 |             | Previous Site with New Items         | `Shift+K`                        |                                                         |
 |             | Open the Preview or Go Down One Page | `Space`                          | At the end of the preview, the next item                |
@@ -391,7 +391,7 @@ that owns it, and changes with it.
 |             | Open the Annotation                  | `Enter`                          | With a highlight in focus                               |
 |             | Toggle Annotations                   | `Ctrl+Shift+A`                   |                                                         |
 |             | Go to Passage                        | `Enter`                          | In the panel                                            |
-|             | Delete Annotation                    | `Del`                            | In the panel                                            |
+|             | Delete Annotation                    | `Delete`                         | In the panel                                            |
 | Note Editor | Add Text                             | `Ctrl+Shift+T`                   |                                                         |
 |             | Add Image                            | `Ctrl+Shift+P`                   |                                                         |
 |             | Add Sketch                           | `Ctrl+Shift+S`                   |                                                         |
@@ -409,7 +409,7 @@ that owns it, and changes with it.
 |             | Add Sibling                          | `Enter`                          | In a mind map                                           |
 |             | Move Through the Map                 | `Left` / `Right` / `Up` / `Down` | In a mind map                                           |
 |             | Edit Node                            | `F2`                             | In a mind map                                           |
-|             | Delete Node                          | `Del`                            | In a mind map                                           |
+|             | Delete Node                          | `Delete`                         | In a mind map                                           |
 | Books       | Contents                             | `Ctrl+T`                         |                                                         |
 |             | Add Bookmark                         | `Ctrl+D`                         |                                                         |
 
@@ -420,11 +420,11 @@ all of them:
 | ------------------ | -------------------------------------------------- | ------------ |
 | `Ctrl+N`           | Save an Article…, Add a Subscription…              | the area |
 | `Ctrl+F`           | Search, Find in Article                            | the focus: question 1 of [reader.md](reader.md#decided-with-the-owner) |
-| `Ctrl+Z`           | Undo in Discover, Undo in the note editor          | the editor is a dialog over the rest |
+| `Ctrl+Z`           | Undo in To Read and in Discover, Undo in the note editor | the editor is a dialog over the rest |
 | `Ctrl+C`           | Copy the selection, Copy Passage                   | what is selected or in focus |
 | `F10`              | Main Menu, More Actions                            | fullscreen, where the main menu is not on screen |
 | `Enter`            | the list, a highlight, the panel, a mind map       | the focus |
-| `Del`              | the article, an annotation, a node                 | the focus: the list or the page, a row of the panel, a node. With a highlight in focus or its popover open it does nothing (question 1 of [annotations.md](annotations.md#decided-with-the-owner)) |
+| `Delete`           | the article, an annotation, a node                 | the focus: the list or the page, a row of the panel, a node. With a highlight in focus or its popover open it does nothing (question 1 of [annotations.md](annotations.md#decided-with-the-owner)) |
 | `Space`, the arrows, `Home`, `End` | the list, the tree, the page, the panel, a mind map | the focus |
 | `E`, `P`           | Edit Note; Eraser and Pen                          | the canvas has the focus in the editor |
 

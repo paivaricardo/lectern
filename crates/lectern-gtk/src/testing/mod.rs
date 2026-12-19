@@ -63,7 +63,22 @@ use relm4::gtk;
 use relm4::{Component, ComponentController};
 use std::time::Duration;
 
+pub mod display;
+#[cfg(test)]
+mod display_tests;
+#[cfg(test)]
+pub mod fixture;
+#[cfg(test)]
+mod fixture_tests;
+pub mod picture;
+pub mod resources;
+#[cfg(test)]
+pub mod scripted;
+#[cfg(test)]
+mod scripted_tests;
 pub mod widget_inspection;
+#[cfg(test)]
+mod widget_proofs;
 
 /// A test helper for testing factory components in isolation.
 ///
@@ -430,16 +445,33 @@ where
 pub struct ComponentTester<C>
 where
     C: Component,
-    C::Output: Clone,
+    C::Root: IsA<gtk::Widget>,
 {
     controller: relm4::Controller<C>,
     output_receiver: Receiver<C::Output>,
+    /// What the component needs alive for as long as it lives (the core's
+    /// runtime): dropped after the window is destroyed.
+    keep: Option<Box<dyn std::any::Any>>,
+}
+
+/// A test that ends leaves no window open: the next test of the process
+/// starts on a bare display, and the headless server does not keep drawing
+/// the windows of tests that are over.
+impl<C> Drop for ComponentTester<C>
+where
+    C: Component,
+    C::Root: IsA<gtk::Widget>,
+{
+    fn drop(&mut self) {
+        if let Some(window) = self.controller.widget().dynamic_cast_ref::<gtk::Window>() {
+            window.destroy();
+        }
+    }
 }
 
 impl<C> ComponentTester<C>
 where
     C: Component,
-    C::Output: Clone,
     C::Root: IsA<gtk::Widget>,
 {
     /// Launches a new component with the given init data.
@@ -447,14 +479,21 @@ where
         let (sender, receiver) = flume::unbounded();
         let sender_relm: relm4::Sender<C::Output> = sender.into();
 
-        let controller = C::builder()
-            .launch(init)
-            .forward(&sender_relm, |msg| msg.clone());
+        let controller = C::builder().launch(init).forward(&sender_relm, |msg| msg);
 
         Self {
             controller,
             output_receiver: receiver,
+            keep: None,
         }
+    }
+
+    /// Launches it, and keeps `keep` alive until the tester is dropped: the
+    /// runtime of a core, which the component's tasks run on.
+    pub fn launch_keeping(init: C::Init, keep: impl std::any::Any) -> Self {
+        let mut tester = Self::launch(init);
+        tester.keep = Some(Box::new(keep));
+        tester
     }
 
     /// Sends an input message to the component.

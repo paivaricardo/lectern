@@ -10,6 +10,25 @@ mod article;
 mod date;
 mod modals;
 mod persistence;
+mod styles;
+
+// The screens of the new interface (TAR-064). The app keeps opening
+// `app::App` until the window below takes its place (part B of TAR-064);
+// each screen is built on its own, with the tests of its folder.
+pub mod actions;
+pub mod contract;
+pub mod core;
+#[cfg(test)]
+pub mod example;
+pub mod folders;
+pub mod list;
+pub mod preferences;
+pub mod reader;
+pub mod save;
+pub mod sections;
+pub mod status;
+pub mod tags;
+pub mod window;
 
 #[cfg(test)]
 mod icons;
@@ -43,9 +62,6 @@ relm4::new_stateless_action!(QuitAction, AppActionGroup, "quit");
 /// `icons/` below it to the icon theme, so the app's own icons are named like
 /// the system's.
 const RESOURCE_BASE_PATH: &str = "/io/github/paivaricardo/Lectern/";
-
-/// The app's own CSS, inside the gresource file.
-const STYLE_RESOURCE: &str = "/io/github/paivaricardo/Lectern/style.css";
 
 /// The log filter when `RUST_LOG` is unset: Lectern's own events from INFO up
 /// (the interface logs under the binary's name, `lectern`), only warnings
@@ -209,7 +225,7 @@ fn run() -> anyhow::Result<()> {
 
     let app = RelmApp::from_app(app);
 
-    match global_css(&res) {
+    match styles::css(&res) {
         Ok(css) => relm4::set_global_css(&css),
         Err(error) => {
             tracing::warn!(error = %format!("{error:#}"), "running without the app's CSS");
@@ -237,14 +253,6 @@ fn set_up_translations() {
     if let Err(error) = gettextrs::textdomain(GETTEXT_PACKAGE) {
         tracing::warn!(%error, "could not switch to the text domain; running untranslated");
     }
-}
-
-/// The app's CSS, read from the gresource file.
-fn global_css(res: &gio::Resource) -> anyhow::Result<glib::GString> {
-    let data = res
-        .lookup_data(STYLE_RESOURCE, gio::ResourceLookupFlags::NONE)
-        .context("style.css is not in the resources")?;
-    glib::GString::from_utf8_checked(data.to_vec()).context("style.css is not valid UTF-8")
 }
 
 #[cfg(test)]

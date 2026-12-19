@@ -1,0 +1,742 @@
+// SPDX-FileCopyrightText: 2026 Ricardo Paiva
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The window (TAR-065): the three panes in two arrangements, the breakpoints
+//! that choose between them, the toasts, the actions of the catalog and the
+//! routing of everything the screens say to one another.
+//!
+//! The screens never talk to each other: each says something in its `Output`,
+//! and the window turns it into the `Input` of whoever must hear it.
+
+pub mod layouts;
+pub mod main_menu;
+pub mod restore;
+
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gettextrs::gettext;
+use lectern_core::facade::undo::{UndoKind, Undone};
+use lectern_core::facade::{Event, FacadeError};
+use relm4::gtk::gio;
+use relm4::{
+    adw, gtk, main_application, Component, ComponentController, ComponentParts, ComponentSender,
+    Controller, SimpleComponent,
+};
+
+use adw::prelude::*;
+
+use crate::actions::catalog::{self, Owner};
+use crate::actions::{self, catalog::Id};
+use crate::contract::{
+    view_of, AppCore, Area, Button, Layout, Notice, OpenItem, Page, Services, Toasts, UndoId, View,
+    Whereabouts,
+};
+use crate::core::{ask, listen, words};
+use crate::folders::{self, Folders};
+use crate::list::{self, List};
+use crate::preferences::{self, Preferences};
+use crate::reader::{self, Reader};
+use crate::sections::{self, Sections};
+use crate::{save, tags};
+
+use layouts::Layouts;
+
+/// How long a toast stays, in seconds (`shell.md`, "Toasts").
+const TOAST_SECONDS: u32 = 5;
+
+/// The most undo entries whose whereabouts the window remembers: the core
+/// forgets the old ones, and the event `UndoGone` says which.
+const WHEREABOUTS_LIMIT: usize = 200;
+
+/// The actions that mean nothing without an open item: they start disabled,
+/// and the window enables them when the list reports one.
+const ITEM_ACTIONS: [Id; 8] = [
+    Id::Archive,
+    Id::Favorite,
+    Id::EditTags,
+    Id::MoreActions,
+    Id::OpenInBrowser,
+    Id::CopyLink,
+    Id::MoveToFolder,
+    Id::Delete,
+];
+
+/// The toast on screen.
+struct Showing {
+    toast: adw::Toast,
+    /// What its button takes back, which may stop being possible.
+    undo: Option<UndoId>,
+    /// It is the toast of a disconnect, which cannot outlive its Undo.
+    disconnect: bool,
+    /// It is in the dialog of Preferences, and closes with it.
+    in_preferences: bool,
+}
+
+/// What the window does in a section once the sections have shown it.
+#[derive(Debug, Clone)]
+struct Errand {
+    view: View,
+    select: Option<crate::contract::ItemId>,
+    /// The search to open again.
+    search: Option<String>,
+}
+
+/// The window and what it knows: where the person is, and the screens.
+///
+/// It does navigation, toasts and the dialogs, and nothing else: each screen
+/// holds an [`AppCore`] from its `Init` ([`Services`]), asks it, and listens
+/// to its events. A screen that needs a command never needs a change here.
+pub struct Window {
+    core: AppCore,
+    /// What the screens hold. The window says its own toasts through the same
+    /// channel, and the tests send one as a screen would.
+    services: Services,
+    area: Area,
+    view: View,
+    item: Option<OpenItem>,
+    /// The text of the search that is open, if one is.
+    search: Option<String>,
+    layouts: Layouts,
+    layout: Layout,
+    page: Page,
+    toasts: adw::ToastOverlay,
+    showing: Option<Showing>,
+    /// Preferences is open, and the toasts are the dialog's.
+    in_preferences: bool,
+    /// What waits for the sections to say that they show its section.
+    errand: Option<Errand>,
+    /// Where the person was when each action that has an Undo happened.
+    whereabouts: HashMap<UndoId, Whereabouts>,
+    root: adw::ApplicationWindow,
+    /// The area and the section, for the window to save when it closes: the
+    /// handler of `close-request` reads them where the model is out of reach.
+    remembered: Rc<Cell<(Area, View)>>,
+    sections: Controller<Sections>,
+    list: Controller<List>,
+    reader: Controller<Reader>,
+    folders: Controller<Folders>,
+    preferences: Controller<Preferences>,
+}
+
+/// What it takes to start it.
+#[derive(Debug)]
+pub struct Init {
+    /// Where the person was the last time: the area and the section.
+    pub area: Area,
+    pub view: View,
+    /// The core, which every screen is given.
+    pub core: AppCore,
+    /// Where the window keeps what it restores (`restore::Restore`: the area,
+    /// the section, the size). `None`: it keeps nothing, as when the schema is
+    /// not installed or in the tests that do not ask for it. The window opens
+    /// at the size that it holds, and saves its state when it closes.
+    pub settings: Option<gio::Settings>,
+}
+
+/// What it is told.
+#[derive(Debug)]
+pub enum Msg {
+    /// An action of the catalog was fired, by a button, a menu or a key. The
+    /// window sends it to the owner.
+    Action(Id),
+    /// A line for the toast overlay, from any screen: the channel of
+    /// [`Toasts`].
+    Notice(Notice),
+    /// What the core says.
+    Core(Event),
+    /// The arrangement changed (the window crossed 860 sp).
+    LayoutChanged(Layout),
+    /// The page of the narrow arrangement changed: Back, a swipe, a choice.
+    PageChanged(Page),
+    /// Show a page; in the wide arrangement it only remembers it.
+    ShowPage(Page),
+    /// Take an action back: the one named (the Undo button of its toast), or
+    /// the last one (Ctrl+Z, `None`).
+    Undo(Option<UndoId>),
+    /// The core undid something: `None` when there was nothing to undo.
+    Undone(Result<Option<Undone>, FacadeError>),
+    /// Go to an article in its section: the button of "Already in the
+    /// Archive".
+    GoTo {
+        view: View,
+        item: crate::contract::ItemId,
+    },
+    /// The sections screen spoke.
+    Sections(sections::Output),
+    /// The list screen spoke.
+    List(list::Output),
+    /// The reader screen spoke.
+    Reader(reader::Output),
+    /// The folders screen spoke.
+    Folders(folders::Output),
+    /// The preferences screen spoke.
+    Preferences(preferences::Output),
+    /// The dialog of Preferences closed.
+    PreferencesClosed,
+    /// Try Again was pressed in the toast of a connection.
+    TryAgain,
+}
+
+impl SimpleComponent for Window {
+    type Init = Init;
+    type Input = Msg;
+    type Output = ();
+    type Root = adw::ApplicationWindow;
+    type Widgets = ();
+
+    fn init_root() -> Self::Root {
+        adw::ApplicationWindow::builder()
+            .application(&main_application())
+            .title(gettext("Lectern"))
+            .default_width(1400)
+            .default_height(900)
+            .width_request(layouts::MIN_WIDTH)
+            .height_request(layouts::MIN_HEIGHT)
+            .build()
+    }
+
+    fn init(
+        init: Self::Init,
+        root: Self::Root,
+        sender: ComponentSender<Self>,
+    ) -> ComponentParts<Self> {
+        // The one channel of the toasts, and what each screen is given.
+        let (toasts_in, notices) = Toasts::channel();
+        relm4::spawn_local(notices.forward(sender.input_sender().clone(), Msg::Notice));
+        let services = Services {
+            core: init.core.clone(),
+            toasts: toasts_in,
+        };
+        let held_services = services.clone();
+        listen(&init.core, &sender, Msg::Core);
+
+        let sections = Sections::builder()
+            .launch(sections::Init {
+                area: init.area,
+                view: init.view,
+                services: services.clone(),
+            })
+            .forward(sender.input_sender(), Msg::Sections);
+        let list = List::builder()
+            .launch(list::Init {
+                view: init.view,
+                area: init.area,
+                services: services.clone(),
+            })
+            .forward(sender.input_sender(), Msg::List);
+        let reader = Reader::builder()
+            .launch(reader::Init {
+                area: init.area,
+                services: services.clone(),
+            })
+            .forward(sender.input_sender(), Msg::Reader);
+        let folders = Folders::builder()
+            .launch(folders::Init {
+                services: services.clone(),
+            })
+            .forward(sender.input_sender(), Msg::Folders);
+        let preferences = Preferences::builder()
+            .launch(preferences::Init { services })
+            .forward(sender.input_sender(), Msg::Preferences);
+
+        let input = sender.input_sender().clone();
+        preferences.widget().connect_closed(move |_| {
+            // The dialog may close with the window, when nobody hears it.
+            let _ = input.send(Msg::PreferencesClosed);
+        });
+
+        let layouts = Layouts::new();
+        layouts.place(sections.widget(), list.widget(), reader.widget());
+        layouts.name_list(&sections::view_name(init.view));
+        layouts.add_breakpoints(&root);
+        let input = sender.input_sender().clone();
+        layouts.connect_layout_changed(move |layout| input.emit(Msg::LayoutChanged(layout)));
+        let input = sender.input_sender().clone();
+        layouts.connect_page_changed(move |page| input.emit(Msg::PageChanged(page)));
+
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&layouts.view));
+        root.set_content(Some(&toasts));
+
+        let input = sender.input_sender().clone();
+        catalog::install_window_actions(&root, move |id| input.emit(Msg::Action(id)));
+        let input = sender.input_sender().clone();
+        catalog::install_app_actions(&main_application(), move |id| input.emit(Msg::Action(id)));
+        catalog::install_keys(&root);
+        for id in ITEM_ACTIONS.into_iter().chain([Id::Undo]) {
+            catalog::set_enabled(&root, id, false);
+        }
+
+        let remembered = Rc::new(Cell::new((init.area, init.view)));
+        if let Some(settings) = init.settings {
+            remember_at_close(&root, settings, Rc::clone(&remembered));
+        }
+
+        let model = Self {
+            core: init.core,
+            services: held_services,
+            area: init.area,
+            view: init.view,
+            item: None,
+            search: None,
+            layout: layouts.layout(),
+            page: layouts.page(),
+            layouts,
+            toasts,
+            showing: None,
+            in_preferences: false,
+            errand: None,
+            whereabouts: HashMap::new(),
+            root: root.clone(),
+            remembered,
+            sections,
+            list,
+            reader,
+            folders,
+            preferences,
+        };
+        ComponentParts { model, widgets: () }
+    }
+
+    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
+        match message {
+            Msg::Action(id) => self.route(id, &sender),
+            Msg::Notice(notice) => self.show_notice(&notice, &sender),
+            Msg::Core(event) => self.on_core(&event),
+            Msg::LayoutChanged(layout) => {
+                self.layout = layout;
+                if layout == Layout::Pages {
+                    // Narrowing keeps the person where they were: on the
+                    // article if one is open, on the list if not.
+                    self.layouts.show_page(if self.item.is_some() {
+                        Page::Reader
+                    } else {
+                        Page::List
+                    });
+                }
+                self.sections.emit(sections::Input::Layout(layout));
+                self.list.emit(list::Input::Layout(layout));
+                self.reader.emit(reader::Input::Layout(layout));
+            }
+            Msg::PageChanged(page) => self.page = page,
+            Msg::ShowPage(page) => self.layouts.show_page(page),
+            Msg::Undo(id) => {
+                if let Some(id) = id {
+                    let task = self.core.undo(id);
+                    ask(&sender, async move { Msg::Undone(task.await.map(Some)) });
+                } else {
+                    let task = self.core.undo_last();
+                    ask(&sender, async move { Msg::Undone(task.await) });
+                }
+            }
+            Msg::Undone(Ok(Some(done))) => self.on_undone(&done),
+            // Nothing to undo: the action is disabled then, and the key does
+            // nothing.
+            Msg::Undone(Ok(None)) => {}
+            Msg::Undone(Err(error)) => {
+                self.show_notice(&Notice::plain(words::sentence(&error)), &sender);
+            }
+            Msg::GoTo { view, item } => self.go_to(Errand {
+                view,
+                select: Some(item),
+                search: None,
+            }),
+            Msg::Sections(output) => self.on_sections(output),
+            Msg::List(output) => self.on_list(output),
+            Msg::Reader(output) => self.on_reader(&output),
+            Msg::Folders(folders::Output::Present) => {
+                self.folders.widget().present(Some(&self.root));
+            }
+            Msg::Preferences(preferences::Output::Present) => {
+                self.in_preferences = true;
+                self.preferences.widget().present(Some(&self.root));
+            }
+            Msg::PreferencesClosed => {
+                self.in_preferences = false;
+                if self.showing.as_ref().is_some_and(|it| it.in_preferences) {
+                    self.close_toast();
+                }
+            }
+            Msg::TryAgain => self.preferences.emit(preferences::Input::TryAgain),
+        }
+    }
+
+    fn update_view(&self, _widgets: &mut Self::Widgets, _sender: ComponentSender<Self>) {}
+}
+
+/// The window opens at the size that `settings` holds, and writes there what it
+/// is when it closes.
+fn remember_at_close(
+    root: &adw::ApplicationWindow,
+    settings: gio::Settings,
+    remembered: Rc<Cell<(Area, View)>>,
+) {
+    restore::Restore::load(&settings).apply_size(root);
+    root.connect_close_request(move |window| {
+        let (area, view) = remembered.get();
+        let (width, height) = window.default_size();
+        let state = restore::Restore {
+            area,
+            view,
+            width,
+            height,
+            maximized: window.is_maximized(),
+        };
+        // A state that cannot be saved is not worth stopping the window from
+        // closing.
+        if let Err(error) = state.save(&settings) {
+            tracing::warn!("the state of the window was not saved: {error}");
+        }
+        gtk::glib::Propagation::Proceed
+    });
+}
+
+/// The page where an action opens what it opens, when the window shows pages:
+/// the search and the main menu are the list's, the save popover hangs from the
+/// list's header, and the item's menus from the reader's.
+fn page_of(id: Id) -> Option<Page> {
+    match id {
+        Id::Search | Id::SaveArticle | Id::MainMenu => Some(Page::List),
+        Id::EditTags | Id::MoveToFolder | Id::MoreActions => Some(Page::Reader),
+        _ => None,
+    }
+}
+
+impl Window {
+    /// Sends an action to the screen that owns it.
+    fn route(&self, id: Id, sender: &ComponentSender<Self>) {
+        // An action that opens something in a pane acts on the pane that is
+        // visible: with three pages, the person is taken to the page of that
+        // pane first.
+        if self.layout == Layout::Pages {
+            if let Some(page) = page_of(id) {
+                self.layouts.show_page(page);
+            }
+        }
+        match id.owner() {
+            Owner::Window => self.on_window_action(id, sender),
+            // The status lives in the sections pane, which passes it on.
+            Owner::Sections | Owner::Status => self.sections.emit(sections::Input::Action(id)),
+            Owner::List => self.list.emit(list::Input::Action(id)),
+            Owner::Save => self.list.emit(list::Input::Save(save::Input::Action(id))),
+            Owner::Actions => self
+                .reader
+                .emit(reader::Input::Actions(actions::Input::Action(id))),
+            Owner::Tags => self
+                .reader
+                .emit(reader::Input::Actions(actions::Input::Tags(
+                    tags::Input::Action(id),
+                ))),
+            Owner::Folders if id == Id::MoveToFolder => {
+                self.reader
+                    .emit(reader::Input::More(actions::more::Input::Folders(
+                        folders::MoveInput::Action(id),
+                    )));
+            }
+            Owner::Folders => self.folders.emit(folders::Input::Action(id)),
+            Owner::Preferences => self.preferences.emit(preferences::Input::Action(id)),
+            Owner::Reader => self.reader.emit(reader::Input::Action(id)),
+        }
+    }
+
+    /// The actions of the window itself.
+    fn on_window_action(&self, id: Id, sender: &ComponentSender<Self>) {
+        match id {
+            Id::ToggleSidebar => self.layouts.toggle_sections(),
+            Id::Back => self.layouts.back(),
+            Id::Undo => sender.input(Msg::Undo(None)),
+            Id::KeyboardShortcuts => {
+                catalog::shortcuts_dialog().present(Some(&self.root));
+            }
+            // PART B: About opens the dialog of `modals::about`, Close Window
+            // closes, and Quit belongs to the application.
+            _ => {}
+        }
+    }
+
+    /// What the core says that the window cares about: whether Undo has
+    /// something to undo, and the toast whose Undo went away.
+    fn on_core(&mut self, event: &Event) {
+        match event {
+            Event::Undo(last) => catalog::set_enabled(&self.root, Id::Undo, last.is_some()),
+            // What the sync found that the person should know: in a toast,
+            // in the words of `core::words`; the screens follow the rest by
+            // their own events.
+            Event::Notice(found) => {
+                if let Some(text) = words::notice(found) {
+                    self.services.toasts.show(Notice::plain(text));
+                }
+            }
+            Event::UndoGone(id) => {
+                // The entry leaves the list when its undo begins, before the
+                // answer: where it happened is kept until then (`on_undone`).
+                if self
+                    .showing
+                    .as_ref()
+                    .is_some_and(|showing| showing.undo == Some(*id))
+                {
+                    self.take_the_undo_away();
+                }
+            }
+            // `UndoGone` may come before the answer of the command that made
+            // the toast: ask again at each reload.
+            Event::Reload => {
+                catalog::set_enabled(&self.root, Id::Undo, self.core.last_undo().is_some());
+                if self
+                    .showing
+                    .as_ref()
+                    .and_then(|showing| showing.undo)
+                    .is_some_and(|undo| !self.core.can_undo(undo))
+                {
+                    self.take_the_undo_away();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// What the toast on screen would take back can no longer be taken back:
+    /// it keeps its text and loses its button. The toast of a disconnect has
+    /// nothing left to say (a new connection began): it closes.
+    fn take_the_undo_away(&mut self) {
+        match &mut self.showing {
+            Some(showing) if !showing.disconnect => {
+                showing.undo = None;
+                showing.toast.set_button_label(None);
+            }
+            _ => self.close_toast(),
+        }
+    }
+
+    /// Closes the toast on screen, wherever it is. One that went away by itself
+    /// takes no harm.
+    fn close_toast(&mut self) {
+        if let Some(showing) = self.showing.take() {
+            showing.toast.dismiss();
+        }
+    }
+
+    fn on_sections(&mut self, output: sections::Output) {
+        match output {
+            sections::Output::AreaChosen(area) => {
+                self.area = area;
+                self.remembered.set((self.area, self.view));
+                self.list.emit(list::Input::Area(area));
+                self.reader.emit(reader::Input::Area(area));
+            }
+            sections::Output::ViewChosen { view, name } => {
+                self.view = view;
+                self.remembered.set((self.area, self.view));
+                self.layouts.name_list(&name);
+                self.list.emit(list::Input::Show { view, name });
+                // Only now is the list in the section where the article is (or
+                // in Inbox, if its folder is gone: so are its articles).
+                // An answer about another section (the person's, or the one of
+                // an errand that gave way) leaves it waiting for its own.
+                if self.errand.as_ref().is_some_and(|errand| {
+                    errand.view == view
+                        || (view == View::Inbox
+                            && matches!(errand.view, View::Folder(_) | View::Tag(_)))
+                }) {
+                    if let Some(errand) = self.errand.take() {
+                        self.run(errand);
+                    }
+                }
+                // Choosing a section closes the pane that lay over the list.
+                self.layouts.hide_overlaid_sidebar();
+                if self.layout == Layout::Pages {
+                    self.layouts.show_page(Page::List);
+                }
+            }
+            sections::Output::Drop { item, to } => {
+                self.folders.emit(folders::Input::Drop { item, to });
+            }
+            sections::Output::Renamed(name) => self.list.emit(list::Input::Name(name)),
+            // TAR-070 opens the list of tags.
+            sections::Output::ShowAllTags => {}
+            sections::Output::MenuOpened(view) => {
+                let (folder, tag) = match view {
+                    View::Folder(folder) => (Some(folder), None),
+                    View::Tag(tag) => (None, Some(tag)),
+                    _ => (None, None),
+                };
+                self.folders.emit(folders::Input::Target(folder));
+                self.reader
+                    .emit(reader::Input::Actions(actions::Input::Tags(
+                        tags::Input::Target(tag),
+                    )));
+            }
+        }
+    }
+
+    fn on_list(&mut self, output: list::Output) {
+        match output {
+            list::Output::Selected(item) => {
+                self.item = item;
+                for id in ITEM_ACTIONS {
+                    catalog::set_enabled(&self.root, id, item.is_some());
+                }
+                self.reader.emit(reader::Input::Open(item));
+            }
+            list::Output::Updated(item) => {
+                self.item = Some(item);
+                self.reader.emit(reader::Input::Update(item));
+            }
+            list::Output::Activated(_) => {
+                if self.layout == Layout::Pages {
+                    self.layouts.show_page(Page::Reader);
+                }
+            }
+            list::Output::Searching(text) => self.search = text,
+            list::Output::Found { item, view } => self.go_to(Errand {
+                view,
+                select: Some(item),
+                search: None,
+            }),
+        }
+    }
+
+    fn on_reader(&self, output: &reader::Output) {
+        match output {
+            reader::Output::Actions(actions::Output::Enabled(id, enabled)) => {
+                catalog::set_enabled(&self.root, *id, *enabled);
+            }
+            reader::Output::Actions(actions::Output::Left(item)) => {
+                self.list.emit(list::Input::Left(*item));
+            }
+            // PART B: the check of the address and the browser (TAR-069).
+            reader::Output::Link(_) => {}
+            reader::Output::Titled(title) => self.layouts.name_reader(title),
+        }
+    }
+
+    /// Goes to the section of the errand, in To Read, and does there what it
+    /// says. In another section it waits for the sections to show it
+    /// (`on_sections`): the list hears `Show` first and `Select` after, or it
+    /// would lose the article with the rows of the old section.
+    fn go_to(&mut self, errand: Errand) {
+        if self.area != Area::ToRead {
+            self.sections.emit(sections::Input::Area(Area::ToRead));
+            self.on_sections(sections::Output::AreaChosen(Area::ToRead));
+        }
+        // While another errand waits, the section on screen is about to change.
+        if errand.view == self.view && self.errand.is_none() {
+            self.run(errand);
+        } else {
+            self.sections.emit(sections::Input::Select(errand.view));
+            self.errand = Some(errand);
+        }
+    }
+
+    fn run(&self, errand: Errand) {
+        if let Some(item) = errand.select {
+            self.list.emit(list::Input::Select(item));
+        }
+        if let Some(text) = errand.search {
+            self.list.emit(list::Input::Search(text));
+        }
+    }
+
+    /// An action was taken back: the person returns to where it happened (the
+    /// section and the search), or, when the window did not see it happen, to
+    /// where the article is now. The article is the one that came back, which
+    /// may no longer be the one that was open: the list moves on to the next
+    /// row when one leaves, and its toast comes after that.
+    fn on_undone(&mut self, done: &Undone) {
+        let before = self.whereabouts.remove(&done.id);
+        // The account comes back, and the person stays where they are.
+        if done.kind == UndoKind::Disconnect {
+            return;
+        }
+        let view = before
+            .as_ref()
+            .map(|before| before.view)
+            .or_else(|| done.place.as_ref().map(|place| view_of(place.destination)));
+        let open = before.as_ref().and_then(|before| before.open);
+        if let Some(view) = view {
+            self.go_to(Errand {
+                view,
+                select: done.item.or(open),
+                search: before.and_then(|before| before.search),
+            });
+        }
+    }
+
+    /// One toast at a time, with plain text and, when the action can be
+    /// taken back, an Undo button that does the same as Ctrl+Z, but for that
+    /// action only. A toast asks the core whether its Undo is still possible
+    /// before it shows the button, and again at each reload.
+    ///
+    /// While Preferences is open the toast goes to the dialog (`preferences.md`,
+    /// "Widgets"): the window's own would be behind it, out of reach of a click.
+    fn show_notice(&mut self, notice: &Notice, sender: &ComponentSender<Self>) {
+        self.close_toast();
+        let toast = adw::Toast::builder()
+            .title(&notice.text)
+            .use_markup(false)
+            .timeout(if notice.stays { 0 } else { TOAST_SECONDS })
+            .build();
+        let mut showing = Showing {
+            toast: toast.clone(),
+            undo: None,
+            disconnect: notice.disconnect.is_some(),
+            in_preferences: self.in_preferences,
+        };
+        let input = sender.input_sender().clone();
+        match notice.button {
+            Some(Button::Undo(undo)) if self.core.can_undo(undo) => {
+                self.remember_whereabouts(undo);
+                toast.set_button_label(Some(&Id::Undo.label()));
+                toast.connect_button_clicked(move |_| input.emit(Msg::Undo(Some(undo))));
+                showing.undo = Some(undo);
+            }
+            Some(Button::Undo(_)) | None => {}
+            Some(Button::Show { item, view }) => {
+                toast.set_button_label(Some(&gettext("Show")));
+                toast.connect_button_clicked(move |_| input.emit(Msg::GoTo { view, item }));
+            }
+            Some(Button::TryAgain) => {
+                toast.set_button_label(Some(&gettext("Try Again")));
+                toast.connect_button_clicked(move |_| input.emit(Msg::TryAgain));
+            }
+        }
+        if let Some(undo) = notice.disconnect {
+            // The toast closing, however it closes, is what ends the
+            // disconnect: after Undo it does nothing.
+            let core = self.core.clone();
+            toast.connect_dismissed(move |_| core.finish_disconnect(undo).detach());
+        }
+        if self.in_preferences {
+            self.preferences.widget().add_toast(toast);
+        } else {
+            self.toasts.add_toast(toast);
+        }
+        self.showing = Some(showing);
+    }
+
+    fn remember_whereabouts(&mut self, undo: UndoId) {
+        if self.whereabouts.len() >= WHEREABOUTS_LIMIT {
+            let core = &self.core;
+            self.whereabouts.retain(|id, _| core.can_undo(*id));
+        }
+        self.whereabouts.insert(
+            undo,
+            Whereabouts {
+                view: self.view,
+                search: self.search.clone(),
+                open: self.item.map(|item| item.id),
+            },
+        );
+    }
+}
+
+#[cfg(test)]
+mod errand_tests;
+#[cfg(test)]
+mod key_tests;
+#[cfg(test)]
+mod shell_tests;
+#[cfg(test)]
+mod tests;

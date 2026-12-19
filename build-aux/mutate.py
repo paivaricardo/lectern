@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Ricardo Paiva
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Break one rule of a Rust file of the core at a time, and name the tests that notice.
+"""Break one rule of a Rust file at a time, and name the tests that notice.
 
     python3 -B build-aux/mutate.py FILE.rs FILTER RULES.toml [FIRST]
 
 Run it from the worktree's root, with the changes of FILE.rs committed. FILTER
-is the test filter (`library::content`). RULES.toml holds one `[[rule]]` per
+is the test filter (`library::content`), in the crate of the file. RULES.toml holds one `[[rule]]` per
 change, each with a `name`, the `old` text, found exactly once before the tests
 of the file, and the `new` one; keep it out of the repository. With FIRST, the
 run begins at that rule, counted from 1.
@@ -28,10 +28,16 @@ LIMIT = 180  # seconds, with the compilation
 TESTS = '#[cfg(test)]\nmod tests {'
 
 
-def run_tests(test_filter):
+def tests_of(path, test_filter):
+    """What `make test` runs for a file: the tests of its crate that match."""
+    crate = '-p lectern-gtk' if 'lectern-gtk' in path else '-p lectern-core --lib'
+    return f'TEST_ARGS={crate} {test_filter}'
+
+
+def run_tests(test_args):
     """The exit status and the output of the tests, or None when they hang."""
     run = subprocess.Popen(
-        ['make', 'test', f'TEST_ARGS=-p lectern-core --lib {test_filter}'],
+        ['make', 'test', test_args],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
     try:
         output = run.communicate(timeout=LIMIT)[0]
@@ -70,7 +76,8 @@ def main(path, test_filter, rules_path, first='1'):
         rules = tomllib.load(file)['rule'][int(first) - 1:]
     code, mark, tests = original.partition(TESTS)
 
-    result = run_tests(test_filter)
+    test_args = tests_of(path, test_filter)
+    result = run_tests(test_args)
     if result is None or result[0] != 0 or not re.search(r'^test .* \.\.\. ok$', result[1], re.M):
         print('the tests do not pass, or the filter finds none: nothing was changed')
         return 2
@@ -84,7 +91,7 @@ def main(path, test_filter, rules_path, first='1'):
             try:
                 with open(path, 'w', encoding='utf-8') as file:
                     file.write(code.replace(rule['old'], rule['new']) + mark + tests)
-                result = run_tests(test_filter)
+                result = run_tests(test_args)
             finally:
                 with open(path, 'w', encoding='utf-8') as file:
                     file.write(original)

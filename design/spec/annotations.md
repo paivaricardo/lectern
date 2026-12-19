@@ -355,7 +355,7 @@ What opens the editor is a marker, a margin note, a highlight or a row.
 - **Enter on a row** goes to the passage. Beside the reader, the focus stays on
   the row, to go on down the list; over it, the panel closes and the focus goes
   to the highlight.
-- Turning a filter on or off keeps the focus on it. Del on a row moves the
+- Turning a filter on or off keeps the focus on it. Delete on a row moves the
   focus to the row that takes its place.
 - The markers, the margin notes and the highlights are inside the WebView, so
   giving them the focus is a message to the reader's page.
@@ -378,7 +378,7 @@ What opens the editor is a marker, a margin note, a highlight or a row.
 | Tab                    | Reader, with the selection bar open                 | Into the bar                      |
 | Up, Down, Home, End    | Panel                                               | Move through the list             |
 | Enter                  | Panel row                                           | Go to Passage                     |
-| Del                    | Panel row only                                      | Delete Annotation                 |
+| Delete                 | Panel row only                                      | Delete Annotation                 |
 | Ctrl+Shift+T, P, S, M  | Note editor                                         | Add Text, Image, Sketch, Mind Map |
 | Alt+Up, Alt+Down       | Note editor, a block                                | Move Up, Move Down                |
 | Ctrl+Z, Ctrl+Shift+Z   | Note editor                                         | Undo, Redo                        |
@@ -387,13 +387,13 @@ What opens the editor is a marker, a margin note, a highlight or a row.
 | Tab, Enter             | Mind map node                                       | Add Child, Add Sibling            |
 | Arrows                 | Mind map node                                       | Move through the tree             |
 | F2, or typing          | Mind map node                                       | Edit Node                         |
-| Del                    | Mind map node                                       | Delete Node and its branch        |
+| Delete                 | Mind map node                                       | Delete Node and its branch        |
 | Esc                    | A node being edited                                 | Give it its old text back         |
 | Esc                    | Popover, editor, reattaching, panel over the reader | Close it                          |
 
 - Single letters act only while their popover is open or their row has the
   focus. Delete Annotation in the popover has no shortcut (see question 1), and
-  Del does nothing while a highlight has the focus or its popover is open: it
+  Delete does nothing while a highlight has the focus or its popover is open: it
   must not take the article either.
 - The editor's own keys (add, move, undo) work from any block, a map node
   included, so the editor takes them before the block does.
@@ -511,11 +511,11 @@ is the buffer's own.
 The owner approved the recommendation of each one on 2026-12-12 (DEC-061), and the
 mockup follows it. The alternatives stay here as a record.
 
-1. **Where does Del delete an annotation?** (raised by TAR-028) The plan
-   gives Del to the open item. *Recommendation*: only on a focused row of
+1. **Where does Delete delete an annotation?** (raised by TAR-028) The plan
+   gives Delete to the open item. *Recommendation*: only on a focused row of
    the annotations panel; Delete Annotation in the popover has no shortcut,
-   so Del never removes an article, or a note, by surprise. *Alternative*:
-   Del also works while the popover is open, which is quicker but puts two
+   so Delete never removes an article, or a note, by surprise. *Alternative*:
+   Delete also works while the popover is open, which is quicker but puts two
    meanings on one key in the same place.
 2. **Fixed color names, or your own?** *Recommendation*: fixed names
    (Yellow, Green…) now; they are short, translated and need no setup.

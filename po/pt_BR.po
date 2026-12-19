@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 19:25-0300\n"
+"POT-Creation-Date: 2026-12-19 17:32-0300\n"
 "PO-Revision-Date: 2026-12-11 00:37-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -21,9 +21,10 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
-#: crates/lectern-gtk/src/main.rs:185 crates/lectern-gtk/src/app.rs:59
+#: crates/lectern-gtk/src/main.rs:201 crates/lectern-gtk/src/app.rs:59
 #: crates/lectern-gtk/src/modals/about.rs:56
 #: crates/lectern-gtk/src/modals/about.rs:130
+#: crates/lectern-gtk/src/window/mod.rs:192
 msgid "Lectern"
 msgstr "Lectern"
 
@@ -47,6 +48,18 @@ msgstr "Altura da janela"
 #: data/io.github.paivaricardo.Lectern.gschema.xml.in:20
 msgid "Window maximized state"
 msgstr "Estado maximizado da janela"
+
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:29
+msgid "The style of the windows: system, light or dark"
+msgstr "O estilo das janelas: do sistema, claro ou escuro"
+
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:33
+msgid "The area that was open: discover, to-read, documents or books"
+msgstr "A área que estava aberta: discover, to-read, documents ou books"
+
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:37
+msgid "The section that was open: inbox, favorites, archive, folder:N or tag:N"
+msgstr "A seção que estava aberta: inbox, favorites, archive, folder:N ou tag:N"
 
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:13
 msgid "Read your saved Instapaper articles"
@@ -97,6 +110,213 @@ msgstr "Visualização filtrada"
 msgid "Add bookmarks directly from the app"
 msgstr "Adicione marcadores diretamente pelo aplicativo"
 
+#: crates/lectern-gtk/src/actions/catalog.rs:84
+#: crates/lectern-gtk/src/app.rs:196
+msgctxt "shortcut window"
+msgid "General"
+msgstr "Geral"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:85
+msgctxt "shortcut window"
+msgid "Navigation"
+msgstr "Navegação"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:86
+msgctxt "shortcut window"
+msgid "Items"
+msgstr "Itens"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:170
+msgid "Save an Article…"
+msgstr "Salvar um artigo…"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:172
+msgid "In To Read"
+msgstr "Em Para ler"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:176
+msgid "Sync Now"
+msgstr "Sincronizar agora"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:178
+msgid "Instapaper, the feed service and your subscriptions"
+msgstr "Instapaper, o serviço de feeds e suas assinaturas"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:182
+#: crates/lectern-gtk/src/app.rs:81 crates/lectern-gtk/src/app.rs:83
+msgid "Main Menu"
+msgstr "Menu principal"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:187
+msgid "Preferences"
+msgstr "Preferências"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:192
+msgid "Keyboard Shortcuts"
+msgstr "Atalhos de teclado"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:197
+msgid "About Lectern"
+msgstr "Sobre o Lectern"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:202
+msgid "Close Window"
+msgstr "Fechar janela"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:207
+msgid "Quit"
+msgstr "Sair"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:213
+#: crates/lectern-gtk/src/sections/mod.rs:192
+msgid "Discover"
+msgstr "Descobrir"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:218
+#: crates/lectern-gtk/src/sections/mod.rs:193
+msgid "To Read"
+msgstr "Para ler"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:223
+#: crates/lectern-gtk/src/sections/mod.rs:194
+msgid "My Documents"
+msgstr "Meus documentos"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:228
+#: crates/lectern-gtk/src/sections/mod.rs:195
+msgid "Books"
+msgstr "Livros"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:233
+msgid "Toggle Sidebar"
+msgstr "Alternar barra lateral"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:238
+msgid "Next Item"
+msgstr "Próximo item"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:243
+msgid "Previous Item"
+msgstr "Item anterior"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:248
+msgid "Search"
+msgstr "Buscar"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:250
+#: crates/lectern-gtk/src/actions/catalog.rs:382
+msgid "In the list"
+msgstr "Na lista"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:254
+msgid "Back"
+msgstr "Voltar"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:260
+msgctxt "action"
+msgid "Archive"
+msgstr "Arquivar"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:261
+msgid "Move to Inbox"
+msgstr "Mover para a Caixa de entrada"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:263
+msgid "On an archived article, Move to Inbox"
+msgstr "Em um artigo arquivado, Mover para a Caixa de entrada"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:267
+msgid "Favorite"
+msgstr "Favoritar"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:272
+msgid "Edit Tags"
+msgstr "Editar etiquetas"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:277
+msgid "More Actions"
+msgstr "Mais ações"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:282
+msgid "Open in Browser"
+msgstr "Abrir no navegador"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:284
+msgid "For a document, its original file"
+msgstr "Para um documento, o arquivo original"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:288
+msgid "Copy Link"
+msgstr "Copiar endereço"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:293
+msgid "Move to Folder…"
+msgstr "Mover para a pasta…"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:298
+msgid "Delete"
+msgstr "Excluir"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:303
+msgid "Undo"
+msgstr "Desfazer"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:305
+msgid "The last action, then the ones before it"
+msgstr "A última ação, depois as anteriores"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:310
+msgid "New Folder…"
+msgstr "Nova pasta…"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:315
+msgid "Rename Folder…"
+msgstr "Renomear pasta…"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:322
+msgid "Move Up"
+msgstr "Subir"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:327
+msgid "Move Down"
+msgstr "Descer"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:332
+msgid "Delete Folder"
+msgstr "Excluir pasta"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:337
+msgid "Rename Tag…"
+msgstr "Renomear etiqueta…"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:342
+msgid "Connect Instapaper…"
+msgstr "Conectar ao Instapaper…"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:348
+msgid "Connect Instapaper Again"
+msgstr "Conectar o Instapaper de novo"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:371
+msgid "Close One Thing at a Time"
+msgstr "Fechar uma coisa por vez"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:375
+msgid "A popover, a search, a panel, Zen mode, then fullscreen"
+msgstr "Um popover, uma busca, um painel, o modo Zen e, por fim, a tela cheia"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:378
+msgid "Open the Item"
+msgstr "Abrir o item"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:385
+msgid "Context Menu"
+msgstr "Menu de contexto"
+
+#: crates/lectern-gtk/src/actions/catalog.rs:389
+msgid "Of the folder, the site or the text in focus"
+msgstr "Da pasta, do site ou do texto em foco"
+
 #: crates/lectern-gtk/src/app.rs:49
 msgid "_Preferences"
 msgstr "_Preferências"
@@ -109,18 +329,9 @@ msgstr "_Teclado"
 msgid "_About Lectern"
 msgstr "_Sobre o Lectern"
 
-#: crates/lectern-gtk/src/app.rs:81 crates/lectern-gtk/src/app.rs:83
-msgid "Main Menu"
-msgstr "Menu principal"
-
-#: crates/lectern-gtk/src/app.rs:94
+#: crates/lectern-gtk/src/app.rs:94 crates/lectern-gtk/src/reader/mod.rs:298
 msgid "No Article Open"
 msgstr "Nenhum artigo aberto"
-
-#: crates/lectern-gtk/src/app.rs:196
-msgctxt "shortcut window"
-msgid "General"
-msgstr "Geral"
 
 #: crates/lectern-gtk/src/app.rs:198
 msgctxt "shortcut window"
@@ -143,6 +354,217 @@ msgstr "Carregar imagem"
 #: crates/lectern-gtk/src/article/renderer.rs:518
 msgid "Loading…"
 msgstr "Carregando…"
+
+#: crates/lectern-gtk/src/core/words.rs:22
+msgid "Lectern could not use its folders. Check the disk and the permissions."
+msgstr ""
+"O Lectern não conseguiu usar suas pastas. Verifique o disco e as permissões."
+
+#: crates/lectern-gtk/src/core/words.rs:24
+msgid "You are offline. Try again when you are connected."
+msgstr "Você está sem conexão. Tente de novo quando estiver conectado."
+
+#: crates/lectern-gtk/src/core/words.rs:25
+msgid "Connect your Instapaper account first."
+msgstr "Conecte antes a sua conta do Instapaper."
+
+#: crates/lectern-gtk/src/core/words.rs:26
+msgid "Instapaper did not accept this token."
+msgstr "O Instapaper não aceitou este token."
+
+#: crates/lectern-gtk/src/core/words.rs:27
+msgid "Turn on Sync with Instapaper to do that."
+msgstr "Ative a sincronização com o Instapaper para fazer isso."
+
+#: crates/lectern-gtk/src/core/words.rs:28
+msgid "Lectern is closing."
+msgstr "O Lectern está fechando."
+
+#. The body of a command that is not written yet: a sentence for the
+#. developer, never reached in a release.
+#: crates/lectern-gtk/src/core/words.rs:31
+msgid "That is not ready yet."
+msgstr "Isso ainda não está pronto."
+
+#: crates/lectern-gtk/src/core/words.rs:44
+msgid "Instapaper did not accept this token"
+msgstr "O Instapaper não aceitou este token"
+
+#: crates/lectern-gtk/src/core/words.rs:45
+msgid "You're offline"
+msgstr "Você está sem conexão"
+
+#: crates/lectern-gtk/src/core/words.rs:47
+msgid "Instapaper is not answering"
+msgstr "O Instapaper não está respondendo"
+
+#: crates/lectern-gtk/src/core/words.rs:61
+msgid "Instapaper did not take an article, and it stays only in Lectern."
+msgstr "O Instapaper não aceitou um artigo, e ele fica só no Lectern."
+
+#: crates/lectern-gtk/src/core/words.rs:65
+msgid "Instapaper did not take a folder, and it stays only in Lectern."
+msgstr "O Instapaper não aceitou uma pasta, e ela fica só no Lectern."
+
+#: crates/lectern-gtk/src/core/words.rs:68
+msgid "Instapaper did not take a tag, and it stays only in Lectern."
+msgstr "O Instapaper não aceitou uma etiqueta, e ela fica só no Lectern."
+
+#: crates/lectern-gtk/src/core/words.rs:76
+msgid ""
+"A change that was waiting could not be read, so it was not sent. Lectern "
+"shows what Instapaper has."
+msgstr ""
+"Uma alteração que estava na fila não pôde ser lida e não foi enviada. O "
+"Lectern mostra o que o Instapaper tem."
+
+#: crates/lectern-gtk/src/core/words.rs:84
+msgid "Instapaper does not accept it."
+msgstr "O Instapaper não a aceita."
+
+#: crates/lectern-gtk/src/core/words.rs:85
+msgid "It is no longer on Instapaper."
+msgstr "Ela não está mais no Instapaper."
+
+#: crates/lectern-gtk/src/core/words.rs:86
+msgid "Uploading needs an Instapaper Premium account."
+msgstr "Enviar arquivos exige uma conta Instapaper Premium."
+
+#: crates/lectern-gtk/src/core/words.rs:87
+msgid "Only plain text and Markdown files can be uploaded."
+msgstr "Só é possível enviar arquivos de texto simples e Markdown."
+
+#: crates/lectern-gtk/src/core/words.rs:88
+msgid "The file is too large."
+msgstr "O arquivo é grande demais."
+
+#: crates/lectern-gtk/src/core/words.rs:89
+msgid "It failed ten times, while the rest went through."
+msgstr "Ela falhou dez vezes, enquanto o resto passou."
+
+#: crates/lectern-gtk/src/core/words.rs:96
+msgid "Instapaper did not take a saved article."
+msgstr "O Instapaper não aceitou um artigo salvo."
+
+#: crates/lectern-gtk/src/core/words.rs:97
+msgid "Instapaper did not take an uploaded file."
+msgstr "O Instapaper não aceitou um arquivo enviado."
+
+#: crates/lectern-gtk/src/core/words.rs:98
+msgid "Instapaper did not take a move."
+msgstr "O Instapaper não aceitou uma movimentação."
+
+#: crates/lectern-gtk/src/core/words.rs:99
+msgid "Instapaper did not take a favorite."
+msgstr "O Instapaper não aceitou um favorito."
+
+#: crates/lectern-gtk/src/core/words.rs:100
+msgid "Instapaper did not take your reading progress."
+msgstr "O Instapaper não aceitou o seu progresso de leitura."
+
+#: crates/lectern-gtk/src/core/words.rs:102
+msgid "Instapaper did not take a change of tags."
+msgstr "O Instapaper não aceitou uma alteração de etiquetas."
+
+#: crates/lectern-gtk/src/core/words.rs:104
+msgid "Instapaper did not take a deletion."
+msgstr "O Instapaper não aceitou uma exclusão."
+
+#: crates/lectern-gtk/src/core/words.rs:106
+msgid "Instapaper did not take a change of folders."
+msgstr "O Instapaper não aceitou uma alteração de pastas."
+
+#: crates/lectern-gtk/src/core/words.rs:113
+msgid "That article is no longer in your library."
+msgstr "Esse artigo não está mais na sua biblioteca."
+
+#: crates/lectern-gtk/src/core/words.rs:114
+msgid "It is already in your library."
+msgstr "Ele já está na sua biblioteca."
+
+#: crates/lectern-gtk/src/core/words.rs:116
+msgid ""
+"An article from Instapaper cannot go in a folder that is only in Lectern."
+msgstr ""
+"Um artigo do Instapaper não pode ir para uma pasta que existe só no Lectern."
+
+#: crates/lectern-gtk/src/core/words.rs:119
+msgid "A folder that comes from Instapaper can only be renamed there."
+msgstr "Uma pasta que vem do Instapaper só pode ser renomeada lá."
+
+#: crates/lectern-gtk/src/core/words.rs:121
+msgid "Lectern could not read or write your library."
+msgstr "O Lectern não conseguiu ler nem gravar a sua biblioteca."
+
+#: crates/lectern-gtk/src/core/words.rs:128
+msgid "Instapaper needs a new token. Connect your account again."
+msgstr "O Instapaper precisa de um novo token. Conecte a sua conta de novo."
+
+#: crates/lectern-gtk/src/core/words.rs:131
+msgid "Instapaper asked Lectern to slow down. Try again in a few minutes."
+msgstr ""
+"O Instapaper pediu ao Lectern que desacelere. Tente de novo em alguns "
+"minutos."
+
+#: crates/lectern-gtk/src/core/words.rs:133
+msgid "That needs an Instapaper Premium account."
+msgstr "Isso exige uma conta Instapaper Premium."
+
+#: crates/lectern-gtk/src/core/words.rs:134
+msgid "Instapaper has no room left for that."
+msgstr "O Instapaper não tem mais espaço para isso."
+
+#: crates/lectern-gtk/src/core/words.rs:135
+msgid "Instapaper does not allow that."
+msgstr "O Instapaper não permite isso."
+
+#: crates/lectern-gtk/src/core/words.rs:136
+msgid "That file is too large to send."
+msgstr "Esse arquivo é grande demais para ser enviado."
+
+#: crates/lectern-gtk/src/core/words.rs:137
+msgid "Instapaper does not take that kind of file."
+msgstr "O Instapaper não aceita esse tipo de arquivo."
+
+#: crates/lectern-gtk/src/core/words.rs:139
+msgid "Instapaper could not get the text of that article."
+msgstr "O Instapaper não conseguiu obter o texto desse artigo."
+
+#: crates/lectern-gtk/src/core/words.rs:141
+msgid "Lectern could not reach Instapaper."
+msgstr "O Lectern não conseguiu falar com o Instapaper."
+
+#: crates/lectern-gtk/src/core/words.rs:142
+msgid "Instapaper did not answer as expected. Try again later."
+msgstr "O Instapaper não respondeu como esperado. Tente de novo mais tarde."
+
+#: crates/lectern-gtk/src/core/words.rs:148
+msgid "That is not a web address."
+msgstr "Isso não é um endereço da web."
+
+#: crates/lectern-gtk/src/core/words.rs:150
+msgid "Lectern found no article on that page."
+msgstr "O Lectern não encontrou um artigo nessa página."
+
+#: crates/lectern-gtk/src/core/words.rs:152
+msgid "Lectern could not download that page."
+msgstr "O Lectern não conseguiu baixar essa página."
+
+#: crates/lectern-gtk/src/core/words.rs:158
+msgid "The keyring is locked. Unlock it and try again."
+msgstr "O chaveiro está bloqueado. Desbloqueie-o e tente de novo."
+
+#: crates/lectern-gtk/src/core/words.rs:159
+msgid "Lectern was not allowed to use the keyring."
+msgstr "O Lectern não teve permissão para usar o chaveiro."
+
+#: crates/lectern-gtk/src/core/words.rs:160
+msgid "There is no keyring to keep the account in."
+msgstr "Não há chaveiro para guardar a conta."
+
+#: crates/lectern-gtk/src/core/words.rs:161
+msgid "The keyring did not answer."
+msgstr "O chaveiro não respondeu."
 
 #: crates/lectern-gtk/src/modals/about.rs:59
 #: crates/lectern-gtk/src/modals/about.rs:283
@@ -181,3 +603,75 @@ msgid "{} week ago"
 msgid_plural "{} weeks ago"
 msgstr[0] "{} semana atrás"
 msgstr[1] "{} semanas atrás"
+
+#. / Names the page of the reader by the article it shows; an empty title is
+#. / the generic one.
+#: crates/lectern-gtk/src/reader/mod.rs:151
+#: crates/lectern-gtk/src/window/layouts.rs:109
+#: crates/lectern-gtk/src/window/layouts.rs:110
+#: crates/lectern-gtk/src/window/layouts.rs:164
+msgid "Reader"
+msgstr "Leitor"
+
+#: crates/lectern-gtk/src/reader/mod.rs:299
+msgid "Downloading the Article…"
+msgstr "Baixando o artigo…"
+
+#: crates/lectern-gtk/src/reader/mod.rs:300
+msgid "Not Downloaded Yet"
+msgstr "Ainda não baixado"
+
+#: crates/lectern-gtk/src/reader/mod.rs:301
+msgid "No Text for This Article"
+msgstr "Sem texto para este artigo"
+
+#: crates/lectern-gtk/src/reader/mod.rs:302
+msgid "The Text Is Damaged"
+msgstr "O texto está danificado"
+
+#: crates/lectern-gtk/src/sections/coming.rs:16
+msgid "Coming Later"
+msgstr "Em breve"
+
+#: crates/lectern-gtk/src/sections/mod.rs:182
+msgid "Inbox"
+msgstr "Caixa de entrada"
+
+#: crates/lectern-gtk/src/sections/mod.rs:183
+msgid "Favorites"
+msgstr "Favoritos"
+
+#: crates/lectern-gtk/src/sections/mod.rs:184
+msgid "Archive"
+msgstr "Arquivo"
+
+#: crates/lectern-gtk/src/status/mod.rs:51
+msgid "Not connected to Instapaper"
+msgstr "Não conectado ao Instapaper"
+
+#. / Names the page of the list by the section it shows ("Inbox"); an empty
+#. / name is the generic one.
+#: crates/lectern-gtk/src/window/layouts.rs:105
+#: crates/lectern-gtk/src/window/layouts.rs:106
+#: crates/lectern-gtk/src/window/layouts.rs:158
+msgid "List"
+msgstr "Lista"
+
+#: crates/lectern-gtk/src/window/layouts.rs:125
+#: crates/lectern-gtk/src/window/layouts.rs:132
+msgid "Sections"
+msgstr "Seções"
+
+#: crates/lectern-gtk/src/window/mod.rs:688
+msgid "Show"
+msgstr "Mostrar"
+
+#: crates/lectern-gtk/src/window/mod.rs:692
+msgid "Try Again"
+msgstr "Tentar novamente"
+
+#~ msgid "Reading Settings"
+#~ msgstr "Ajustes de leitura"
+
+#~ msgid "Export Annotations…"
+#~ msgstr "Exportar anotações…"

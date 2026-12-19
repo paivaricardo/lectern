@@ -402,7 +402,7 @@ impl OtherAccount {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 impl OtherAccount {
     /// A question made by hand, for the tests of what is said of it (the
     /// facade's `Question` must leave out the name and the token).

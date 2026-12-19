@@ -8,16 +8,33 @@ SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
 <schemalist>
   <schema path="/io/github/paivaricardo/Lectern/" id="@app-id@" gettext-domain="@gettext-package@">
     <key name="window-width" type="i">
-      <default>600</default>
+      <default>1400</default>
       <summary>Window width</summary>
     </key>
     <key name="window-height" type="i">
-      <default>400</default>
+      <default>900</default>
       <summary>Window height</summary>
     </key>
     <key name="is-maximized" type="b">
       <default>false</default>
       <summary>Window maximized state</summary>
+    </key>
+    <key name="style" type="s">
+      <choices>
+        <choice value="system"/>
+        <choice value="light"/>
+        <choice value="dark"/>
+      </choices>
+      <default>"system"</default>
+      <summary>The style of the windows: system, light or dark</summary>
+    </key>
+    <key name="area" type="s">
+      <default>"to-read"</default>
+      <summary>The area that was open: discover, to-read, documents or books</summary>
+    </key>
+    <key name="section" type="s">
+      <default>"inbox"</default>
+      <summary>The section that was open: inbox, favorites, archive, folder:N or tag:N</summary>
     </key>
   </schema>
 </schemalist>

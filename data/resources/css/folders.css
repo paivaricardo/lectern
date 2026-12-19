@@ -1,0 +1,7 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ricardo Paiva
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/* The styles of the folders screen: only its own classes, named for the screen
+   (.folders-...). Nothing in here may reach the widgets of another screen. */

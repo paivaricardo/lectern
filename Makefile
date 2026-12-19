@@ -10,6 +10,7 @@
 #
 #   make build                      compile (debug)
 #   make test [TEST_ARGS=filter]    run the tests on a headless GTK display
+#                                   (LECTERN_TEST_PROCESSES=N: the GTK tests in N processes, 4 by default)
 #   make lint                       rustfmt, clippy, cargo deny, cargo machete and reuse lint
 #   make fmt                        format the code
 #   make cargo ARGS='tree'          run any cargo command inside the SDK
@@ -41,6 +42,7 @@ CONFIG_RS     ?= crates/lectern-gtk/src/config.rs
 ARGS          ?=
 V             ?= 0
 TEST_ARGS     ?=
+TEST_RUNNER   ?= $(CURDIR)/build-aux/shard-tests.py
 
 Q := $(if $(filter 1,$(V)),,@)
 
@@ -110,10 +112,13 @@ $(CONFIG_RS): $(CONFIG_RS).in $(dir $(CONFIG_RS))meson.build meson.build meson_o
 build: $(CONFIG_RS)
 	$(Q)$(CARGO) build
 
-# Compile with network (crates may need downloading), then run offline.
+# Compile with network (crates may need downloading), then run offline. The
+# runner (build-aux/shard-tests.py) deals the tests of lectern-gtk out to a few
+# processes, each on a Broadway display of its own; the others run as they are.
 test: $(CONFIG_RS)
+	$(Q)python3 -B build-aux/shard-tests-selftest.py
 	$(Q)$(CARGO) test --no-run
-	$(Q)$(HEADLESS) cargo test --offline $(TEST_ARGS)
+	$(Q)$(HEADLESS) cargo test --offline --config 'target."cfg(unix)".runner=["python3","-B","$(TEST_RUNNER)"]' $(TEST_ARGS)
 
 # clippy fails on any warning (-D warnings), the pedantic ones included. The
 # second pass is the core with its `testing` feature on (the fake Instapaper

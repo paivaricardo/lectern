@@ -9,7 +9,24 @@ data/io.github.paivaricardo.Lectern.metainfo.xml.in.in
 
 # Rust source files with gettext() calls
 crates/lectern-gtk/src/main.rs
+crates/lectern-gtk/src/actions/catalog.rs
+crates/lectern-gtk/src/actions/mod.rs
+crates/lectern-gtk/src/actions/more.rs
 crates/lectern-gtk/src/app.rs
+crates/lectern-gtk/src/article/bridge.rs
 crates/lectern-gtk/src/article/renderer.rs
+crates/lectern-gtk/src/core/words.rs
+crates/lectern-gtk/src/folders/mod.rs
 crates/lectern-gtk/src/modals/about.rs
 crates/lectern-gtk/src/date.rs
+crates/lectern-gtk/src/list/mod.rs
+crates/lectern-gtk/src/list/search.rs
+crates/lectern-gtk/src/preferences/mod.rs
+crates/lectern-gtk/src/reader/mod.rs
+crates/lectern-gtk/src/save/mod.rs
+crates/lectern-gtk/src/sections/coming.rs
+crates/lectern-gtk/src/sections/mod.rs
+crates/lectern-gtk/src/status/mod.rs
+crates/lectern-gtk/src/tags/mod.rs
+crates/lectern-gtk/src/window/layouts.rs
+crates/lectern-gtk/src/window/mod.rs

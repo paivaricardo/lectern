@@ -97,6 +97,162 @@ pub(super) async fn test_core() -> (Core<FakeConnector, MemorySecretStore>, Fake
     (core, fake)
 }
 
+/// What a screen's test needs and the core does not give: questions it asks
+/// of the person, made by hand, and an answer that waits until the test says.
+pub use aids::{other_account, unsynced, Release};
+
+mod aids {
+    use tokio::runtime::Handle;
+    use tokio::sync::oneshot;
+
+    use crate::facade::account::{Question, Unsynced};
+    use crate::facade::task::{Attempt, Task};
+    use crate::facade::FacadeError;
+    use crate::library::types::ItemId;
+    use crate::sync::account::OtherAccount;
+
+    /// The question that `connect` and `set_sync` ask of the person about the
+    /// articles that live only in Lectern: `None` for no article, as the core
+    /// does. The core is the only one that makes it, and a test of a screen
+    /// needs one to hand back.
+    #[must_use]
+    pub fn unsynced(items: Vec<ItemId>) -> Option<Unsynced> {
+        Unsynced::of(items)
+    }
+
+    /// The question that `connect` asks when the token is of another account
+    /// than the one whose articles are in the library, with what a screen
+    /// words it with. The token is fake: a test never uses a real one.
+    pub fn other_account(token: &str, username: &str, articles: u64, changes: u64) -> Question {
+        Question::from(OtherAccount::made_for_a_test(
+            token, username, articles, changes,
+        ))
+    }
+
+    /// The end that answers a [`Task`] or an [`Attempt`] made by `held`, when
+    /// the test decides. Dropping it unanswered is the end of the core: the
+    /// asker gets `Closed`.
+    #[derive(Debug)]
+    pub struct Release<T>(oneshot::Sender<Result<T, FacadeError>>);
+
+    impl<T> Release<T> {
+        /// Gives the answer. It says whether the answer found somebody
+        /// waiting for it: the receiving side of an [`Attempt`] that was
+        /// dropped is stopped a moment after the drop, and until then this
+        /// still says yes; `is_dropped` is the one that waits for it.
+        pub fn answer(self, answer: Result<T, FacadeError>) -> bool {
+            self.0.send(answer).is_ok()
+        }
+
+        /// Whether the asker is gone: the [`Attempt`] was dropped, and its
+        /// work stopped, before it was answered. A [`Task`] is never dropped
+        /// in this sense, since it runs on whatever happens to the handle.
+        #[must_use]
+        pub fn is_dropped(&self) -> bool {
+            self.0.is_closed()
+        }
+    }
+
+    impl<T: Send + 'static> Task<T> {
+        /// A command that waits for `Release::answer`, on `runtime`: what a
+        /// test uses to see the screen while "Saving..." is still on.
+        pub fn held(runtime: &Handle) -> (Self, Release<T>) {
+            let (sender, receiver) = oneshot::channel();
+            let task = Self::spawn(runtime, async move {
+                receiver.await.unwrap_or(Err(FacadeError::Closed))
+            });
+            (task, Release(sender))
+        }
+    }
+
+    impl<T: Send + 'static> Attempt<T> {
+        /// A query that waits for `Release::answer`, on `runtime`. Dropping it
+        /// stops the wait, as it stops the real work: `Release::is_dropped`
+        /// tells.
+        pub fn held(runtime: &Handle) -> (Self, Release<T>) {
+            let (sender, receiver) = oneshot::channel();
+            let attempt = Self::spawn(runtime, async move {
+                receiver.await.unwrap_or(Err(FacadeError::Closed))
+            });
+            (attempt, Release(sender))
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use std::time::Duration;
+
+        use super::*;
+
+        async fn dropped(release: &Release<u8>) -> bool {
+            for _ in 0..200 {
+                if release.is_dropped() {
+                    return true;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            false
+        }
+
+        #[test]
+        fn a_question_about_no_article_is_no_question() {
+            assert_eq!(unsynced(Vec::new()), None);
+            let question = unsynced(vec![ItemId(4), ItemId(2)]).expect("a question");
+            assert_eq!(question.items(), [ItemId(4), ItemId(2)]);
+        }
+
+        #[test]
+        fn a_question_about_another_account_says_what_it_was_made_with() {
+            let question = other_account("a-fake-token", "ana.souza", 12, 3);
+            assert_eq!(question.username(), Some("ana.souza"));
+            assert_eq!((question.articles(), question.changes()), (12, 3));
+        }
+
+        #[tokio::test]
+        async fn a_held_task_waits_for_its_answer_and_gets_it() {
+            let (task, release) = Task::<u8>::held(&Handle::current());
+            assert!(!release.is_dropped());
+            assert!(release.answer(Ok(7)));
+            assert_eq!(task.await, Ok(7));
+        }
+
+        #[tokio::test]
+        async fn a_held_task_that_is_dropped_still_has_somebody_to_answer() {
+            let (task, release) = Task::<u8>::held(&Handle::current());
+            drop(task);
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            assert!(!release.is_dropped(), "a command runs on");
+            assert!(release.answer(Ok(1)));
+        }
+
+        #[tokio::test]
+        async fn a_held_attempt_that_is_dropped_before_its_answer_is_seen_dropped() {
+            let (attempt, release) = Attempt::<u8>::held(&Handle::current());
+            assert!(!release.is_dropped());
+            drop(attempt);
+            assert!(dropped(&release).await);
+            assert!(!release.answer(Ok(1)), "nobody was waiting for it");
+        }
+
+        #[tokio::test]
+        async fn an_answer_that_is_a_failure_is_a_failure() {
+            let (attempt, release) = Attempt::<u8>::held(&Handle::current());
+            assert!(release.answer(Err(FacadeError::Offline)));
+            assert_eq!(attempt.await, Err(FacadeError::Offline));
+        }
+
+        #[tokio::test]
+        async fn a_release_dropped_with_no_answer_is_the_end_of_the_core() {
+            let (task, release) = Task::<u8>::held(&Handle::current());
+            drop(release);
+            assert_eq!(task.await, Err(FacadeError::Closed));
+            let (attempt, release) = Attempt::<u8>::held(&Handle::current());
+            drop(release);
+            assert_eq!(attempt.await, Err(FacadeError::Closed));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;

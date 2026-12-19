@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
 
+pub mod bridge;
 pub mod renderer;
 
 use relm4::adw;

@@ -350,7 +350,7 @@ entry, on a button or a switch, or while a popover is open. The selection bar is
 the one exception, since it leaves the focus in the text. Opening an article and
 closing a popover put the focus in the page, and a click on a button of the bars
 does not take it away (`focus-on-click` off). With the focus in the list, [To
-Read's keys](shell.md#to-reads-keys) apply: J, K, A, L, T, R and Del do the same
+Read's keys](shell.md#to-reads-keys) apply: J, K, A, L, T, R and Delete do the same
 there.
 
 | Keys                                  | Action                                                             | Where                         |
@@ -375,7 +375,7 @@ there.
 | Alt+Left                              | Back to the list                                                   | Narrow windows                |
 | Z                                     | Zen mode (question 2)                                              |                               |
 | Ctrl+O, Ctrl+L                        | Open in Browser, Copy Link                                         |                               |
-| Del                                   | Delete, with Undo                                                  | Not with a highlight in focus |
+| Delete                                | Delete, with Undo                                                  | Not with a highlight in focus |
 | Ctrl+, and Ctrl+?                     | Preferences, on the Reading page; Keyboard Shortcuts               |                               |
 | Esc                                   | Close one thing at a time, as in [Principles](#principles)         |                               |
 
@@ -538,7 +538,7 @@ What it leaves out:
   are the browser's too.
 - A new setting keeps the place by the percentage, and Space scrolls as the
   browser does.
-- J, K, Ctrl+O, Ctrl+L, Ctrl+, Ctrl+? and Del only say in a toast what they
+- J, K, Ctrl+O, Ctrl+L, Ctrl+, Ctrl+? and Delete only say in a toast what they
   would do.
 - Open Link, and Look Up's loading and offline states, are only described.
 

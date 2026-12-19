@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 19:25-0300\n"
+"POT-Creation-Date: 2026-12-19 17:32-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -20,9 +20,10 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
-#: crates/lectern-gtk/src/main.rs:185 crates/lectern-gtk/src/app.rs:59
+#: crates/lectern-gtk/src/main.rs:201 crates/lectern-gtk/src/app.rs:59
 #: crates/lectern-gtk/src/modals/about.rs:56
 #: crates/lectern-gtk/src/modals/about.rs:130
+#: crates/lectern-gtk/src/window/mod.rs:192
 msgid "Lectern"
 msgstr ""
 
@@ -45,6 +46,18 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.gschema.xml.in:20
 msgid "Window maximized state"
+msgstr ""
+
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:29
+msgid "The style of the windows: system, light or dark"
+msgstr ""
+
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:33
+msgid "The area that was open: discover, to-read, documents or books"
+msgstr ""
+
+#: data/io.github.paivaricardo.Lectern.gschema.xml.in:37
+msgid "The section that was open: inbox, favorites, archive, folder:N or tag:N"
 msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:13
@@ -93,6 +106,213 @@ msgstr ""
 msgid "Add bookmarks directly from the app"
 msgstr ""
 
+#: crates/lectern-gtk/src/actions/catalog.rs:84
+#: crates/lectern-gtk/src/app.rs:196
+msgctxt "shortcut window"
+msgid "General"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:85
+msgctxt "shortcut window"
+msgid "Navigation"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:86
+msgctxt "shortcut window"
+msgid "Items"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:170
+msgid "Save an Article…"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:172
+msgid "In To Read"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:176
+msgid "Sync Now"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:178
+msgid "Instapaper, the feed service and your subscriptions"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:182
+#: crates/lectern-gtk/src/app.rs:81 crates/lectern-gtk/src/app.rs:83
+msgid "Main Menu"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:187
+msgid "Preferences"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:192
+msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:197
+msgid "About Lectern"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:202
+msgid "Close Window"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:207
+msgid "Quit"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:213
+#: crates/lectern-gtk/src/sections/mod.rs:192
+msgid "Discover"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:218
+#: crates/lectern-gtk/src/sections/mod.rs:193
+msgid "To Read"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:223
+#: crates/lectern-gtk/src/sections/mod.rs:194
+msgid "My Documents"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:228
+#: crates/lectern-gtk/src/sections/mod.rs:195
+msgid "Books"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:233
+msgid "Toggle Sidebar"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:238
+msgid "Next Item"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:243
+msgid "Previous Item"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:248
+msgid "Search"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:250
+#: crates/lectern-gtk/src/actions/catalog.rs:382
+msgid "In the list"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:254
+msgid "Back"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:260
+msgctxt "action"
+msgid "Archive"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:261
+msgid "Move to Inbox"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:263
+msgid "On an archived article, Move to Inbox"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:267
+msgid "Favorite"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:272
+msgid "Edit Tags"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:277
+msgid "More Actions"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:282
+msgid "Open in Browser"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:284
+msgid "For a document, its original file"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:288
+msgid "Copy Link"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:293
+msgid "Move to Folder…"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:298
+msgid "Delete"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:303
+msgid "Undo"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:305
+msgid "The last action, then the ones before it"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:310
+msgid "New Folder…"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:315
+msgid "Rename Folder…"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:322
+msgid "Move Up"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:327
+msgid "Move Down"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:332
+msgid "Delete Folder"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:337
+msgid "Rename Tag…"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:342
+msgid "Connect Instapaper…"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:348
+msgid "Connect Instapaper Again"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:371
+msgid "Close One Thing at a Time"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:375
+msgid "A popover, a search, a panel, Zen mode, then fullscreen"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:378
+msgid "Open the Item"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:385
+msgid "Context Menu"
+msgstr ""
+
+#: crates/lectern-gtk/src/actions/catalog.rs:389
+msgid "Of the folder, the site or the text in focus"
+msgstr ""
+
 #: crates/lectern-gtk/src/app.rs:49
 msgid "_Preferences"
 msgstr ""
@@ -105,17 +325,8 @@ msgstr ""
 msgid "_About Lectern"
 msgstr ""
 
-#: crates/lectern-gtk/src/app.rs:81 crates/lectern-gtk/src/app.rs:83
-msgid "Main Menu"
-msgstr ""
-
-#: crates/lectern-gtk/src/app.rs:94
+#: crates/lectern-gtk/src/app.rs:94 crates/lectern-gtk/src/reader/mod.rs:298
 msgid "No Article Open"
-msgstr ""
-
-#: crates/lectern-gtk/src/app.rs:196
-msgctxt "shortcut window"
-msgid "General"
 msgstr ""
 
 #: crates/lectern-gtk/src/app.rs:198
@@ -138,6 +349,211 @@ msgstr ""
 
 #: crates/lectern-gtk/src/article/renderer.rs:518
 msgid "Loading…"
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:22
+msgid "Lectern could not use its folders. Check the disk and the permissions."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:24
+msgid "You are offline. Try again when you are connected."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:25
+msgid "Connect your Instapaper account first."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:26
+msgid "Instapaper did not accept this token."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:27
+msgid "Turn on Sync with Instapaper to do that."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:28
+msgid "Lectern is closing."
+msgstr ""
+
+#. The body of a command that is not written yet: a sentence for the
+#. developer, never reached in a release.
+#: crates/lectern-gtk/src/core/words.rs:31
+msgid "That is not ready yet."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:44
+msgid "Instapaper did not accept this token"
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:45
+msgid "You're offline"
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:47
+msgid "Instapaper is not answering"
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:61
+msgid "Instapaper did not take an article, and it stays only in Lectern."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:65
+msgid "Instapaper did not take a folder, and it stays only in Lectern."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:68
+msgid "Instapaper did not take a tag, and it stays only in Lectern."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:76
+msgid ""
+"A change that was waiting could not be read, so it was not sent. Lectern "
+"shows what Instapaper has."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:84
+msgid "Instapaper does not accept it."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:85
+msgid "It is no longer on Instapaper."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:86
+msgid "Uploading needs an Instapaper Premium account."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:87
+msgid "Only plain text and Markdown files can be uploaded."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:88
+msgid "The file is too large."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:89
+msgid "It failed ten times, while the rest went through."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:96
+msgid "Instapaper did not take a saved article."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:97
+msgid "Instapaper did not take an uploaded file."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:98
+msgid "Instapaper did not take a move."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:99
+msgid "Instapaper did not take a favorite."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:100
+msgid "Instapaper did not take your reading progress."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:102
+msgid "Instapaper did not take a change of tags."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:104
+msgid "Instapaper did not take a deletion."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:106
+msgid "Instapaper did not take a change of folders."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:113
+msgid "That article is no longer in your library."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:114
+msgid "It is already in your library."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:116
+msgid ""
+"An article from Instapaper cannot go in a folder that is only in Lectern."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:119
+msgid "A folder that comes from Instapaper can only be renamed there."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:121
+msgid "Lectern could not read or write your library."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:128
+msgid "Instapaper needs a new token. Connect your account again."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:131
+msgid "Instapaper asked Lectern to slow down. Try again in a few minutes."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:133
+msgid "That needs an Instapaper Premium account."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:134
+msgid "Instapaper has no room left for that."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:135
+msgid "Instapaper does not allow that."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:136
+msgid "That file is too large to send."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:137
+msgid "Instapaper does not take that kind of file."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:139
+msgid "Instapaper could not get the text of that article."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:141
+msgid "Lectern could not reach Instapaper."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:142
+msgid "Instapaper did not answer as expected. Try again later."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:148
+msgid "That is not a web address."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:150
+msgid "Lectern found no article on that page."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:152
+msgid "Lectern could not download that page."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:158
+msgid "The keyring is locked. Unlock it and try again."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:159
+msgid "Lectern was not allowed to use the keyring."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:160
+msgid "There is no keyring to keep the account in."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:161
+msgid "The keyring did not answer."
 msgstr ""
 
 #: crates/lectern-gtk/src/modals/about.rs:59
@@ -177,3 +593,73 @@ msgid "{} week ago"
 msgid_plural "{} weeks ago"
 msgstr[0] ""
 msgstr[1] ""
+
+#. / Names the page of the reader by the article it shows; an empty title is
+
+#. / the generic one.
+
+#: crates/lectern-gtk/src/reader/mod.rs:151
+#: crates/lectern-gtk/src/window/layouts.rs:109
+#: crates/lectern-gtk/src/window/layouts.rs:110
+#: crates/lectern-gtk/src/window/layouts.rs:164
+msgid "Reader"
+msgstr ""
+
+#: crates/lectern-gtk/src/reader/mod.rs:299
+msgid "Downloading the Article…"
+msgstr ""
+
+#: crates/lectern-gtk/src/reader/mod.rs:300
+msgid "Not Downloaded Yet"
+msgstr ""
+
+#: crates/lectern-gtk/src/reader/mod.rs:301
+msgid "No Text for This Article"
+msgstr ""
+
+#: crates/lectern-gtk/src/reader/mod.rs:302
+msgid "The Text Is Damaged"
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/coming.rs:16
+msgid "Coming Later"
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/mod.rs:182
+msgid "Inbox"
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/mod.rs:183
+msgid "Favorites"
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/mod.rs:184
+msgid "Archive"
+msgstr ""
+
+#: crates/lectern-gtk/src/status/mod.rs:51
+msgid "Not connected to Instapaper"
+msgstr ""
+
+#. / Names the page of the list by the section it shows ("Inbox"); an empty
+
+#. / name is the generic one.
+
+#: crates/lectern-gtk/src/window/layouts.rs:105
+#: crates/lectern-gtk/src/window/layouts.rs:106
+#: crates/lectern-gtk/src/window/layouts.rs:158
+msgid "List"
+msgstr ""
+
+#: crates/lectern-gtk/src/window/layouts.rs:125
+#: crates/lectern-gtk/src/window/layouts.rs:132
+msgid "Sections"
+msgstr ""
+
+#: crates/lectern-gtk/src/window/mod.rs:688
+msgid "Show"
+msgstr ""
+
+#: crates/lectern-gtk/src/window/mod.rs:692
+msgid "Try Again"
+msgstr ""

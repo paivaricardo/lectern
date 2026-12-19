@@ -104,7 +104,7 @@ pub struct Unsynced {
 impl Unsynced {
     /// The question for these articles, newest first. `None` for none.
     #[cfg_attr(
-        not(test),
+        not(any(test, feature = "testing")),
         expect(dead_code, reason = "`set_sync` and `connect` of part B make it")
     )]
     pub(super) fn of(items: Vec<ItemId>) -> Option<Self> {

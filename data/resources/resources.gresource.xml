@@ -10,6 +10,19 @@ SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
     <!-- see https://gtk-rs.org/gtk4-rs/git/docs/gtk4/struct.Application.html#automatic-resources -->
     <file compressed="true">style.css</file>
     <file compressed="true">article_view/native_style.css</file>
+    <!-- One sheet for each screen (TAR-064): a screen edits only its own -->
+    <file compressed="true">css/window.css</file>
+    <file compressed="true">css/sections.css</file>
+    <file compressed="true">css/status.css</file>
+    <file compressed="true">css/list.css</file>
+    <file compressed="true">css/search.css</file>
+    <file compressed="true">css/save.css</file>
+    <file compressed="true">css/actions.css</file>
+    <file compressed="true">css/tags.css</file>
+    <file compressed="true">css/folders.css</file>
+    <file compressed="true">css/preferences.css</file>
+    <file compressed="true">css/reader.css</file>
+    <file compressed="true">css/bridge.css</file>
   </gresource>
   <gresource prefix="/io/github/paivaricardo/Lectern/">
     <!-- design/spec/icons.md says what each one is for -->
