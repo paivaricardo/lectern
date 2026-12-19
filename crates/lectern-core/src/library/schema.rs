@@ -165,6 +165,22 @@ mod tests {
     }
 
     #[test]
+    fn what_is_missing_from_a_pull_is_a_number_of_changes() -> TestResult {
+        let connection = empty_library()?;
+        connection.execute("INSERT INTO sync_state (service) VALUES ('instapaper')", [])?;
+        let write = |missing: Option<i64>| {
+            connection.execute("UPDATE sync_state SET missing = ?1", [missing])
+        };
+        for good in [None, Some(1), Some(20_000)] {
+            assert_eq!(write(good)?, 1);
+        }
+        for bad in [0, -1] {
+            assert!(write(Some(bad)).is_err(), "{bad}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn the_sync_state_keeps_the_account() -> TestResult {
         let connection = empty_library()?;
         let account = UserId(42);

@@ -11,19 +11,23 @@
 
 use jiff::Timestamp;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
+use serde::{Deserialize, Serialize};
 
 use crate::instapaper::types as remote;
 
 /// The local id of an item.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct ItemId(pub i64);
 
 /// The local id of a folder.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct FolderId(pub i64);
 
 /// The local id of a tag.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct TagId(pub i64);
 
 /// Where an item came from.
@@ -307,6 +311,18 @@ mod tests {
     use crate::library::testing::empty_library;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn the_local_ids_are_numbers_in_json() -> TestResult {
+        let ids = (ItemId(1), FolderId(2), TagId(i64::MAX));
+        let json = serde_json::to_string(&ids)?;
+        assert_eq!(json, "[1,2,9223372036854775807]");
+        assert_eq!(
+            serde_json::from_str::<(ItemId, FolderId, TagId)>(&json)?,
+            ids
+        );
+        Ok(())
+    }
 
     #[test]
     fn item_codes_fit_the_schema() -> TestResult {

@@ -212,7 +212,16 @@ CREATE TABLE sync_state (
     -- began. NULL until a pull completes, so the next one is complete.
     since      INTEGER,
     -- When the last whole pull ended.
-    pulled_at  INTEGER
+    pulled_at  INTEGER,
+    -- How many changes less than the service counted came in the last pull,
+    -- which was cut; NULL after a whole one, and whenever `since` is cleared.
+    -- As many missing again from the same `since`, when that is a few, or any
+    -- cut once the first one is a day old: the count is wrong, and the pull
+    -- is whole (TAR-057).
+    missing    INTEGER CHECK (missing > 0),
+    -- When the first of the cuts since the last whole pull was, whatever each
+    -- one missed; NULL with `missing`.
+    missing_at INTEGER
 ) STRICT, WITHOUT ROWID;
 
 -- The actions waiting to reach Instapaper, in `id` order.
