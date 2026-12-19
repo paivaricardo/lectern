@@ -15,6 +15,15 @@ Cycles 1 to 3 of the board, which close the core, are approved by the owner (DEC
 
 ## Checkpoint de 2026-12-12 19:55
 
+> **Resumed on 2026-12-19, 13:10.** TAR-063 is in `stage-3` (`29ef0db`), ahead of TAR-041,
+> as nothing of it is lost: the download lives in the branch of TAR-041. The Rust of the SDK
+> went to 1.100.1 on 2026-12-17, with new lints: `23e3c29` takes them, and `mutate.py` now
+> puts the file back on a SIGTERM too. `make lint test` is green there: 815 + 83 + 6.
+> `stage-3` is merged into the four open branches, and TAR-058 into that of TAR-057, whose
+> part 2 goes on without waiting. The four have an executor each (Sonnet 5.5, high), and the
+> first reviews of TAR-057 (part 1), 058 and 059 run at the same time, over fixed commits, in
+> the worktrees `review-057`, `review-058` and `review-059`.
+
 Nothing is running: no subagent, no process. Every worktree is clean. The conversations of
 the subagents do not survive the restart, so each front goes on with a new executor, from
 its plan in `plans/`, which has the details of what is summed up here.
@@ -29,7 +38,7 @@ Nothing was pushed.
 | HTML to Markdown (TAR-040) | Integrated, `020651f` | `tar-040-html-to-markdown` | Sonnet 5.5, high | Critical, very high |
 | Text metrics (TAR-043) | Integrated, `eeeda70` and `b2fc48c` | `tar-043-text-metrics` | Sonnet 5.5, high; the last step, medium | Common, high |
 | Search (TAR-055) | Integrated, `78e83d8` | `tar-055-library-search` | Sonnet 5.5, medium | Common, high |
-| Remove the v1 API (TAR-063) | **Approved, waits for the integration**, after TAR-041 | `tar-063-remove-api-v1`, `ea1752a`, green | Sonnet 5.5, high | Critical, very high |
+| Remove the v1 API (TAR-063) | Integrated, `29ef0db`, on 2026-12-19 | `tar-063-remove-api-v1` | Sonnet 5.5, high | Critical, very high |
 | Local extraction (TAR-041) | **Interrupted**, in the fixes of round 1 of the review | `tar-041-local-extraction`, `2e980a3`, WIP. Last green: `673499f` | Sonnet 5.5, high | Critical, very high |
 | Outbox (TAR-058) | **Interrupted**, never reviewed | `tar-058-outbox`, `c38dace`. Green at `36ede32`, the last code | Sonnet 5.5, very high | Critical, very high |
 | Prefetch (TAR-059) | **Interrupted**, never reviewed | `tar-059-prefetch`, `a7fbb44`. Tests green; the lint needs the new commits of TAR-041 | Sonnet 5.5, high | Common, high |
@@ -49,8 +58,7 @@ All the branches have a worktree of the same name in `~/amb_code/worktrees/lecte
    review. A depth over 100 is now refused (`ContentError::TooDeep`): the measure has to
    confirm the number. The variant is new, and `sync/prefetch/policy.rs` of TAR-059 must
    take it as definitive.
-2. **TAR-063.** Nothing to do in the branch. Next: after the merge of TAR-041, `git merge
-   --no-ff` into `stage-3` and `make lint test`. A conflict in `Cargo.lock` is likely.
+2. **TAR-063.** Done, integrated on 2026-12-19.
 3. **TAR-058.** The 10,000 random histories end with no failure; the two old ones are
    explained by `deletes_folder`. Of the rules, only those of `push.rs` were broken. Next:
    find out why breaking `send: like` (a like that becomes an unlike) makes the tests pass
@@ -210,7 +218,7 @@ how Stage 3 reaches `main`.
 **Never push `stage-3`, `stage-2` or a branch cut from them.** They carry about 100 MB of old
 screenshots, and the repository is public. See TAR-080.
 
-**Never print** `build-aux/*.Devel.json` (it holds Cauldron's keys until TAR-063) nor a log
+**Never print** `build-aux/*.Devel.json` (Cauldron's keys left it in TAR-063, and stay in `main` and in the history) nor a log
 line with "consumer". No test touches the real Instapaper account, library or keyring.
 
 Traps of this repository:
