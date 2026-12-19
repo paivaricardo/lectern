@@ -352,6 +352,7 @@ that owns it, and changes with it.
 |             | Copy Link                            | `Ctrl+L`                         |                                                         |
 |             | Delete                               | `Delete`                         |                                                         |
 |             | Undo                                 | `Ctrl+Z`                         | The last action, then the ones before it                |
+|             | New Folder…                          | `Ctrl+Shift+N`                   | In To Read                                              |
 | Discover    | Save to To Read                      | `S`                              |                                                         |
 |             | Dismiss Item                         | `X`                              |                                                         |
 |             | Dismiss Seen Items                   | `Shift+X`                        |                                                         |

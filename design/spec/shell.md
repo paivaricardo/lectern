@@ -401,6 +401,10 @@ Without an account everything is local, and nothing is marked.
 - **Dragging** an article dims the folders that cannot take it and outlines the one
   under the pointer. The others refuse the drop: `drop-enter` returns no action,
   and the pointer says so.
+- **Without a folder**, the section keeps its title and has one row, New Folder…
+  with the "+" icon, which is never the selected one. The first folder takes its
+  place, and the "+" goes back beside the title. Ctrl+Shift+N makes a folder from
+  anywhere in To Read, since Tab does not reach that "+".
 - **Delete Folder** acts at once, with Undo. The folder's articles go back to
   Inbox, as on Instapaper.
 
@@ -563,6 +567,7 @@ groups:
 | Ctrl+O, Ctrl+L          | Open in Browser, Copy Link |
 | Ctrl+F                  | In the list: Search (what it does in the article is question 1 of [reader.md](reader.md#decided-with-the-owner)) |
 | Ctrl+N                  | Save an Article… |
+| Ctrl+Shift+N            | New Folder… |
 | Ctrl+R                  | Sync Now |
 | F9, F10, Alt+Left       | Toggle Sidebar, Main Menu, Back |
 | Ctrl+1 to Ctrl+4        | The four areas |
@@ -610,7 +615,7 @@ adapts when the user enlarges text.
 | Width          | Layout                                                                                     |
 | -------------- | ------------------------------------------------------------------------------------------ |
 | above 1180 sp  | Three panes. Toggle Sidebar (F9) hides the sections pane for more reading room.             |
-| up to 1180 sp  | `AdwOverlaySplitView` collapses: the sections pane becomes an overlay over the list, opened with Toggle Sidebar, closed by choosing a section, by Esc or by a click on the dimmed content. The list and the reader stay side by side. |
+| up to 1180 sp  | `AdwOverlaySplitView` collapses: the sections pane becomes an overlay over the list, opened with Toggle Sidebar, closed by a click or Enter on a section, by Esc or by a click on the dimmed content. The arrows choose a section and leave it open. The list and the reader stay side by side. |
 | up to 860 sp   | The plan's pages: sections, then list, then article. The "pages" layout nests the sections and list split view in the sidebar of the outer view, whose content is the reader; each page has Back (and the swipe gesture) to the one before. One exception: in the reader's paged layouts a swipe turns the page, so `can-pop` is off there and the reader brings its own Back button and Alt+Left ([the reader](reader.md#layouts)). The sections page shows each area's `AdwSidebar` in `mode=page` and the area switcher in a bottom bar. The window opens on the list of the last section used. The reader's item actions move to a bottom bar, within thumb reach. |
 
 `AdwBreakpoint` setters, in order:

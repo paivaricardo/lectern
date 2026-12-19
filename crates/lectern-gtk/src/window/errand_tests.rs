@@ -98,6 +98,46 @@ fn a_section_that_the_person_chooses_is_not_the_one_an_errand_waits_for() {
 }
 
 #[gtk::test]
+fn an_errand_ends_when_the_person_went_elsewhere_before_its_section_came() {
+    let shell = open();
+    shell.send_input(Msg::GoTo {
+        view: View::Archive,
+        item: ItemId(9),
+    });
+    shell.send_input(Msg::Sections(sections::Output::GaveUp));
+
+    // The section comes later, by hand: nothing of the old errand acts there.
+    shell.send_input(chosen(View::Archive, "Archive"));
+    wait_until("the archive", || {
+        shell.process_events();
+        shell.model().view == View::Archive
+    });
+    shell.process_events();
+
+    assert_eq!(selected(&shell), None);
+}
+
+#[gtk::test]
+fn an_errand_closes_the_pane_that_would_cover_the_article() {
+    let shell = open();
+    let window = window_of(&shell);
+    let split = shell.model().layouts.outer_split.clone();
+    resize(&window, 1024, 768);
+    split.set_show_sidebar(true);
+
+    shell.send_input(Msg::GoTo {
+        view: View::Archive,
+        item: ItemId(9),
+    });
+    wait_until("the archive", || {
+        shell.process_events();
+        shell.model().view == View::Archive
+    });
+
+    assert!(!split.shows_sidebar());
+}
+
+#[gtk::test]
 fn undoing_selects_the_article_that_came_back_and_not_the_one_that_took_its_place() {
     let (shell, script) = open_scripted(Fixture::new());
     *script.undone_item.lock().expect("a lock") = Some(ItemId(5));

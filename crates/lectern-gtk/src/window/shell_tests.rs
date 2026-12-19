@@ -146,7 +146,7 @@ fn back_does_nothing_when_the_panes_are_side_by_side() {
 // --- The sections pane ------------------------------------------------------
 
 #[gtk::test]
-fn choosing_a_section_closes_the_pane_that_lies_over_the_list_and_only_that_one() {
+fn entering_a_section_closes_the_pane_that_lies_over_the_list_and_only_that_one() {
     let shell = open();
     let window = window_of(&shell);
     let split = layouts_of_shell(&shell).outer_split;
@@ -161,7 +161,11 @@ fn choosing_a_section_closes_the_pane_that_lies_over_the_list_and_only_that_one(
     resize(&window, 1024, 768);
     assert!(split.is_collapsed());
     split.set_show_sidebar(true);
+    // The arrows choose a section at each step: the person is still walking.
     shell.send_input(chosen());
+    shell.process_events();
+    assert!(split.shows_sidebar(), "the arrows do not close it");
+    shell.send_input(Msg::Sections(sections::Output::Entered));
     shell.process_events();
     assert!(!split.shows_sidebar());
 
@@ -169,8 +173,17 @@ fn choosing_a_section_closes_the_pane_that_lies_over_the_list_and_only_that_one(
     resize(&window, 1400, 900);
     split.set_show_sidebar(true);
     shell.send_input(chosen());
+    shell.send_input(Msg::Sections(sections::Output::Entered));
     shell.process_events();
     assert!(split.shows_sidebar());
+
+    // Narrow: the section on screen says nothing but that it was entered.
+    resize(&window, 400, 800);
+    let layouts = layouts_of_shell(&shell);
+    layouts.show_page(Page::Sections);
+    shell.send_input(Msg::Sections(sections::Output::Entered));
+    shell.process_events();
+    assert_eq!(layouts.page(), Page::List);
 }
 
 #[gtk::test]

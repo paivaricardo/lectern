@@ -305,12 +305,14 @@ actions! {
         subtitle: gettext("The last action, then the ones before it"),
         owner: Window, section: Items,
     },
-    // The sidebar's own menus: no key, since they act on the row in focus.
+    // The "+" beside Folders is out of the reach of Tab: this is its key.
     NewFolder {
         name: "new-folder", group: Window, label: gettext("New Folder…"),
-        icon: Some("list-add-symbolic"), shortcut: Shortcut::None,
+        icon: Some("list-add-symbolic"), shortcut: Shortcut::Keys(&["<Shift><Control>n"]),
+        subtitle: gettext("In To Read"),
         owner: Folders, section: Items,
     },
+    // The sidebar's own menus: no key, since they act on the row in focus.
     RenameFolder {
         name: "rename-folder", group: Window, label: gettext("Rename Folder…"),
         icon: None, shortcut: Shortcut::None,
@@ -1041,6 +1043,7 @@ mod tests {
             (Id::CopyLink, &["<Control>l"]),
             (Id::Delete, &["Delete"]),
             (Id::Undo, &["<Control>z"]),
+            (Id::NewFolder, &["<Shift><Control>n"]),
         ];
         for (id, keys) in table {
             assert_eq!(id.accels(), *keys, "{id:?}");
@@ -1117,6 +1120,7 @@ mod tests {
                 "Copy Link",
                 "Delete",
                 "Undo",
+                "New Folder…",
             ]
         );
 

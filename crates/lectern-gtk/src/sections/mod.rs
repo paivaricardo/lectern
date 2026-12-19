@@ -52,7 +52,8 @@ pub enum Input {
     /// window restoring it, an undo returning to it, a search result. It is
     /// always answered with `Output::ViewChosen`, also when the section is the
     /// one on screen: the window waits for it to select the article there. A
-    /// section that no longer exists is answered with Inbox.
+    /// section that no longer exists is answered with Inbox. The one way out is
+    /// `Output::GaveUp`, when the person chose another section first.
     Select(View),
     /// The window's arrangement changed: the sidebar goes to page mode in
     /// `Layout::Pages`, and the area switcher moves to a bottom bar.
@@ -68,9 +69,19 @@ pub enum Output {
     AreaChosen(Area),
     /// A section is on screen: the person chose it, or `Input::Select` did.
     /// `name` is its title for the header of the list ("Inbox", the name of a
-    /// folder or a tag). In `Layout::Pages` the window goes on to the list, and
-    /// with the sections pane over the list it closes the pane.
+    /// folder or a tag). In `Layout::Pages` the window goes on to the list. A
+    /// pane that lies over the list stays: the arrows choose as they walk, and
+    /// the person is still on the way.
     ViewChosen { view: View, name: String },
+    /// A section was entered, with a click or with Enter, the one on screen
+    /// included: the person is done with the sections. The window goes on to
+    /// the list, and closes the pane that lay over it. It comes after the
+    /// `ViewChosen` of a section that was not on screen.
+    Entered,
+    /// The person chose another section before the answer of the last
+    /// `Input::Select`, which will not come: said before the `ViewChosen` of
+    /// theirs. The window forgets what it wanted to do there.
+    GaveUp,
     /// The folder or the tag on screen has another name now, from here or from
     /// the phone: only the title of the list changes. `ViewChosen` is for
     /// another section, and takes the selection away.

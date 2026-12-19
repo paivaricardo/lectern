@@ -206,7 +206,7 @@ impl Layouts {
     }
 
     /// With the sections pane over the list (the medium width), closes it:
-    /// choosing a section is the end of what the pane was opened for. In the
+    /// entering a section is the end of what the pane was opened for. In the
     /// wide arrangement the pane stays, and in the narrow one it is a page.
     pub fn hide_overlaid_sidebar(&self) {
         if self.outer_split.is_collapsed() {

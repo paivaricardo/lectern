@@ -542,14 +542,21 @@ impl Window {
                 }) {
                     if let Some(errand) = self.errand.take() {
                         self.run(errand);
+                        // What it selects would be under the pane.
+                        self.layouts.hide_overlaid_sidebar();
                     }
                 }
-                // Choosing a section closes the pane that lay over the list.
+                if self.layout == Layout::Pages {
+                    self.layouts.show_page(Page::List);
+                }
+            }
+            sections::Output::Entered => {
                 self.layouts.hide_overlaid_sidebar();
                 if self.layout == Layout::Pages {
                     self.layouts.show_page(Page::List);
                 }
             }
+            sections::Output::GaveUp => self.errand = None,
             sections::Output::Drop { item, to } => {
                 self.folders.emit(folders::Input::Drop { item, to });
             }
