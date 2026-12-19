@@ -122,8 +122,11 @@ test: $(CONFIG_RS)
 # cargo deny needs the network for the RustSec database. machete reads cargo
 # metadata (--with-metadata) to know a crate's library name, such as gettextrs
 # for gettext-rs. reuse runs on the host: it lives in a Python virtualenv.
+# `check` compiles the app alone, as `build` does: the tests turn on features of
+# the dependencies (`tokio/macros`) that would hide a use of them in the app.
 lint: $(CONFIG_RS)
 	$(Q)$(CARGO) fmt --all -- --check
+	$(Q)$(CARGO) check --workspace
 	$(Q)$(CARGO) clippy --workspace --all-targets -- -D warnings
 	$(Q)$(CARGO) clippy -p lectern-core --all-targets --features testing -- -D warnings
 	$(Q)$(CARGO) deny check
