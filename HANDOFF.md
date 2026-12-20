@@ -6,32 +6,32 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # HANDOFF
 
 The living record of the project, updated by the manager at the end of each cycle. Last
-update: 2026-12-20, 07:30. Whoever continues starts at the checkpoint below, then reads
+update: 2026-12-20, 10:00. Whoever continues starts at the checkpoint below, then reads
 [OPERACAO.md](OPERACAO.md) (how the work is run), [AGENTS.md](AGENTS.md) (the rules),
 [DESIGN.md](DESIGN.md) (the quality bar) and the hub of the planning vault that `AGENTS.md`
 names (the plan, in Portuguese).
 
-## Checkpoint of 2026-12-20, 07:30
+## Checkpoint of 2026-12-20, 10:00
 
-**The core is whole, the eleven screens are integrated, and the whole app was checked against
-the approved design.** On the night of 2026-12-19 the owner asked for more fronts at once and
-went to sleep: what the design does not say is decided by the manager, the way that is easiest
-to undo, and told in the morning.
+**Stage 3 is closed and on `main`.** The owner used the installed app and approved it on
+2026-12-20 ("great and working"), with refinements to come, which become tasks when they are
+told. 1809 tests in the core, 1561 in the interface, 6 doctests.
 
-`stage-3` is green: 1809 tests in the core, 1561 in the interface, 6 doctests; `make build`
-too. `main` is untouched (`ff095d9`), and nothing was pushed.
+`main` has one commit for each step of the stage (DEC-073), about 5 MB. The local `stage-3`
+keeps the detailed history, with the 100 MB of old screenshots, and is never pushed; the last
+trees of the two are the same.
+
+**Stage 4, the reader, is next**, on `stage-4`, cut from `main`. Its tasks are in the vault
+(TAR-087 to 113), its four proofs are done (`plans/TAR-083.md` to `plans/TAR-086.md`), and the
+owner approved its libraries and its safety (DEC-069 to 072).
 
 | Front | State | Branch |
 | ----- | ----- | ------ |
-| The core, TAR-060 and those before it; TAR-064 the contract of the screens | Integrated | |
-| TAR-065 the window, 066 the sections, 067 the list, 068 the search | Integrated | |
-| TAR-070 the tags, 071 the folders, 072 save an article | Integrated | |
-| TAR-073 account, 074 state of the sync, 075 provisional reader | Integrated | |
-| TAR-083 to 086, the four proofs of Stage 4 | Integrated, only reports and tools | |
-| TAR-069 actions and Undo (critical) | Integrated, with the join that its reviewer rehearsed | |
-| TAR-076 the article page | Integrated | |
-| TAR-077 the app against the design, in three parts | Integrated; `plans/TAR-077.md` | |
-| TAR-078 the pictures of the store page, and the README | Integrated; on 2026-12-20, with the owner's OK, the old window and Cauldron's pictures left the tree | |
+| Wave 1: TAR-087 the build and foliate-js, TAR-088 the contract of the core, TAR-090 the skeleton in GTK | To start | |
+| Wave 2: TAR-089, 091 to 095 | After wave 1 | |
+
+The next waves: 3, TAR-096 to 100, 105, 106; 4, 101, 103; 5, 102, 104, 107; then 108 to 113,
+one at a time.
 
 Each branch has its worktree in `~/amb_code/worktrees/lectern/` and its plan in
 `plans/TAR-NNN.md`; what the manager decided for each is in the note of the task, in the
@@ -43,13 +43,9 @@ from the last commit and the plan, and a new reviewer (Opus) reads the front who
 
 **Waits for the owner**, and stops nothing:
 
-- **The new version is installed** since 2026-12-20, 09:17, as Lectern Devel, with the owner's
-  OK and after the sign out of the old apps. Another install needs another OK.
-- TAR-079, the owner's test: the script, in short parts, is in its note. TAR-080, Stage 3 to
-  `main`, with the OK of that session. Measured on 2026-12-20: the whole history would bring
-  107 MB, nearly all old images; one commit, 3.9 MB; one commit for each step (the first
-  parents of `stage-3` after `7032f2e`, 87 of them, each with its own tree), 4.8 MB. The
-  manager recommends the last.
+- The refinements of the test, and the four questions about Instapaper in the note of TAR-079.
+- The app installed on 2026-12-20 is the one of the end of Stage 3. Another install needs
+  another OK.
 
 ## Overview
 
@@ -58,23 +54,23 @@ articles, documents and books, with good typography, rich annotations and no dis
 Rust, relm4, GTK 4, libadwaita, Flatpak. It is a fork of Cauldron, the Instapaper client.
 
 **The current version, 0.1.0, is Stage 3 of the plan: the core and the screens of To Read.**
-When it ends, the owner signs in to Instapaper with a personal token, and reads, saves,
-tags, files and searches articles, online or not, in the approved design.
+The owner signs in to Instapaper with a personal token, and reads, saves, tags, files and
+searches articles, online or not, in the approved design.
 
 | Stage | Content | State |
 | ----- | ------- | ----- |
 | 1 | Foundation: identity, license, SDK, CI, lints | Done, on `main` |
 | 2 | Design: mockups, specs, icons | Done and approved, on `main` as one commit |
-| 3 | The core and the screens of To Read (47 tasks) | 45 done |
-| 4 | The safe reader in WebKitGTK, typography, the dictionary (31 tasks) | The plan and the four proofs done; starts after TAR-080 |
+| 3 | The core and the screens of To Read (47 tasks) | Done, on `main` |
+| 4 | The safe reader in WebKitGTK, typography, the dictionary (31 tasks) | The plan and the four proofs done; wave 1 starts |
 | 5 to 9 | Discover, annotations, My Documents, Books, Qt | Arcs only, no tasks |
 
 **The app opens the new window** since 2026-12-20. Installed on 2026-12-20, for the owner's test.
 
 ## Next steps, in order
 
-1. TAR-079, the owner's test, then TAR-080. Nothing else is open in Stage 3.
-2. Stage 4, from `main`: wave 1 is TAR-087, 088 and 090; the order is in the hub.
+1. Stage 4, on `stage-4`: wave 1 is TAR-087, 088 and 090; the order is in the hub.
+2. The refinements that the owner tells, between the waves.
 
 ## Decisions, and why
 
@@ -162,8 +158,7 @@ Accepted limits and work for later, none of which loses data:
   `flatpak-spawn --sandbox is not usable`, and nothing may use port 53.
 
 For the owner, at any time: report to the authors of `oo7` that 0.7.3 empties the keyring
-file on a full disk (Lectern works around it); delete the merged worktrees; choose how Stage 3
-reaches `main`.
+file on a full disk (Lectern works around it); delete the merged worktrees.
 
 ## What NOT to do
 

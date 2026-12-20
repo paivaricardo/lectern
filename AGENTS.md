@@ -80,7 +80,7 @@ make run [MANIFEST=file]        install, then launch the app (needs Ricardo's OK
 ## Git
 
 - `main` is the main branch. Each stage has a `stage-N` branch cut from `main`; during the stage the main checkout, `~/amb_code/git/lectern`, stays on it.
-- Stage 2 is on `main` as one commit (DEC-062): the local `stage-2` keeps its history, which holds about 100 MB of superseded screenshots. `stage-3` carries that history too, so no `stage-N` is pushed until Ricardo and the manager have settled how Stage 3 reaches `main`.
+- Stage 2 is on `main` as one commit (DEC-062), and Stage 3 as one commit for each step (DEC-073). The local `stage-2` and `stage-3` keep the detailed history, with about 100 MB of superseded screenshots: never push them, nor a branch cut from them. `stage-4` is cut from `main` and does not carry it.
 - Commit a screenshot only in its final version, since git keeps every one; working images go to `_build/`, which is ignored.
 - `main` receives only a whole stage, with Ricardo's end-of-stage test and his OK.
 - One worktree per task, in `~/amb_code/worktrees/lectern/`, on a branch `tar-NNN-<english-slug>` (such as `tar-012-manifests`) cut from `stage-N`. Change the repository only there; never two sessions on one branch.
