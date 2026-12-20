@@ -905,11 +905,10 @@ impl Window {
     }
 
     fn run(&self, errand: Errand) {
-        if let Some(item) = errand.select {
-            self.list.emit(list::Input::Select(item));
-        }
-        if let Some(text) = errand.search {
-            self.list.emit(list::Input::Search(text));
+        match (errand.search, errand.select) {
+            (Some(text), item) => self.list.emit(list::Input::Search { text, item }),
+            (None, Some(item)) => self.list.emit(list::Input::Select(item)),
+            (None, None) => {}
         }
     }
 
@@ -1020,6 +1019,8 @@ mod picture_tests;
 mod reading_tests;
 #[cfg(test)]
 mod rules_tests;
+#[cfg(test)]
+mod search_tests;
 #[cfg(test)]
 mod shell_tests;
 #[cfg(test)]

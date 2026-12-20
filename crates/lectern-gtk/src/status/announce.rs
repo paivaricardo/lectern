@@ -25,7 +25,13 @@ pub fn say(
 ) {
     #[cfg(test)]
     SAID.with(|said| said.borrow_mut().push((text.to_owned(), priority)));
+    // Not on the headless display: what GTK 4.24 uses there in place of a screen
+    // reader has no way to announce, and the process dies (a null function) once
+    // the widget is one that it knows.
+    #[cfg(not(test))]
     widget.upcast_ref::<gtk::Widget>().announce(text, priority);
+    #[cfg(test)]
+    let _ = widget;
 }
 
 /// Everything that was said so far in this test, in order.

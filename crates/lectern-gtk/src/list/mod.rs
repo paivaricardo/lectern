@@ -7,7 +7,9 @@
 
 mod day;
 mod empty;
+mod finding;
 mod meta;
+mod place;
 mod row;
 mod rows;
 pub mod search;
@@ -44,6 +46,7 @@ use crate::status::wake::Wake;
 use crate::window::main_menu;
 
 use empty::{Empty, Facts};
+use finding::Finding;
 use row::Context;
 use rows::{Callbacks, Rows};
 use search::SearchBar;
@@ -64,6 +67,10 @@ pub struct List {
     services: Services,
     save: Controller<Save>,
     search: Controller<SearchBar>,
+    /// What the search found, on a page of its own (`finding.rs`).
+    finding: Finding,
+    /// The Search button of the header: it and the bar say the same.
+    search_button: gtk::ToggleButton,
     offline: Controller<Offline>,
     main_menu: gtk::MenuButton,
     /// The rows, the empty state, or the page of an area that has no list yet.
@@ -193,10 +200,15 @@ pub enum Input {
     /// that was closed with a text still in it, or the person coming back
     /// from an undo).
     ReopenSearch,
-    /// Open the search with this text in it: an undo that returns to a
-    /// search (TAR-068, TAR-069).
-    Search(String),
+    /// Open the search with this text in it, and choose this article among the
+    /// results: an undo that returns to a search (TAR-068, TAR-069).
+    Search {
+        text: String,
+        item: Option<ItemId>,
+    },
     // What follows is this screen's own wiring: nobody outside sends it.
+    /// What the results of a search say (`finding.rs`).
+    Finding(finding::Message),
     /// What the core says.
     Core(Event),
     /// The answers of the core, with the ticket they were asked with.
@@ -286,12 +298,13 @@ impl SimpleComponent for List {
                 #[wrap(Some)]
                 set_title_widget = &adw::WindowTitle {
                     #[watch]
-                    set_title: &model.name,
+                    set_title: &model.title(),
                     #[watch]
                     set_subtitle: &model.subtitle(),
                 },
                 pack_end: &model.main_menu,
                 pack_end: model.save.widget(),
+                pack_end: &model.search_button,
             },
             add_top_bar: model.search.widget(),
             // The offline banner is TAR-074's; its place is here.
@@ -311,13 +324,7 @@ impl SimpleComponent for List {
                 services: init.services.clone(),
             })
             .detach();
-        let search =
-            SearchBar::builder()
-                .launch(search::Init)
-                .forward(sender.input_sender(), |output| match output {
-                    search::Output::Query(text) => Input::Query(text),
-                    search::Output::Open(open) => Input::SearchOpen(open),
-                });
+        let search = finding::search_bar(&sender);
         let offline = Offline::builder()
             .launch(offline::Init {
                 services: init.services.clone(),
@@ -371,9 +378,12 @@ impl SimpleComponent for List {
         list_page.append(&rows.scroll);
         let coming = adw::Bin::new();
         let empty_page = adw::Bin::new();
+        let finding = Finding::new(rows.context(), &sender);
         pages.add_named(&list_page, Some(ROWS));
         pages.add_named(&empty_page, Some(EMPTY));
         pages.add_named(&coming, Some(COMING));
+        pages.add_named(&finding.page, Some(RESULTS));
+        let search_button = search_button(&search);
 
         let model = Self {
             view: init.view,
@@ -383,6 +393,8 @@ impl SimpleComponent for List {
             services: init.services,
             save,
             search,
+            finding,
+            search_button,
             offline,
             main_menu: main_menu::button(),
             pages,
@@ -410,6 +422,7 @@ impl SimpleComponent for List {
         let widgets = view_output!();
         let mut model = model;
         model.rows.set_label(&model.name);
+        model.tell_scope();
         model.arrange_header();
         model.sync_pages();
         ComponentParts { model, widgets }
@@ -421,19 +434,28 @@ impl SimpleComponent for List {
         // them: what the core says of the list would take the choice back. Only
         // a key does not: J pressed twice is told as one choice, the last.
         if !matches!(message, Input::Action(_)) {
-            self.chosen(&sender);
+            self.hear_choices(&sender);
         }
         match message {
             Input::Show { view, name } => self.show(view, name, &sender),
             Input::Name(name) => self.rename(name),
-            Input::Area(area) => self.area = area,
+            Input::Area(area) => {
+                self.area = area;
+                self.close_search(&sender, true);
+            }
             Input::Select(item) => self.select_from_outside(item, &sender),
             Input::Layout(layout) => {
                 self.layout = layout;
                 self.rows.set_narrow(layout == Layout::Pages);
+                self.finding.set_narrow(layout == Layout::Pages);
                 self.arrange_header();
             }
-            Input::Action(Id::Search) => self.search.emit(search::Input::Toggle),
+            Input::Action(Id::Search)
+            | Input::Query(_)
+            | Input::SearchOpen(_)
+            | Input::Finding(_)
+            | Input::ReopenSearch
+            | Input::Search { .. } => self.on_search(message, &sender),
             Input::Action(Id::MainMenu) => self.main_menu.popup(),
             Input::Action(Id::NextItem) => self.step(1, &sender),
             Input::Action(Id::PreviousItem) => self.step(-1, &sender),
@@ -442,16 +464,6 @@ impl SimpleComponent for List {
             Input::Focus => self.focus_wanted = Some(Keyboard(self.rows.keyboard())),
             Input::Save(message) => self.save.emit(message),
             Input::Left(item) => self.left(item),
-            Input::Query(text) => {
-                let _ = sender.output(Output::Searching((!text.is_empty()).then_some(text)));
-            }
-            Input::SearchOpen(open) => {
-                if !open {
-                    let _ = sender.output(Output::Searching(None));
-                }
-            }
-            Input::ReopenSearch => self.search.emit(search::Input::Open),
-            Input::Search(text) => self.search.emit(search::Input::Text(text)),
 
             // The core, and its answers.
             Input::Core(event) => self.on_core(&event, &sender),
@@ -520,12 +532,13 @@ impl SimpleComponent for List {
                 let outcome = self.listing.on_event(&Event::Reload);
                 self.apply(outcome, &sender);
             }
-            Input::NewDay => self.rows.refresh_visible(),
+            Input::NewDay => self.refresh_rows(),
             Input::Woke(token) => {
                 self.wake.fired(token);
-                self.rows.refresh_visible();
+                self.refresh_rows();
             }
         }
+        self.finding.mirror(self.rows.context());
         self.sync_pages();
         self.keep_focus_promise();
         self.arm_the_minute(&sender);
@@ -536,6 +549,23 @@ impl SimpleComponent for List {
 const ROWS: &str = "rows";
 const EMPTY: &str = "empty";
 const COMING: &str = "coming";
+const RESULTS: &str = "results";
+
+/// The Search button of the header: a toggle that is the bar's own switch, so
+/// that the two never disagree, with the tooltip of the action (TAR-068).
+fn search_button(bar: &Controller<SearchBar>) -> gtk::ToggleButton {
+    let button = gtk::ToggleButton::new();
+    if let Some(icon) = Id::Search.icon(false) {
+        button.set_icon_name(icon);
+    }
+    Id::Search.set_tooltip(&button, false);
+    bar.widget()
+        .bind_property("search-mode-enabled", &button, "active")
+        .bidirectional()
+        .sync_create()
+        .build();
+    button
+}
 
 /// A flat button of the header that fires an action of the catalog, with its
 /// icon and its tooltip.
@@ -556,6 +586,9 @@ fn is_connected(account: &Account) -> bool {
 impl List {
     /// The count under the title: "12 articles", and nothing at zero.
     fn subtitle(&self) -> String {
+        if self.finding.showing() {
+            return self.finding.subtitle();
+        }
         match &self.facts {
             Some(facts) if facts.here > 0 => {
                 let count = u32::try_from(facts.here).unwrap_or(u32::MAX);
@@ -569,6 +602,7 @@ impl List {
     fn rename(&mut self, name: String) {
         self.rows.set_label(&name);
         self.name = name;
+        self.tell_scope();
     }
 
     /// Another section, or the same one called by its name again.
@@ -579,7 +613,12 @@ impl List {
             // stay.
             return;
         }
+        // The search belongs to the section it was made in. The window is told
+        // below that nothing is open now.
+        let told_open = self.finding.told_open();
+        self.close_search(sender, false);
         self.view = view;
+        self.tell_scope();
         self.rows.context().view.set(view);
         self.rows.clear();
         self.wanted = None;
@@ -593,7 +632,8 @@ impl List {
         self.counts.again = false;
         self.looking.cancel();
         self.stopped = false;
-        if self.reported.take().is_some() {
+        self.finding.guest = None;
+        if self.reported.take().is_some() || told_open {
             self.open = None;
             let _ = sender.output(Output::Selected(None));
         }
@@ -609,6 +649,7 @@ impl List {
 
     /// What the core said.
     fn on_core(&mut self, event: &Event, sender: &ComponentSender<Self>) {
+        self.finding_on_core(event, sender);
         match &event {
             Event::Reload | Event::Articles(_) | Event::Folders | Event::Tags => {
                 if matches!(event, Event::Reload) {
@@ -680,6 +721,7 @@ impl List {
             self.services.toasts.error(&error);
         }
         self.resolve_wanted(sender);
+        self.mark_the_guest(sender);
         self.tell_if_open_item_changed(sender);
     }
 
@@ -747,9 +789,16 @@ impl List {
         if now.is_some() {
             // The person went elsewhere: what was waited for is not wanted.
             self.wanted = None;
+            if !self.finding.showing() {
+                self.finding.guest = None;
+            }
         }
         self.open = now.and_then(|item| self.open_item(item));
-        let _ = sender.output(Output::Selected(self.open));
+        // While the results are on screen the window shows what the person
+        // chose among them; the section's choice is told when they leave.
+        if !self.finding.showing() {
+            let _ = sender.output(Output::Selected(self.open));
+        }
     }
 
     fn open_item(&self, item: ItemId) -> Option<OpenItem> {
@@ -772,7 +821,9 @@ impl List {
         if now.is_some() && now != self.open {
             self.open = now;
             if let Some(open) = now {
-                let _ = sender.output(Output::Updated(open));
+                if !self.finding.showing() {
+                    let _ = sender.output(Output::Updated(open));
+                }
             }
         }
     }
@@ -780,6 +831,9 @@ impl List {
     /// An article that arrives from outside: an undo, a result of the search,
     /// the button of a toast.
     fn select_from_outside(&mut self, item: ItemId, sender: &ComponentSender<Self>) {
+        if self.select_among_results(item, sender) {
+            return;
+        }
         if let Some(at) = self.position_of(item) {
             self.wanted = None;
             self.rows.select(at, true);
@@ -882,10 +936,17 @@ impl List {
     /// J and K, and the actions of the same name: the next or the previous
     /// article. With none selected, either one starts at the first.
     fn step(&mut self, delta: isize, sender: &ComponentSender<Self>) {
+        if self.finding.showing() {
+            self.step_result(delta, sender);
+            return;
+        }
         let rows = self.listing.held().rows();
         let Some(at) = self.rows.selected() else {
+            // A result that is not of this section is open: the row that was
+            // chosen before it is the one to go on from.
+            let at = self.row_to_go_on_from().unwrap_or(0);
             if !rows.is_empty() {
-                self.rows.choose(0);
+                self.rows.choose(at);
             }
             return;
         };
@@ -1015,18 +1076,23 @@ impl List {
         let Some(before) = self.focus_wanted.as_ref() else {
             return;
         };
-        if !self.rows.keyboard_is_free(before.0.as_ref()) {
+        // Never from the person who is typing in the search.
+        if self.typing() || !self.rows.keyboard_is_free(before.0.as_ref()) {
             self.focus_wanted = None;
             return;
         }
         let done = match self.pages.visible_child_name().as_deref() {
-            Some(ROWS) => self.rows.give_focus(),
+            Some(ROWS) => self.rows.give_focus_at(self.row_to_go_on_from()),
             Some(EMPTY) => self
                 .empty_page
                 .child()
                 .is_some_and(|page| page.child_focus(gtk::DirectionType::TabForward)),
             // The page of an area that is not here yet has nothing to focus.
             Some(COMING) => true,
+            Some(RESULTS) => {
+                let _ = self.finding.rows.give_focus();
+                true
+            }
             _ => false,
         };
         if done {
@@ -1037,11 +1103,17 @@ impl List {
     /// What the pane shows: the rows, the empty state of the section when it
     /// has none, or the page of an area that has no list yet.
     fn sync_pages(&mut self) {
+        // Only To Read has a list to search for now.
+        self.search_button.set_sensitive(self.area == Area::ToRead);
         // Save an Article is To Read's only (`shell.md`, the panes).
         self.save.widget().set_visible(self.area == Area::ToRead);
         if self.area != Area::ToRead {
             self.coming.set_child(Some(&coming::page(self.area)));
             self.pages.set_visible_child_name(COMING);
+            return;
+        }
+        if self.finding.showing() {
+            self.pages.set_visible_child_name(RESULTS);
             return;
         }
         self.banner.set_revealed(self.failure.is_some());

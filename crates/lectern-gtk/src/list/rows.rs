@@ -258,10 +258,15 @@ impl Rows {
     /// The keyboard goes to the chosen row, or to the first one, without
     /// choosing anything: the arrows work at once. `false` when there is no row.
     pub fn give_focus(&self) -> bool {
+        self.give_focus_at(None)
+    }
+
+    /// The same, with the row that takes it when none is chosen.
+    pub fn give_focus_at(&self, otherwise: Option<usize>) -> bool {
         if self.len() == 0 {
             return false;
         }
-        let at = position(self.selected().unwrap_or(0));
+        let at = position(self.selected().or(otherwise).unwrap_or(0));
         self.list.view.grab_focus();
         self.list
             .view

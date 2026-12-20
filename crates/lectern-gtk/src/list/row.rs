@@ -25,6 +25,7 @@ use relm4::typed_view::list::RelmListItem;
 
 use super::day::{self, Formats};
 use super::meta::MetaLayout;
+use super::place::{self, Place};
 use super::thumbs::{Cached, Thumbs};
 use crate::contract::{drag, AppCore, ItemId, View};
 use lectern_core::library::types::Residence;
@@ -45,6 +46,9 @@ pub struct Context {
     pub zone: glib::TimeZone,
     pub formats: Formats,
     pub thumbs: Rc<Thumbs>,
+    /// The rows are the results of a search of the whole library (TAR-068): one
+    /// that is not in Inbox names its place, and shows one tag and not two.
+    pub names_place: Cell<bool>,
 }
 
 impl Context {
@@ -56,6 +60,21 @@ impl Context {
             zone: glib::TimeZone::local(),
             formats: Formats::translated(),
             thumbs: Rc::new(Thumbs::new(core)),
+            names_place: Cell::new(false),
+        })
+    }
+
+    /// The context of a second list beside this one (the results of a search),
+    /// which shares its thumbnails.
+    pub fn alongside(other: &Self, view: View) -> Rc<Self> {
+        Rc::new(Self {
+            view: Cell::new(view),
+            connected: Cell::new(other.connected.get()),
+            clock: Cell::new(other.clock.get()),
+            zone: other.zone.clone(),
+            formats: Formats::translated(),
+            thumbs: Rc::clone(&other.thumbs),
+            names_place: Cell::new(false),
         })
     }
 }
@@ -289,6 +308,8 @@ pub struct RowView {
     done: gtk::Image,
     reading: gtk::Label,
     chips: Vec<gtk::Label>,
+    /// Where a result of a search lives (TAR-068).
+    place: Place,
     archived: gtk::Image,
     only_here: gtk::Image,
     star: gtk::Image,
@@ -403,6 +424,7 @@ impl RowView {
                 chip
             })
             .collect();
+        let place = Place::build();
         let archived = mark("box-symbolic", "list-mark");
         archived.set_tooltip_text(Some(&gettext("Archived")));
         let only_here = mark("cloud-disabled-symbolic", "list-mark");
@@ -418,6 +440,7 @@ impl RowView {
             done.upcast_ref(),
             reading.upcast_ref(),
             chips_box.upcast_ref(),
+            place.widget().upcast_ref(),
             archived.upcast_ref(),
             only_here.upcast_ref(),
             star.upcast_ref(),
@@ -457,6 +480,7 @@ impl RowView {
             done,
             reading,
             chips,
+            place,
             archived,
             only_here,
             star,
@@ -528,12 +552,19 @@ impl RowView {
             }
         }
 
-        // The tags.
+        // The tags: two, or one when the row names its place (TAR-068).
+        let place = Place::of(row, context.names_place.get());
+        self.place.show(place.as_ref());
+        let named = if place.is_some() {
+            place::TAGS_WITH_PLACE
+        } else {
+            TAGS
+        };
         for (index, chip) in self.chips.iter().enumerate() {
-            let label = if index < TAGS {
+            let label = if index < named {
                 row.tags.get(index).map(|tag| tag.name.clone())
-            } else if row.tags.len() > TAGS {
-                Some(format!("+{}", row.tags.len() - TAGS))
+            } else if index == TAGS && row.tags.len() > named {
+                Some(format!("+{}", row.tags.len() - named))
             } else {
                 None
             };
@@ -542,8 +573,9 @@ impl RowView {
         }
 
         // The marks, and the date.
-        self.archived
-            .set_visible(item.archived && context.view.get() != View::Archive);
+        self.archived.set_visible(
+            item.archived && context.view.get() != View::Archive && !context.names_place.get(),
+        );
         self.only_here
             .set_visible(item.residence == Residence::Local && context.connected.get());
         self.star.set_visible(item.liked);
@@ -592,6 +624,7 @@ impl RowView {
                 .into_iter()
                 .filter_map(|(on, words)| on.then_some(words)),
         )
+        .chain(self.place.words())
         .chain(row.tags.iter().map(|tag| tag.name.clone()))
         .chain([self.date.label().to_string()])
         .filter(|part| !part.is_empty())

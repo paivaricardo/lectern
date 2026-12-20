@@ -351,6 +351,14 @@ Search (Ctrl+F) opens a bar under the list's header.
   section already holds everything.
 - **The placeholder** says which: "Search To Read" from Inbox, "Search Favorites",
   "Search Long Reads".
+- **Ctrl+F with the search open** takes the keyboard to the entry, with the text
+  selected, when it is elsewhere (the article, the results); with the keyboard in
+  the entry it closes the search. The Search button opens and closes it wherever
+  the keyboard is.
+- **Closing it** (Esc, or Search again) gives the section back with its scroll, and
+  the article that is open stays open, as in Discover. The section marks it if it
+  is one of its rows; if it is not, no row is marked, and the keyboard goes on from
+  the row that was chosen before.
 
 #### The area status
 
