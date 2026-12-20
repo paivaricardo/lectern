@@ -22,6 +22,8 @@ crates/lectern-gtk/src/date.rs
 crates/lectern-gtk/src/list/mod.rs
 crates/lectern-gtk/src/list/search.rs
 crates/lectern-gtk/src/preferences/mod.rs
+crates/lectern-gtk/src/preferences/accounts/mod.rs
+crates/lectern-gtk/src/preferences/accounts/shape.rs
 crates/lectern-gtk/src/reader/mod.rs
 crates/lectern-gtk/src/save/mod.rs
 crates/lectern-gtk/src/sections/coming.rs

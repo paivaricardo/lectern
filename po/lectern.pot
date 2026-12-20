@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 22:21-0300\n"
+"POT-Creation-Date: 2026-12-19 22:23-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -603,6 +603,219 @@ msgid "{} week ago"
 msgid_plural "{} weeks ago"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:190
+msgid "Accounts"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:194
+msgid "Instapaper"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:244
+msgid "Sync To Read with Instapaper"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:263
+msgid "Get a Token"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:264
+msgid ""
+"On Instapaper’s site, create an app, open it and choose Generate access "
+"token. It is shown only once, so copy it right away."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:291
+msgid "Disconnect"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:313
+msgid "Personal Token"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:331
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:118
+msgid "Connecting…"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:379
+msgid "Needs a New Token"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:433
+msgid "Instapaper disconnected"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:468
+msgid "Lectern could not open the browser."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:690
+msgid "Connect a Different Account?"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:694
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:710
+msgid "Cancel"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:695
+msgid "Remove and Connect"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:772
+#, rust-format
+msgid ""
+"{} article that you saved is only in Lectern. Send it to Instapaper, or keep "
+"it only here?"
+msgid_plural ""
+"{} articles that you saved are only in Lectern. Send them to Instapaper, or "
+"keep them only here?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:780
+msgid "Lectern does not ask about these articles again."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:783
+msgid "Send Saved Articles to Instapaper?"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:787
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:808
+msgid "Keep in Lectern"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:788
+msgid "Send to Instapaper"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:860
+#, rust-format
+msgid "No articles from {} are in Lectern."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:861
+msgid "No articles from the account that was connected are in Lectern."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:864
+#, rust-format
+msgid "The article from {name} will be removed from Lectern."
+msgid_plural "The {n} articles from {name} will be removed from Lectern."
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:869
+msgid "the account that was connected"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:879
+msgid "It stays on Instapaper."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:884
+msgid "They stay on Instapaper."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:890
+msgid "What is only in Lectern stays, such as articles that were never sent."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:120
+msgid "Connect Again"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:122
+msgid "Connect"
+msgstr ""
+
+#. / The sentence under the title of the group.
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:142
+msgid "Sync To Read with Instapaper’s apps on your phone and on the web."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:147
+msgid ""
+"The token was replaced or revoked on Instapaper’s site. Connect with a new "
+"one to sync again."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:150
+msgid "Nothing is lost."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:153
+#, rust-format
+msgid "Nothing is lost: {} change waits to be sent."
+msgid_plural "Nothing is lost: {} changes wait to be sent."
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:163
+#, rust-format
+msgid "The articles from {} stay in Lectern as local copies."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:165
+msgid "Your articles stay in Lectern as local copies."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:168
+msgid "Connect the same account to sync them again."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:171
+#, rust-format
+msgid ""
+"Connect the same account to sync them again: {} change waits to be sent."
+msgid_plural ""
+"Connect the same account to sync them again: {} changes wait to be sent."
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:181
+msgid "Lectern keeps the token in your keyring."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:199
+msgid "Instapaper Account"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:222
+msgid ""
+"Articles you save also go to Instapaper. Progress, favorites, archive, tags "
+"and highlights sync both ways."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:226
+msgid ""
+"Nothing goes to Instapaper. What you change in its articles waits until you "
+"turn this on again."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:244
+msgid "Instapaper no longer accepts the token"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:245
+msgid "Not syncing"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:249
+msgid "Syncing…"
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:269
+msgid "Instapaper’s text quota is used up."
+msgstr ""
+
+#: crates/lectern-gtk/src/preferences/accounts/shape.rs:291
+msgid "Not synced yet"
+msgstr ""
 
 #. / Names the page of the reader by the article it shows; an empty title is
 
