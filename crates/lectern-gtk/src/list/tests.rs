@@ -1615,9 +1615,8 @@ fn png_of(color: [u8; 3]) -> CachedImage {
     let bytes = gtk::glib::Bytes::from_owned(pixels);
     let texture =
         gtk::gdk::MemoryTexture::new(40, 20, gtk::gdk::MemoryFormat::R8g8b8a8, &bytes, 40 * 4);
-    let path = std::env::temp_dir().join(format!(
-        "lectern-list-thumb-{}-{}.png",
-        std::process::id(),
+    let path = crate::testing::folder().join(format!(
+        "list-thumb-{}.png",
         format_args!("{:02x}{:02x}{:02x}", color[0], color[1], color[2])
     ));
     texture.save_to_png(&path).expect("a file");

@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn the_core_opens_on_folders_and_closes_before_the_runtime_stops() {
-        let folder = std::env::temp_dir().join(format!("lectern-backend-{}", std::process::id()));
+        let folder = crate::testing::folder().join("backend");
         std::fs::create_dir_all(&folder).expect("a temporary folder");
 
         let backend = Backend::start(Paths::in_folders(&folder, &folder), Network::Offline)
@@ -209,7 +209,7 @@ mod tests {
     fn the_core_and_the_runtime_share_one_limit() {
         // The runtime gets what the core left of the limit, never more: a
         // limit of zero leaves nothing for either, and the call still returns.
-        let folder = std::env::temp_dir().join(format!("lectern-limit-{}", std::process::id()));
+        let folder = crate::testing::folder().join("limit");
         std::fs::create_dir_all(&folder).expect("a temporary folder");
         let backend = Backend::start(Paths::in_folders(&folder, &folder), Network::Offline)
             .expect("the core opens");

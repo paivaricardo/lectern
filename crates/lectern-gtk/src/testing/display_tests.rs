@@ -142,7 +142,7 @@ fn after_a_frame_what_the_frame_queued_has_run() {
 
 /// A file of keys that no browser reads: what a key typed to it never reaches.
 fn keys_nobody_reads() -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!("lectern-keys-nobody-{}", std::process::id()));
+    let path = super::folder().join("keys-nobody");
     std::fs::write(&path, "").expect("a file");
     path
 }

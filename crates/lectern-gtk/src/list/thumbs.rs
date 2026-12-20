@@ -203,10 +203,7 @@ mod tests {
             &glib::Bytes::from_owned(pixels),
             width * 4,
         );
-        let path = std::env::temp_dir().join(format!(
-            "lectern-thumbs-{}-{width}x{height}.png",
-            std::process::id()
-        ));
+        let path = crate::testing::folder().join(format!("thumb-{width}x{height}.png"));
         texture.save_to_png(&path).expect("a file");
         path
     }

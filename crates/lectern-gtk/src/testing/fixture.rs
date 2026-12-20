@@ -95,11 +95,8 @@ impl Fixture {
             .enable_all()
             .build()
             .expect("a runtime");
-        let images = std::env::temp_dir().join(format!(
-            "lectern-gtk-test-{}-{}",
-            std::process::id(),
-            NUMBER.fetch_add(1, Ordering::Relaxed)
-        ));
+        let images =
+            super::folder().join(format!("images-{}", NUMBER.fetch_add(1, Ordering::Relaxed)));
         let handle = runtime.handle().clone();
         let folder = images.clone();
         let (testing, (rows, folders, tags)) = runtime.block_on(async move {

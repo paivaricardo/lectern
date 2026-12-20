@@ -80,6 +80,19 @@ pub mod widget_inspection;
 #[cfg(test)]
 mod widget_proofs;
 
+/// The folder of this run, for the files of a test. Not a name with the process
+/// id: each sandbox of the SDK counts its own processes and they all share one
+/// `/tmp` (LIC-003), so two worktrees that test at once would write, and take
+/// away, each other's files.
+#[cfg(test)]
+pub fn folder() -> &'static std::path::Path {
+    static FOLDER: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    FOLDER.get_or_init(|| {
+        gtk::glib::mkdtemp(std::env::temp_dir().join("lectern-test.XXXXXX"))
+            .expect("a temporary folder")
+    })
+}
+
 /// A test helper for testing factory components in isolation.
 ///
 /// `FactoryComponentTester` provides a convenient API for:

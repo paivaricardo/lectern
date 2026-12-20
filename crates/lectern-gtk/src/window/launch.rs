@@ -326,13 +326,9 @@ mod tests {
     impl PrivateBus {
         fn start() -> Self {
             use std::io::BufRead;
-            let folder = std::env::temp_dir().join(format!(
-                "lectern-bus-{}-{}",
-                std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0, |since| since.as_nanos())
-            ));
+            static NUMBER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let number = NUMBER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let folder = crate::testing::folder().join(format!("bus-{number}"));
             std::fs::create_dir_all(&folder).expect("a temporary folder");
             let mut daemon = std::process::Command::new("dbus-daemon")
                 .args(["--session", "--nofork", "--print-address=1"])
@@ -643,7 +639,7 @@ mod tests {
 
     #[test]
     fn a_core_that_is_opened_is_closed_in_time_and_answers_closed_after() {
-        let folder = std::env::temp_dir().join(format!("lectern-launch-{}", std::process::id()));
+        let folder = crate::testing::folder().join("launch");
         std::fs::create_dir_all(&folder).expect("a temporary folder");
         let backend = Backend::start(Paths::in_folders(&folder, &folder), Network::Offline)
             .expect("the core opens");
@@ -660,7 +656,7 @@ mod tests {
 
     #[test]
     fn the_network_that_comes_and_goes_reaches_the_core() {
-        let folder = std::env::temp_dir().join(format!("lectern-net-{}", std::process::id()));
+        let folder = crate::testing::folder().join("net");
         std::fs::create_dir_all(&folder).expect("a temporary folder");
         let backend = Backend::start(Paths::in_folders(&folder, &folder), Network::Offline)
             .expect("the core opens");
@@ -725,7 +721,7 @@ mod tests {
         crate::testing::display::require_headless();
         let app = main_application();
         crate::testing::resources::register(&app);
-        let folder = std::env::temp_dir().join(format!("lectern-run-{}", std::process::id()));
+        let folder = crate::testing::folder().join("run");
         std::fs::create_dir_all(&folder).expect("a temporary folder");
         let backend = Backend::start(Paths::in_folders(&folder, &folder), Network::Online)
             .expect("the core opens");
