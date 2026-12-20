@@ -30,7 +30,10 @@ crates/lectern-gtk/src/list/search.rs
 crates/lectern-gtk/src/preferences/mod.rs
 crates/lectern-gtk/src/preferences/accounts/mod.rs
 crates/lectern-gtk/src/preferences/accounts/shape.rs
+crates/lectern-gtk/src/reader/head.rs
+crates/lectern-gtk/src/reader/line.rs
 crates/lectern-gtk/src/reader/mod.rs
+crates/lectern-gtk/src/reader/states.rs
 crates/lectern-gtk/src/save/mod.rs
 crates/lectern-gtk/src/save/notices.rs
 crates/lectern-gtk/src/sections/coming.rs

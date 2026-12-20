@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 03:19-0300\n"
+"POT-Creation-Date: 2026-12-20 04:58-0300\n"
 "PO-Revision-Date: 2026-12-11 00:37-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -24,6 +24,8 @@ msgstr ""
 #: crates/lectern-gtk/src/main.rs:203 crates/lectern-gtk/src/app.rs:59
 #: crates/lectern-gtk/src/modals/about.rs:56
 #: crates/lectern-gtk/src/modals/about.rs:130
+#: crates/lectern-gtk/src/reader/mod.rs:375
+#: crates/lectern-gtk/src/reader/mod.rs:681
 #: crates/lectern-gtk/src/window/launch.rs:262
 #: crates/lectern-gtk/src/window/mod.rs:248
 msgid "Lectern"
@@ -353,7 +355,7 @@ msgstr "_Teclado"
 msgid "_About Lectern"
 msgstr "_Sobre o Lectern"
 
-#: crates/lectern-gtk/src/app.rs:94 crates/lectern-gtk/src/reader/mod.rs:298
+#: crates/lectern-gtk/src/app.rs:94 crates/lectern-gtk/src/reader/states.rs:96
 msgid "No Article Open"
 msgstr "Nenhum artigo aberto"
 
@@ -367,11 +369,11 @@ msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Sair"
 
-#: crates/lectern-gtk/src/article/bridge.rs:569
+#: crates/lectern-gtk/src/article/bridge.rs:591
 msgid "The text could not be shown."
 msgstr "Não foi possível mostrar o texto."
 
-#: crates/lectern-gtk/src/article/bridge.rs:643
+#: crates/lectern-gtk/src/article/bridge.rs:665
 msgid "This article has no readable content"
 msgstr "Este artigo não tem conteúdo legível"
 
@@ -764,7 +766,7 @@ msgid "Search Results"
 msgstr "Resultados da busca"
 
 #: crates/lectern-gtk/src/list/finding.rs:260
-#: crates/lectern-gtk/src/list/mod.rs:651
+#: crates/lectern-gtk/src/list/mod.rs:657
 #, rust-format
 msgid "{} article"
 msgid_plural "{} articles"
@@ -805,8 +807,9 @@ msgid_plural "{} results"
 msgstr[0] "{} resultado"
 msgstr[1] "{} resultados"
 
-#: crates/lectern-gtk/src/list/mod.rs:415
-#: crates/lectern-gtk/src/window/mod.rs:1132
+#: crates/lectern-gtk/src/list/mod.rs:420
+#: crates/lectern-gtk/src/reader/states.rs:61
+#: crates/lectern-gtk/src/window/mod.rs:1133
 msgid "Try Again"
 msgstr "Tentar novamente"
 
@@ -910,6 +913,8 @@ msgid "Only in Lectern"
 msgstr "Só no Lectern"
 
 #: crates/lectern-gtk/src/list/row.rs:571
+#: crates/lectern-gtk/src/reader/head.rs:130
+#: crates/lectern-gtk/src/reader/mod.rs:1349
 msgid "Untitled"
 msgstr "Sem título"
 
@@ -1166,30 +1171,93 @@ msgstr "A cota de textos do Instapaper acabou."
 msgid "Not synced yet"
 msgstr "Ainda não sincronizou"
 
-#. / Names the page of the reader by the article it shows; an empty title is
-#. / the generic one.
-#: crates/lectern-gtk/src/reader/mod.rs:151
-#: crates/lectern-gtk/src/window/layouts.rs:114
-#: crates/lectern-gtk/src/window/layouts.rs:115
-#: crates/lectern-gtk/src/window/layouts.rs:180
-msgid "Reader"
-msgstr "Leitor"
+#: crates/lectern-gtk/src/reader/head.rs:70
+msgid "The site may have shown only part of this article."
+msgstr "O site pode ter mostrado só parte deste artigo."
 
-#: crates/lectern-gtk/src/reader/mod.rs:299
-msgid "Downloading the Article…"
-msgstr "Baixando o artigo…"
+#: crates/lectern-gtk/src/reader/line.rs:26
+msgctxt "reader, under the title"
+msgid "Finished"
+msgstr "Concluído"
 
-#: crates/lectern-gtk/src/reader/mod.rs:300
+#. / "5 min read": the time that a whole article takes.
+#: crates/lectern-gtk/src/reader/line.rs:39
+#, rust-format
+msgctxt "reader, reading time"
+msgid "{} min read"
+msgstr "{} min de leitura"
+
+#. / "3 min left": the time that what is not yet read takes.
+#: crates/lectern-gtk/src/reader/line.rs:44
+#, rust-format
+msgctxt "reader, reading time left"
+msgid "{} min left"
+msgstr "mais {} min"
+
+#: crates/lectern-gtk/src/reader/mod.rs:569
+msgid "You read further on another device."
+msgstr "Você leu mais adiante em outro dispositivo."
+
+#: crates/lectern-gtk/src/reader/mod.rs:575
+msgid "Go There"
+msgstr "Ir para lá"
+
+#: crates/lectern-gtk/src/reader/mod.rs:588
+#: crates/lectern-gtk/src/reader/mod.rs:591
+msgid "Close"
+msgstr "Fechar"
+
+#: crates/lectern-gtk/src/reader/states.rs:56
+msgid "Download Again"
+msgstr "Baixar de novo"
+
+#: crates/lectern-gtk/src/reader/states.rs:100
+msgid "Choose an article from the list to start reading."
+msgstr "Escolha um artigo da lista para começar a ler."
+
+#: crates/lectern-gtk/src/reader/states.rs:115
 msgid "Not Downloaded Yet"
 msgstr "Ainda não baixado"
 
-#: crates/lectern-gtk/src/reader/mod.rs:301
-msgid "No Text for This Article"
-msgstr "Sem texto para este artigo"
+#: crates/lectern-gtk/src/reader/states.rs:117
+msgid ""
+"Lectern downloads an archived article when you open it. Open this one again "
+"when you are back online."
+msgstr ""
+"O Lectern baixa um artigo arquivado quando você o abre. Abra este de novo "
+"quando voltar a ficar online."
 
-#: crates/lectern-gtk/src/reader/mod.rs:302
+#: crates/lectern-gtk/src/reader/states.rs:124
+msgid "No Text to Show"
+msgstr "Sem texto para mostrar"
+
+#: crates/lectern-gtk/src/reader/states.rs:126
+msgid ""
+"Instapaper could not get the text of this article. You can read it on its "
+"own page."
+msgstr ""
+"O Instapaper não conseguiu obter o texto deste artigo. Você pode lê-lo na "
+"própria página."
+
+#: crates/lectern-gtk/src/reader/states.rs:133
 msgid "The Text Is Damaged"
 msgstr "O texto está danificado"
+
+#: crates/lectern-gtk/src/reader/states.rs:135
+msgid ""
+"Lectern cannot read the text it kept for this article. Download it again to "
+"get a fresh copy."
+msgstr ""
+"O Lectern não consegue ler o texto que guardou para este artigo. Baixe-o de "
+"novo para obter uma cópia nova."
+
+#: crates/lectern-gtk/src/reader/states.rs:142
+msgid "Could Not Open the Article"
+msgstr "Não foi possível abrir o artigo"
+
+#: crates/lectern-gtk/src/reader/states.rs:163
+msgid "Downloading the article…"
+msgstr "Baixando o artigo…"
 
 #: crates/lectern-gtk/src/save/mod.rs:144
 #: crates/lectern-gtk/src/save/mod.rs:356
@@ -1473,6 +1541,14 @@ msgstr "O Lectern não pôde iniciar"
 msgid "List"
 msgstr "Lista"
 
+#. / Names the page of the reader by the article it shows; an empty title is
+#. / the generic one.
+#: crates/lectern-gtk/src/window/layouts.rs:114
+#: crates/lectern-gtk/src/window/layouts.rs:115
+#: crates/lectern-gtk/src/window/layouts.rs:180
+msgid "Reader"
+msgstr "Leitor"
+
 #: crates/lectern-gtk/src/window/layouts.rs:130
 #: crates/lectern-gtk/src/window/layouts.rs:137
 msgid "Sections"
@@ -1482,7 +1558,7 @@ msgstr "Seções"
 msgid "Style"
 msgstr "Estilo"
 
-#: crates/lectern-gtk/src/window/mod.rs:1128
+#: crates/lectern-gtk/src/window/mod.rs:1129
 msgid "Show"
 msgstr "Mostrar"
 
@@ -1497,6 +1573,9 @@ msgstr "Estilo claro"
 #: crates/lectern-gtk/src/window/style.rs:52
 msgid "Dark Style"
 msgstr "Estilo escuro"
+
+#~ msgid "No Text for This Article"
+#~ msgstr "Sem texto para este artigo"
 
 #~ msgid "That is not ready yet."
 #~ msgstr "Isso ainda não está pronto."
