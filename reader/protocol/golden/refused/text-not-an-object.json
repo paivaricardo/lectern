@@ -1,0 +1,8 @@
+{
+  "why": "JSON that is not an object.",
+  "direction": "message",
+  "text": "[1, 2]",
+  "refused": {
+    "error": "malformed"
+  }
+}

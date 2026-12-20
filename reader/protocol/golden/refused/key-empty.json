@@ -1,0 +1,15 @@
+{
+  "why": "A key is not empty.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "key",
+    "visit": 3,
+    "key": ""
+  },
+  "refused": {
+    "error": "field",
+    "field": "key",
+    "problem": "invalid"
+  }
+}

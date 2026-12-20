@@ -1,0 +1,18 @@
+{
+  "why": "A place is a fraction.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "relocate",
+    "visit": 3,
+    "place": 1.5,
+    "seen": 1.6,
+    "end_in_view": false,
+    "columns": 1
+  },
+  "refused": {
+    "error": "field",
+    "field": "place",
+    "problem": "out-of-range"
+  }
+}

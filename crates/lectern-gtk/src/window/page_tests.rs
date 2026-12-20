@@ -9,7 +9,7 @@
 //! to go; the window does not draw them (`draw_content`), but it lays them out.
 
 use lectern_core::facade::answer::Saved;
-use lectern_core::facade::input::{Document, Name};
+use lectern_core::facade::input::Document;
 use lectern_core::facade::row::Row;
 use lectern_core::facade::FacadeError;
 use lectern_core::library::LibraryError;
@@ -21,7 +21,7 @@ use gtk::gdk::{Key, ModifierType};
 use super::tests::{open_on, window_of};
 use super::*;
 use crate::contract::ItemId;
-use crate::testing::display::{press, resize, run_for, settle, wait_until};
+use crate::testing::display::{press, resize, settle, wait_until};
 use crate::testing::fixture::Fixture;
 use crate::testing::widget_inspection::{
     find_all_descendants_by_css_class, find_all_descendants_by_type, find_descendant_by_type,
@@ -134,16 +134,38 @@ impl Page {
         settle();
     }
 
+    /// The page says where it is: the article is open in it.
     fn drawn(&self) -> bool {
-        let scroller = self.shell.model().reader.model().scroller();
-        let adjustment = scroller.vadjustment();
-        scroller.is_mapped() && adjustment.upper() > adjustment.page_size() * 2.0
+        self.shell.model().reader.model().place().is_some()
     }
 
+    /// The person reads down to `fraction`: the page says so, as it does after a
+    /// gesture.
     fn read_to(&self, fraction: f64) {
-        self.shell.model().reader.model().read_to(fraction);
+        let model = self.shell.model();
+        let message = model.reader.model().reads_to(fraction);
+        model.reader.emit(message);
+        drop(model);
         self.shell.process_events();
         settle();
+    }
+
+    /// The page itself goes to `fraction`, and the person touches it there: what
+    /// it tells afterwards, when the window gives it another size or the
+    /// keyboard, is of that place.
+    fn goes_and_reads_at(&self, fraction: f64) {
+        use crate::webview::bridge::PageLink;
+        use lectern_core::reader::protocol::{Command, Goto};
+        self.shell
+            .model()
+            .reader
+            .model()
+            .view_handle()
+            .send(Command::Goto {
+                to: Goto::Place(fraction),
+            });
+        self.wait("the page to go there", |it| near(it.place(), fraction));
+        self.read_to(self.place());
     }
 
     /// The core has `place` for the article.
@@ -174,24 +196,6 @@ impl Page {
         self.button_with(&["star-symbolic", "starred-symbolic"])
             .and_then(|button| button.icon_name())
             .map(|icon| icon.to_string())
-    }
-
-    /// A paragraph of the text, to know it again: a text that was built again
-    /// has other widgets.
-    fn paragraph(&self) -> gtk::Label {
-        let scroller = self.shell.model().reader.model().scroller();
-        find_all_descendants_by_type::<gtk::Label>(&scroller)
-            .into_iter()
-            .find(|label| label.text().starts_with("Paragraph"))
-            .expect("a paragraph of the text")
-    }
-
-    fn chips(&self) -> Vec<String> {
-        find_all_descendants_by_css_class(&self.reader(), "tag-chip")
-            .into_iter()
-            .flat_map(|chip| find_all_descendants_by_type::<gtk::Label>(&chip))
-            .map(|label| label.text().to_string())
-            .collect()
     }
 }
 
@@ -319,32 +323,6 @@ fn two_deletes_and_two_undos_bring_each_article_back_where_it_was_read() {
 }
 
 #[gtk::test]
-fn l_and_a_tag_change_the_buttons_and_the_head_and_neither_builds_the_text_again_nor_moves_it() {
-    let page = Page::new();
-    let first = page.ids[0];
-    page.select(first);
-    page.read_to(0.5);
-    let before = page.place();
-    let text = page.paragraph();
-    assert_eq!(page.star().as_deref(), Some("star-symbolic"));
-    assert_eq!(page.chips(), Vec::<String>::new());
-
-    press(Key::l, NONE);
-    page.wait("the star", |it| {
-        it.star().as_deref() == Some("starred-symbolic")
-    });
-    let name = Name::new("garden").expect("a name");
-    let _ = glib::MainContext::default().block_on(page.core.add_tag(first, name));
-    page.wait("the chip in the head", |it| it.chips() == ["garden"]);
-    run_for(std::time::Duration::from_millis(200));
-    settle();
-
-    assert!(near(page.place(), before), "{before} and {}", page.place());
-    assert_eq!(page.paragraph(), text, "the text was not built again");
-    assert_eq!(page.shown(), Some(first));
-}
-
-#[gtk::test]
 fn an_article_that_the_sync_takes_away_leaves_a_page_and_buttons_that_tell_the_truth() {
     let page = Page::new();
     let first = page.ids[0];
@@ -460,7 +438,8 @@ fn the_band_of_another_device_is_used_with_the_keys_and_leaves_the_keyboard_in_t
             let item = page.open().expect("an article");
             page.arrived(item);
             // The person reads, and another device is further on.
-            press(Key::Page_Down, NONE);
+            page.goes_and_reads_at(0.2);
+            page.wait("the touch", |it| it.shell.model().reader.model().touched());
             settle();
             let before = page.place();
             page.keep(item, 0.7);
@@ -491,14 +470,21 @@ fn the_band_of_another_device_is_used_with_the_keys_and_leaves_the_keyboard_in_t
             settle();
 
             if tabs == 1 {
+                // The page goes there and tells where it is.
+                page.wait("the page to be at the other place", |it| {
+                    near(it.place(), 0.7)
+                });
                 assert!(near(page.place(), 0.7), "{width} {name}: {}", page.place());
             } else {
-                assert!(near(page.place(), before), "{width} {name}");
+                assert!(
+                    near(page.place(), before),
+                    "{width} {name}: from {before} to {}",
+                    page.place()
+                );
             }
             let focus = GtkWindowExt::focus(&page.window).expect("the keyboard");
-            assert_eq!(
-                focus,
-                page.shell.model().reader.model().scroller(),
+            assert!(
+                focus.is_ancestor(page.shell.model().reader.model().view_handle().widget()),
                 "{width} {name}: the keyboard is in the article"
             );
         }

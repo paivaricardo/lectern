@@ -54,6 +54,10 @@ pub fn sentence(error: &FacadeError) -> String {
         FacadeError::Api(error) => api(error),
         FacadeError::Content(error) => content(error),
         FacadeError::Secret(error) => secret(*error),
+        // What the reader could not do has no sentence of its own yet: the
+        // reading screen words its own failures (TAR-090 and the tasks of
+        // wave 2), and until it does, this one is the nearest.
+        FacadeError::Reader(_) => gettext("The text could not be shown."),
     }
 }
 

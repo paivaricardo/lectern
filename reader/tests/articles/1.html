@@ -1,0 +1,20 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>A test article</title>
+<script>document.documentElement.setAttribute('data-script-ran', 'yes');</script>
+</head>
+<body>
+<article>
+<h1>A test article</h1>
+<p id="first">The first paragraph, with <a href="https://example.org/out">an outside link</a> and <a href="#second">an inside one</a>.</p>
+<p id="second" onclick="document.documentElement.setAttribute('data-handler-ran', 'yes')">The second paragraph.</p>
+<img src="lectern://image/0000" alt="not loaded">
+</article>
+</body>
+</html>

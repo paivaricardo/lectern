@@ -35,8 +35,12 @@ The manager states the model and the effort of every subagent it creates.
 - From `HANDOFF.md`, list the fronts and what each depends on.
 - Classify each one: **mechanical**, **common** or **critical**. Critical is what touches
   architecture, data, security or the visual identity.
-- Run in parallel only fronts that are really independent and change different files. Up to
-  10 executors at once, and fewer when the independence is not clear.
+- Run in parallel only fronts that are really independent and change different files. As
+  many executors at once as the machine holds (the owner, 2026-12-20; it was 10), and fewer
+  when the independence is not clear. Measure before adding more: `/proc/pressure/memory`
+  and `/proc/pressure/cpu`. Every
+  command that compiles waits in a queue with counted places and a floor of free memory, and
+  nobody builds in `/tmp`, which is memory (LIC-014).
 - One branch or worktree per front.
 - Show the owner the board (front, class, model and effort of each executor, dependencies)
   and **wait for the OK** before delegating.

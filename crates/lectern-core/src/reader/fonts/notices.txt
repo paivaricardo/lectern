@@ -1,0 +1,45 @@
+Lectern reads with seven fonts, which come with it as their authors made them:
+the files of the upstream releases, not changed, not cut into subsets and not
+converted. All seven are under the SIL Open Font License, Version 1.1, whose text
+is the file OFL-1.1.txt of this folder; each font's own copy, with its holder's
+line and its reserved names, is in the folder fonts/ beside it. The lines below
+are the copyright notices that the license asks to keep. The catalog that names
+the files and their sums is crates/lectern-core/src/reader/fonts/catalog.json.
+
+== Literata ==
+Version 3.103, from https://github.com/googlefonts/literata
+License: OFL-1.1 (fonts/Literata-OFL.txt)
+Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)
+
+== Source Serif 4 ==
+Version 4.005, from https://github.com/adobe-fonts/source-serif
+License: OFL-1.1 (fonts/SourceSerif4-OFL.txt)
+Copyright 2014-2023 Adobe (http://www.adobe.com/), with Reserved Font Name "Source"
+Note: the name is reserved, so the files are never a subset or a conversion
+
+== Newsreader ==
+Version 1.003, from https://github.com/productiontype/Newsreader
+License: OFL-1.1 (fonts/Newsreader-OFL.txt)
+Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
+
+== Charis ==
+Version 7.000, from https://github.com/silnrsi/font-charis
+License: OFL-1.1 (fonts/Charis-OFL.txt)
+Copyright (c) 1997-2025 SIL Global (https://www.sil.org/), with Reserved Font Names "Charis" and "SIL"
+Note: the names are reserved, so the files are never a subset or a conversion
+
+== Atkinson Hyperlegible Next ==
+Version 2.001, from https://github.com/googlefonts/atkinson-hyperlegible-next
+License: OFL-1.1 (fonts/AtkinsonHyperlegibleNext-OFL.txt)
+Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next)
+
+== Lexend ==
+Version 1.008, from https://github.com/googlefonts/lexend
+License: OFL-1.1 (fonts/Lexend-OFL.txt)
+Copyright 2018 The Lexend Project Authors (https://github.com/googlefonts/lexend), with Reserved Font Name "RevReading Lexend"
+Note: the name is reserved, so the file is never a subset or a conversion
+
+== Inter ==
+Version 4.1, from https://github.com/rsms/inter
+License: OFL-1.1 (fonts/Inter-OFL.txt)
+Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)

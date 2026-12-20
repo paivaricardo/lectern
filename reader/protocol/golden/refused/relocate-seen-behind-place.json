@@ -1,0 +1,18 @@
+{
+  "why": "`seen` is never behind `place`.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "relocate",
+    "visit": 3,
+    "place": 0.5,
+    "seen": 0.2,
+    "end_in_view": false,
+    "columns": 1
+  },
+  "refused": {
+    "error": "field",
+    "field": "seen",
+    "problem": "out-of-range"
+  }
+}

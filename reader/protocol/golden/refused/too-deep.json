@@ -1,0 +1,9 @@
+{
+  "why": "Brackets one deeper than the limit.",
+  "direction": "message",
+  "text": "{\"v\":1,\"type\":\"ready\",\"x\":[[[[[[1]]]]]]}",
+  "limit": "max_depth",
+  "refused": {
+    "error": "too-deep"
+  }
+}

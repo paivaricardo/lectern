@@ -1,0 +1,27 @@
+{
+  "why": "Digits of the id.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "open",
+    "visit": 3,
+    "address": "lectern://reader/article/1",
+    "dir": "ltr"
+  },
+  "fill": [
+    {
+      "path": [
+        "address"
+      ],
+      "prefix": "lectern://reader/article/",
+      "with": "7",
+      "length": "limit+1"
+    }
+  ],
+  "limit": "max_id_digits",
+  "refused": {
+    "error": "field",
+    "field": "address",
+    "problem": "too-long"
+  }
+}

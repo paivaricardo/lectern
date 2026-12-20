@@ -1,0 +1,21 @@
+<!-- SPDX-FileCopyrightText: 2026 Ricardo Paiva -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!doctype html>
+<!-- A page that asks for every kind of thing from everywhere: with the policy
+     of its answer, none of the outside addresses may load. -->
+<link rel="stylesheet" href="https://evil.test/a.css">
+<link rel="preload" href="http://evil.test/b.js" as="script">
+<link rel="dns-prefetch" href="http://secret-data.probe.invalid/">
+<script src="https://evil.test/a.js"></script>
+<script src="//evil.test/b.js"></script>
+<script>fetch("http://127.0.0.1:1/")</script>
+<img src="http://evil.test/a.png" srcset="https://evil.test/b.png 2x">
+<img src="data:image/png;base64,AAAA">
+<iframe src="https://evil.test/"></iframe>
+<object data="http://evil.test/o"></object>
+<embed src="http://evil.test/e">
+<form action="http://evil.test/post"></form>
+<base href="http://evil.test/">
+<meta http-equiv="refresh" content="0;url=https://evil.test/">
+<a href="ftp://evil.test/a">a</a>
+<video src="blob:lectern://reader/1"></video>

@@ -71,7 +71,7 @@ impl AppCore {
         )
         .await?;
         Ok(Testing {
-            core: Self::from_door(Arc::new(core)),
+            core: Self::from_core(core),
             fake,
             secrets,
         })

@@ -1,0 +1,28 @@
+{
+  "why": "One family.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "fonts-missing",
+    "visit": 3,
+    "families": [
+      "Charis"
+    ]
+  },
+  "fill": [
+    {
+      "path": [
+        "families",
+        0
+      ],
+      "with": "f",
+      "length": "limit+1"
+    }
+  ],
+  "limit": "max_family_chars",
+  "refused": {
+    "error": "field",
+    "field": "families",
+    "problem": "too-long"
+  }
+}

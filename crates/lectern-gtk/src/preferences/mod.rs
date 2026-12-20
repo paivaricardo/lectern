@@ -11,6 +11,9 @@
 //! closes, so that an attempt is given up and the token forgotten.
 
 pub mod accounts;
+pub mod custom_fonts;
+pub mod reading;
+pub mod web_search;
 
 use relm4::adw::prelude::*;
 use relm4::{
@@ -83,6 +86,7 @@ impl SimpleComponent for Preferences {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        let services = init.services.clone();
         let accounts = accounts::Accounts::builder()
             .launch(accounts::Init {
                 services: init.services,
@@ -94,6 +98,8 @@ impl SimpleComponent for Preferences {
         // The width is the default, 640.
         root.set_content_height(700);
         root.add(accounts.widget());
+        // The pages of Stage 4 come after Accounts, each by its own hook.
+        reading::attach(&root, &services);
         root.connect_closed({
             // By the channel: the dialog may outlive the component.
             let input = sender.input_sender().clone();
@@ -128,10 +134,12 @@ impl SimpleComponent for Preferences {
 impl Preferences {
     fn present(&mut self, page: Page, sender: &ComponentSender<Self>) {
         self.page = page;
-        // Only Accounts is built so far (Reading is Stage 4, the rest of
-        // General too): the other two open on the first page there is.
-        if page == Page::Accounts {
-            self.dialog.set_visible_page_name("accounts");
+        // Accounts and Reading are built so far (the rest of General is not):
+        // General opens on the first page there is.
+        match page {
+            Page::Accounts => self.dialog.set_visible_page_name("accounts"),
+            Page::Reading => self.dialog.set_visible_page_name("reading"),
+            Page::General => {}
         }
         self.accounts.emit(accounts::Input::Presenting);
         let _ = sender.output(Output::Present);

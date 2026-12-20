@@ -1,0 +1,74 @@
+---
+source: crates/lectern-core/src/reader/page/tests.rs
+expression: html
+---
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Notes on a small queue</title>
+</head>
+<body>
+<article class="reader">
+<header class="reader-head">
+<p class="reader-source" dir="auto"><span class="reader-tile tile-0" aria-hidden="true">E</span>example.org</p>
+<h1 class="reader-title" dir="auto">Notes on a small queue</h1>
+<div class="reader-byline">
+<span class="author" dir="auto">Sam Rivers</span>
+<span class="dim" dir="auto">March 12, 2026</span>
+<span class="dim" dir="auto">4 min read</span>
+<span class="chips"><span class="chip" dir="auto">data structures</span><span class="chip" dir="auto">queues</span><span class="chip" dir="auto">audio</span></span>
+</div>
+</header>
+<div class="reader-body">
+<h2 dir="auto" id="h-notes-on-a-small-queue">Notes on a small queue</h2>
+<p dir="auto">A queue is the humblest of data structures, and the one that explains the most about <em>waiting</em>. This
+article follows one from a counter to a kernel, with a detour through <del>guessing</del> measuring.<sup class="footnote-ref"><a href="#fn-1" id="fnref-1" role="doc-noteref">1</a></sup></p>
+<h2 dir="auto" id="h-why-a-ring">Why a ring</h2>
+<p dir="auto">A ring buffer of size <code>n</code> never moves its items: only two indexes move.<sup class="footnote-ref"><a href="#fn-2" id="fnref-2" role="doc-noteref">2</a></sup> The cost of a push or a pop
+is constant, which is what an audio callback wants. The index of the next write is</p>
+<div class="math-block"><math display="block"><msub><mi>w</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><mo symmetric="false" stretchy="false">(</mo><msub><mi>w</mi><mi>k</mi></msub><mo>+</mo><mn>1</mn><mo symmetric="false" stretchy="false">)</mo><mspace width="0.1667em"></mspace><mi>mod</mi><mo>⁡</mo><mspace width="0.1667em"></mspace><mi>n</mi></math></div>
+<p dir="auto">and the number of items is <math display="inline"><mi>w</mi><mo>−</mo><mi>r</mi><mspace width="1em"></mspace><mrow><mo symmetric="false" stretchy="false">(</mo><mi>mod</mi><mo>⁡</mo><mspace width="0.1667em"></mspace><mi>n</mi></mrow><mo symmetric="false" stretchy="false">)</mo></math>, which is the part that most first versions get wrong.</p>
+<pre tabindex="0" dir="ltr"><code class="language-python"><span class="hl-keyword">class</span> <span class="hl-type">Ring</span><span class="hl-punctuation">:</span>
+    <span class="hl-keyword">def</span> <span class="hl-function">__init__</span><span class="hl-punctuation">(</span><span class="hl-variable">self</span><span class="hl-punctuation">,</span> <span class="hl-variable">n</span><span class="hl-punctuation">):</span>
+        <span class="hl-keyword">self</span><span class="hl-punctuation">.</span>items <span class="hl-operator">=</span> <span class="hl-punctuation">[</span><span class="hl-constant">None</span><span class="hl-punctuation">]</span> <span class="hl-operator">*</span> n
+        <span class="hl-keyword">self</span><span class="hl-punctuation">.</span>read <span class="hl-operator">=</span> <span class="hl-keyword">self</span><span class="hl-punctuation">.</span>write <span class="hl-operator">=</span> <span class="hl-number">0</span>
+
+    <span class="hl-keyword">def</span> <span class="hl-function">push</span><span class="hl-punctuation">(</span><span class="hl-variable">self</span><span class="hl-punctuation">,</span> <span class="hl-variable">item</span><span class="hl-punctuation">):</span>  <span class="hl-comment"># raises if full
+</span>        <span class="hl-keyword">if</span> <span class="hl-punctuation">(</span><span class="hl-keyword">self</span><span class="hl-punctuation">.</span>write <span class="hl-operator">+</span> <span class="hl-number">1</span><span class="hl-punctuation">)</span> <span class="hl-operator">%</span> <span class="hl-function">len</span><span class="hl-punctuation">(</span><span class="hl-keyword">self</span><span class="hl-punctuation">.</span>items<span class="hl-punctuation">)</span> <span class="hl-operator">==</span> <span class="hl-keyword">self</span><span class="hl-punctuation">.</span>read<span class="hl-punctuation">:</span>
+            <span class="hl-keyword">raise</span> <span class="hl-type">OverflowError</span><span class="hl-punctuation">(</span><span class="hl-string">"full"</span><span class="hl-punctuation">)</span>
+        <span class="hl-keyword">self</span><span class="hl-punctuation">.</span>items<span class="hl-punctuation">[</span><span class="hl-keyword">self</span><span class="hl-punctuation">.</span>write<span class="hl-punctuation">]</span> <span class="hl-operator">=</span> item
+        <span class="hl-keyword">self</span><span class="hl-punctuation">.</span>write <span class="hl-operator">=</span> <span class="hl-punctuation">(</span><span class="hl-keyword">self</span><span class="hl-punctuation">.</span>write <span class="hl-operator">+</span> <span class="hl-number">1</span><span class="hl-punctuation">)</span> <span class="hl-operator">%</span> <span class="hl-function">len</span><span class="hl-punctuation">(</span><span class="hl-keyword">self</span><span class="hl-punctuation">.</span>items<span class="hl-punctuation">)</span>
+</code></pre>
+<h3 dir="auto" id="h-what-the-numbers-say">What the numbers say</h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead><tr><th dir="auto" scope="col">Queue</th><th dir="auto" scope="col">Push</th><th dir="auto" scope="col">Pop</th><th dir="auto" scope="col">Memory</th></tr></thead>
+<tbody>
+<tr><td dir="auto">Linked list</td><td dir="auto">O(1)</td><td dir="auto">O(1)</td><td dir="auto">n pointers</td></tr>
+<tr><td dir="auto">Ring buffer</td><td dir="auto">O(1)</td><td dir="auto">O(1)</td><td dir="auto">fixed</td></tr>
+<tr><td dir="auto">Two stacks</td><td dir="auto">O(1) amortised</td><td dir="auto">O(1) amortised</td><td dir="auto">2n</td></tr>
+</tbody></table></div>
+<p dir="auto"><img src="lectern://image/38b089e4cb7cf4c2653d7b5eaa4f640ea54e7e2c01720d4e8f552fe314e76fbe" alt="A ring with eight slots, three of them full" loading="lazy"></p>
+<p dir="auto">Read the <a href="https://example.org/queues/ring#slots" rel="noopener noreferrer" data-external>original post</a> or write to
+<a href="https://example.org/contact" rel="noopener noreferrer" data-external>https://example.org/contact</a> or to <a href="mailto:queues@example.org" rel="noopener noreferrer" data-external>mailto:queues@example.org</a>.</p>
+<ul>
+<li dir="auto">First, a counter.</li>
+<li dir="auto">Then a ring:<ul>
+<li dir="auto">with a fixed size;</li>
+<li dir="auto">with a power of two for a size.</li>
+</ul>
+</li>
+<li dir="auto">Last, a kernel.</li>
+</ul>
+</div>
+<section class="footnotes" role="doc-endnotes">
+<ol>
+<li id="fn-1"><p dir="auto">Measuring is the only way to know where a queue waits. <a class="footnote-backref" href="#fnref-1" role="doc-backlink">↩</a></p>
+</li>
+<li id="fn-2"><p dir="auto">This is the whole trick, and it is why the code above has no <code>pop</code>. <a class="footnote-backref" href="#fnref-2" role="doc-backlink">↩</a></p>
+</li>
+</ol>
+</section>
+</article>
+</body>
+</html>

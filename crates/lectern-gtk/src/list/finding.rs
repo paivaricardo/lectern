@@ -66,6 +66,9 @@ pub enum Message {
     Page(Ticket, usize, Result<Vec<Row>, FacadeError>),
     /// The answer about some results that changed.
     Rows(Question, Result<Vec<Row>, FacadeError>),
+    /// Whether the article that an undo brought back to the results is still in
+    /// the library, after news that it was deleted.
+    Returned(ItemId, Result<(), FacadeError>),
     /// The selection of the results may have changed.
     Chosen,
     /// Enter, or a click, on the result at this position.
@@ -120,6 +123,9 @@ pub(super) struct Found {
     /// What was deleted since the search: a page read before cannot bring it
     /// back.
     gone: BTreeSet<ItemId>,
+    /// The article that an undo brought back to these results: news that it
+    /// was deleted may be older than the undo, and the core says if it is.
+    returned: Option<ItemId>,
     /// Where the next page begins in the search.
     pub(super) next: usize,
     pub(super) total: usize,
@@ -488,6 +494,7 @@ impl List {
             Message::First(ticket, answer) => self.first_page(ticket, answer, sender),
             Message::Page(ticket, start, answer) => self.paged(ticket, start, answer, sender),
             Message::Rows(question, answer) => self.rows_answered(&question, answer, sender),
+            Message::Returned(item, answer) => self.returned(item, &answer, sender),
             Message::Chosen => self.result_chosen(sender),
             Message::Activate(position) => self.result_activated(position, sender),
             Message::More => {
@@ -631,6 +638,7 @@ impl List {
             held: rows,
             ids,
             gone: BTreeSet::new(),
+            returned: item,
             next: PAGE,
             total,
             lost: 0,
@@ -968,49 +976,93 @@ impl List {
                 }
             }
             Event::Articles(Articles::Removed { items }) => {
-                let leaves = self.finding.choice_leaves(items);
-                let heir = self.finding.heir(items);
-                let seen = self.finding.rows.selected_is_seen();
-                if leaves {
-                    self.finding.rows.save_focus(items);
+                // The article that an undo brought back stays until the core
+                // says that it is gone.
+                let returned = found.returned.filter(|item| items.contains(item));
+                if let Some(item) = returned {
+                    let answer = self.services.core.item(item);
+                    ask(sender, async move {
+                        Input::Finding(Message::Returned(item, answer.await.map(|_| ())))
+                    });
                 }
-                self.finding.refresh.removed(items);
-                let Some(found) = self.finding.found.as_mut() else {
-                    return;
-                };
-                let mut changes = Vec::new();
-                for item in items {
-                    found.gone.insert(*item);
-                    if found.ids.remove(item) {
-                        if let Some(at) = found.held.iter().position(|row| row.item.id == *item) {
-                            found.held.remove(at);
-                            found.lost += 1;
-                            changes.push(Change::Remove { at, item: *item });
-                        }
-                    }
-                }
-                self.finding.rows.apply_all(changes);
-                if leaves {
-                    match heir.and_then(|item| self.finding.position_of(item)) {
-                        Some(at) => self.finding.rows.select(at, seen),
-                        None => self.finding.rows.unselect(),
-                    }
-                    self.result_chosen(sender);
-                }
-                self.finding.sync();
-                // What the reader shows was deleted, and no result took its
-                // place.
-                if let Some(found) = self.finding.found.as_mut() {
-                    if found
-                        .told
-                        .take_if(|open| items.contains(&open.id))
-                        .is_some()
-                    {
-                        let _ = sender.output(Output::Selected(None));
-                    }
-                }
+                let items: Vec<ItemId> = items
+                    .iter()
+                    .copied()
+                    .filter(|item| Some(*item) != returned)
+                    .collect();
+                self.results_removed(&items, sender);
             }
             _ => {}
+        }
+    }
+
+    /// The core answered whether the article that an undo brought back is
+    /// there: if it is not, it was deleted again, and it goes.
+    fn returned(
+        &mut self,
+        item: ItemId,
+        answer: &Result<(), FacadeError>,
+        sender: &ComponentSender<Self>,
+    ) {
+        let Some(found) = self.finding.found.as_mut() else {
+            return;
+        };
+        if found.returned != Some(item) {
+            return;
+        }
+        // An answer that is not "it is here" is not a reason to keep what the
+        // news said was deleted.
+        if answer.is_err() {
+            found.returned = None;
+            self.results_removed(&[item], sender);
+        }
+    }
+
+    /// These articles were deleted: the results lose them, and the choice goes
+    /// to the next one when it was one of them.
+    fn results_removed(&mut self, items: &[ItemId], sender: &ComponentSender<Self>) {
+        if items.is_empty() {
+            return;
+        }
+        let leaves = self.finding.choice_leaves(items);
+        let heir = self.finding.heir(items);
+        let seen = self.finding.rows.selected_is_seen();
+        if leaves {
+            self.finding.rows.save_focus(items);
+        }
+        self.finding.refresh.removed(items);
+        let Some(found) = self.finding.found.as_mut() else {
+            return;
+        };
+        let mut changes = Vec::new();
+        for item in items {
+            found.gone.insert(*item);
+            if found.ids.remove(item) {
+                if let Some(at) = found.held.iter().position(|row| row.item.id == *item) {
+                    found.held.remove(at);
+                    found.lost += 1;
+                    changes.push(Change::Remove { at, item: *item });
+                }
+            }
+        }
+        self.finding.rows.apply_all(changes);
+        if leaves {
+            match heir.and_then(|item| self.finding.position_of(item)) {
+                Some(at) => self.finding.rows.select(at, seen),
+                None => self.finding.rows.unselect(),
+            }
+            self.result_chosen(sender);
+        }
+        self.finding.sync();
+        // What the reader shows was deleted, and no result took its place.
+        if let Some(found) = self.finding.found.as_mut() {
+            if found
+                .told
+                .take_if(|open| items.contains(&open.id))
+                .is_some()
+            {
+                let _ = sender.output(Output::Selected(None));
+            }
         }
     }
 
@@ -1111,11 +1163,13 @@ impl List {
 
     /// The search ended, and `read` is open: it stays.
     fn keep_reading(&mut self, read: OpenItem, sender: &ComponentSender<Self>) {
+        // What the section waited for is older than what the person opened.
+        self.wanted = None;
+        self.brought_back = None;
         if let Some(at) = self.position_of(read.id) {
             // One of the rows of the section: it is the chosen one now, and the
             // window is told only of what changed in it.
             self.finding.guest = None;
-            self.wanted = None;
             self.reported = Some(read.id);
             self.listing.select(Some(read.id));
             self.open = self.open_item(read.id);

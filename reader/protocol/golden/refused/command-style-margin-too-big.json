@@ -1,0 +1,23 @@
+{
+  "why": "The margin of the style.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "style",
+    "css": "",
+    "attrs": {
+      "layout": "two",
+      "background": "sepia",
+      "theme": "light",
+      "indent": false,
+      "margin": 201,
+      "column_width": 65
+    }
+  },
+  "limit": "max_margin",
+  "refused": {
+    "error": "field",
+    "field": "margin",
+    "problem": "out-of-range"
+  }
+}

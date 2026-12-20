@@ -12,6 +12,7 @@ crates/lectern-gtk/src/main.rs
 crates/lectern-gtk/src/actions/catalog.rs
 crates/lectern-gtk/src/actions/mod.rs
 crates/lectern-gtk/src/actions/more.rs
+crates/lectern-gtk/src/actions/reader.rs
 crates/lectern-gtk/src/article/bridge.rs
 crates/lectern-gtk/src/article/renderer.rs
 crates/lectern-gtk/src/core/words.rs
@@ -28,10 +29,19 @@ crates/lectern-gtk/src/list/search.rs
 crates/lectern-gtk/src/preferences/mod.rs
 crates/lectern-gtk/src/preferences/accounts/mod.rs
 crates/lectern-gtk/src/preferences/accounts/shape.rs
+crates/lectern-gtk/src/preferences/custom_fonts.rs
+crates/lectern-gtk/src/preferences/reading/mod.rs
+crates/lectern-gtk/src/preferences/reading/shape.rs
+crates/lectern-gtk/src/preferences/web_search.rs
 crates/lectern-gtk/src/reader/head.rs
 crates/lectern-gtk/src/reader/line.rs
 crates/lectern-gtk/src/reader/mod.rs
 crates/lectern-gtk/src/reader/states.rs
+crates/lectern-gtk/src/reading/layout_pages.rs
+crates/lectern-gtk/src/reading/popover.rs
+crates/lectern-gtk/src/reading/font_actions.rs
+crates/lectern-gtk/src/reading/fonts_page.rs
+crates/lectern-gtk/src/webview/view.rs
 crates/lectern-gtk/src/save/mod.rs
 crates/lectern-gtk/src/save/notices.rs
 crates/lectern-gtk/src/sections/coming.rs

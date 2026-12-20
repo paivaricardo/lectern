@@ -1,0 +1,17 @@
+{
+  "why": "A visit outside 1 to 2^53 - 1.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "fonts-missing",
+    "visit": 0,
+    "families": [
+      "a"
+    ]
+  },
+  "refused": {
+    "error": "field",
+    "field": "visit",
+    "problem": "out-of-range"
+  }
+}

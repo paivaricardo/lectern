@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "type": "selection",
+  "visit": 3,
+  "text": "The first fifty thousand characters of a very long selection",
+  "rects": [
+    {
+      "x": 24,
+      "y": 40,
+      "width": 512,
+      "height": 28.8
+    }
+  ],
+  "collapsed": false,
+  "truncated": true
+}

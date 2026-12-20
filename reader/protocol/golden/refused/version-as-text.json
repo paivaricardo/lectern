@@ -1,0 +1,11 @@
+{
+  "why": "A `v` that is not an integer.",
+  "direction": "message",
+  "input": {
+    "v": "1",
+    "type": "ready"
+  },
+  "refused": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "why": "`columns` is required.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "relocate",
+    "visit": 3,
+    "place": 0.1,
+    "seen": 0.2,
+    "end_in_view": false
+  },
+  "refused": {
+    "error": "malformed"
+  }
+}

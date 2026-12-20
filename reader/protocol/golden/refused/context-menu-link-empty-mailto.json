@@ -1,0 +1,18 @@
+{
+  "why": "Only http, https and mailto open.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "context-menu",
+    "visit": 3,
+    "x": 1,
+    "y": 2,
+    "on_selection": false,
+    "link": "mailto:"
+  },
+  "refused": {
+    "error": "field",
+    "field": "link",
+    "problem": "invalid"
+  }
+}

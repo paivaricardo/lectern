@@ -1,0 +1,38 @@
+% SPDX-FileCopyrightText: 2026 Ricardo Paiva
+% SPDX-License-Identifier: GPL-3.0-or-later
+% The 34 good formulas written for TAR-083 (plans/TAR-083.md, appendix C, probe-math).
+% One formula a line; the lines that start with % are comments. The marker \u{0} is a NUL and \u{c} a form feed, which the test puts back.
+\frac{a}{b}+\sqrt{x^2+1}=\begin{pmatrix}1&2\\3&4\end{pmatrix}
+\sum_{i=1}^{n} i = \frac{n(n+1)}{2}
+\int_0^\infty e^{-x^2}\,dx=\frac{\sqrt{\pi}}{2}
+\lim_{x\to 0}\frac{\sin x}{x}=1
+\text{if } x>0 \text{ then } y<1 \text{ and } a \& b
+\left(\frac{a}{b}\right)^{2} + \big( x \big) + \Bigg[ y \Bigg]
+\begin{cases} x & x>0 \\ -x & x\le 0 \end{cases}
+\begin{aligned} a&=b \\[2ex] c&=d \end{aligned}
+\mathbb{R}\ni\mathbf{v}, \mathrm{d}x, \operatorname{lcm}(a,b), \mathcal{L}
+\color{red}x + \textcolor{blue}{y} + \hspace{1em} z \quad w \, v
+\overline{x}+\hat{x}+\vec{v}+\binom{n}{k}+\sqrt[3]{x}+\not= + x_1^2 + \underbrace{a+b}_{n}
+\begin{array}{c|cc} 1 & 2 & 3 \\ \hline 4 & 5 & 6 \end{array} \quad \det\begin{vmatrix}a&b\\c&d\end{vmatrix}
+E=mc^2
+a < b > c
+\forall x \in \mathbb{N}
+\nabla\cdot\vec{E}=\frac{\rho}{\epsilon_0}
+\prod_{k=1}^n k = n!
+\mathrm{H_2O}
+\text{plain words with spaces}
+\text{ leading and trailing }
+x \xrightarrow{f} y
+\bigcup_{i} A_i
+\operatorname*{argmax}_x f(x)
+\mathbf{A}^{-1}
+\pmod{n}
+\left\{ x \,\middle|\, x>0 \right\}
+\rule{1em}{2pt}
+\fbox{x}
+\mathbin{+}
+\dots
+\ldots
+\cdots
+\displaystyle\sum_{i} x_i
+\scriptstyle x

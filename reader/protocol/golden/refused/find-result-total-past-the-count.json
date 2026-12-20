@@ -1,0 +1,18 @@
+{
+  "why": "The count stops at the limit.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "find-result",
+    "visit": 3,
+    "id": 1,
+    "index": 0,
+    "total": 10001
+  },
+  "limit": "max_matches",
+  "refused": {
+    "error": "field",
+    "field": "total",
+    "problem": "out-of-range"
+  }
+}

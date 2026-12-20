@@ -1,0 +1,26 @@
+{
+  "why": "What is searched for.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "find",
+    "id": 1,
+    "query": "a",
+    "step": "first"
+  },
+  "fill": [
+    {
+      "path": [
+        "query"
+      ],
+      "with": "q",
+      "length": "limit+1"
+    }
+  ],
+  "limit": "max_query_chars",
+  "refused": {
+    "error": "field",
+    "field": "query",
+    "problem": "too-long"
+  }
+}

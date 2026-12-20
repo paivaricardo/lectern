@@ -1,0 +1,12 @@
+{
+  "why": "A field that is missing.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "fonts-missing",
+    "visit": 3
+  },
+  "refused": {
+    "error": "malformed"
+  }
+}

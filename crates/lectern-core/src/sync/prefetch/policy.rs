@@ -102,6 +102,7 @@ pub(super) fn kind(error: &ContentError) -> Kind {
     match error {
         ContentError::NotWebAddress
         | ContentError::TooLarge { .. }
+        | ContentError::TooManyPixels { .. }
         | ContentError::TooManyElements { .. }
         | ContentError::Status(404 | 410) => Kind::Never,
         ContentError::NotHtml(_)
@@ -277,6 +278,7 @@ mod tests {
                 limit: 1,
                 announced: None,
             },
+            ContentError::TooManyPixels { limit: 1 },
             ContentError::TooManyElements { limit: 1 },
             ContentError::Status(404),
             ContentError::Status(410),

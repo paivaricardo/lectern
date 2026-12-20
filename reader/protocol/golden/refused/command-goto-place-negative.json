@@ -1,0 +1,16 @@
+{
+  "why": "A place is a fraction.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "goto",
+    "to": {
+      "place": -0.5
+    }
+  },
+  "refused": {
+    "error": "field",
+    "field": "to",
+    "problem": "out-of-range"
+  }
+}

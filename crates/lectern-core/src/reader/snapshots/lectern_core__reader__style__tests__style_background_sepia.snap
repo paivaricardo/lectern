@@ -1,0 +1,85 @@
+---
+source: crates/lectern-core/src/reader/style.rs
+expression: "format!(\"{:?}\\n\\n{}\", styles.attrs, styles.css)"
+---
+PageAttrs { layout: Scrolled, background: Sepia, theme: Light, indent: false, margin: 48, column_width: 75 }
+
+@font-face {
+  font-family: "Literata";
+  src: url("lectern://fonts/Literata-VF.ttf") format("truetype");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("lectern://fonts/Literata-Italic-VF.ttf") format("truetype");
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Charis";
+  src: url("lectern://fonts/Charis-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Charis";
+  src: url("lectern://fonts/Charis-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Charis";
+  src: url("lectern://fonts/Charis-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Charis";
+  src: url("lectern://fonts/Charis-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Charis";
+  src: url("lectern://fonts/Charis-BoldItalic.ttf") format("truetype");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vollkorn";
+  src: url("lectern://fonts/9f2c.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fira Code";
+  src: url("lectern://fonts/77ab.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --reader-font-family: "Vollkorn", "Literata", "Noto Serif", Georgia, serif;
+  --reader-heading-font-family: "Charis", "Charis SIL", "Noto Serif", Georgia, serif;
+  --reader-code-font-family: "Fira Code", monospace;
+  --reader-font-size: 21.6px;
+  --reader-line-height: 1.8;
+  --reader-paragraph-spacing: 0.5;
+  --reader-word-spacing: 0.025em;
+  --reader-letter-spacing: 0.02em;
+  --reader-column-width: 75;
+  --reader-margin: 48px;
+  --reader-text-align: justify;
+  --reader-hyphens: manual;
+  --reader-wrap: wrap;
+  --reader-weight: 400;
+}

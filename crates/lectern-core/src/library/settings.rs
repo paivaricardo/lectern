@@ -69,10 +69,17 @@ pub struct Setting<T> {
 }
 
 impl<T> Setting<T> {
-    /// Private: every key is declared in this file, side by side, so that no
-    /// two are equal.
-    const fn new(key: &'static str, default: fn() -> T) -> Self {
+    /// A setting's declaration: its key and its default. The keys are
+    /// declared in constants side by side, so that no two are equal; the
+    /// reader's (`reader/settings.rs`) are checked against this file's by a
+    /// test there.
+    pub(crate) const fn new(key: &'static str, default: fn() -> T) -> Self {
         Self { key, default }
+    }
+
+    /// The key in the `settings` table.
+    pub const fn key(&self) -> &'static str {
+        self.key
     }
 }
 

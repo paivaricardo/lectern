@@ -48,7 +48,7 @@ pub fn clock() -> Duration {
 /// while the monotonic clock stays.
 pub fn wall() -> Timestamp {
     #[cfg(test)]
-    return Timestamp::now() + SLEPT.get();
+    return HELD.get().unwrap_or_else(Timestamp::now) + SLEPT.get();
     #[cfg(not(test))]
     Timestamp::now()
 }
@@ -58,6 +58,16 @@ thread_local! {
     static SLEPT: std::cell::Cell<jiff::SignedDuration> = const {
         std::cell::Cell::new(jiff::SignedDuration::ZERO)
     };
+    static HELD: std::cell::Cell<Option<Timestamp>> = const { std::cell::Cell::new(None) };
+}
+
+/// The time of day stops, for a test, at the moment of the call: it moves only
+/// when the test says so ([`sleep`]). A test that counts the seconds that an
+/// age has left would otherwise lose them to a machine that is slow to open
+/// its window.
+#[cfg(test)]
+pub fn hold_the_clock() {
+    HELD.set(Some(Timestamp::now()));
 }
 
 /// The machine slept for `time`, for a test.

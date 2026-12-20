@@ -17,7 +17,10 @@ use relm4::gtk::prelude::*;
 use super::*;
 use crate::article::pictures::tests::{png_that_says, Folder};
 use crate::article::renderer;
-use crate::testing::display::{resize, run_for, start_application, wait_for_frames, wait_until};
+use crate::testing::display::{
+    process_time, resize, run_for, start_application, wait_for_frames, wait_until,
+    wait_while_it_works,
+};
 use crate::testing::fixture::{Fixture, Notices};
 use crate::testing::scripted::Script;
 use crate::testing::widget_inspection::{find_all_descendants_by_type, find_descendant_by_type};
@@ -117,14 +120,16 @@ impl Bench {
         wait_for_frames(&self.window, 2);
     }
 
+    fn built(&self) -> bool {
+        self.tester
+            .model()
+            .session
+            .as_ref()
+            .is_some_and(|session| session.built)
+    }
+
     fn wait_built(&self) {
-        wait_until("the text to be built", || {
-            self.tester
-                .model()
-                .session
-                .as_ref()
-                .is_some_and(|session| session.built)
-        });
+        wait_until("the text to be built", || self.built());
         wait_for_frames(&self.window, 2);
     }
 
@@ -150,6 +155,26 @@ impl Bench {
             out.push(output);
         }
         out
+    }
+
+    /// The person scrolls to the place that is the `parts`th of the height of
+    /// the text, once the view knows how high it is: the size is known after a
+    /// frame, and a slow machine may need more of them than the test waits.
+    fn scroll_to_part(&self, parts: f64) {
+        let adjustment = self.adjustment();
+        // Its height is the same in two frames that follow each other: the
+        // labels are laid out as they are drawn, and a place that is a part
+        // of a height that is still growing is not the place that it seems.
+        let mut last = -1.0;
+        for _ in 0..200 {
+            wait_for_frames(&self.window, 2);
+            let now = adjustment.upper();
+            if now > adjustment.page_size() && (now - last).abs() < 0.5 {
+                break;
+            }
+            last = now;
+        }
+        self.scroll_to(adjustment.upper() / parts);
     }
 
     /// The person scrolls: what the wheel does, which the bridge hears as the
@@ -719,7 +744,11 @@ fn a_megabyte_of_text_is_built_in_turns_and_all_of_it_is_there() {
         counted.set(counted.get() + 1);
         gtk::glib::ControlFlow::Continue
     });
-    bench.wait_built();
+    // It is 8 seconds of processor time in a debug build, and a slow machine
+    // that runs other tests meanwhile gives it much longer: it is waited for
+    // while the process works.
+    wait_while_it_works("the text to be built", || bench.built());
+    wait_for_frames(&bench.window, 2);
     timer.remove();
 
     let ticks = bench.tester.model().session.as_ref().map_or(0, |s| s.ticks);
@@ -752,7 +781,7 @@ fn five_megabytes_in_any_shape_start_to_show_at_once_stay_alive_and_can_be_left(
     ];
     for (name, article) in shapes {
         let bench = bench();
-        let started = std::time::Instant::now();
+        let (started, cpu) = (std::time::Instant::now(), process_time());
         bench.tester.send_input(Input::Show {
             item: ItemId(1),
             document: text(&article),
@@ -765,7 +794,9 @@ fn five_megabytes_in_any_shape_start_to_show_at_once_stay_alive_and_can_be_left(
             gtk::glib::ControlFlow::Continue
         });
 
-        wait_until("the first labels", || bench.labels().len() > 5);
+        // The text of five megabytes is read before the first label: on a
+        // slow machine, that takes the time that the others leave it.
+        wait_while_it_works("the first labels", || bench.labels().len() > 5);
         assert!(
             bench
                 .labels()
@@ -779,7 +810,12 @@ fn five_megabytes_in_any_shape_start_to_show_at_once_stay_alive_and_can_be_left(
         bench.show("Next.", None);
         timer.remove();
         assert_eq!(bench.texts(), ["Next."], "{name}");
-        assert!(started.elapsed() < Duration::from_secs(60), "{name}");
+        // The work that it took, and not the time that a slow machine gave it.
+        let spent = match (cpu, process_time()) {
+            (Some(before), Some(after)) => after.saturating_sub(before),
+            _ => started.elapsed(),
+        };
+        assert!(spent < Duration::from_secs(60), "{name}: {spent:?}");
     }
 }
 
@@ -920,7 +956,7 @@ fn what_is_pending_goes_out_at_once_when_the_article_is_cleared() {
     set_timing(60_000, 100_000);
     let bench = bench();
     bench.show(&long_article(200), None);
-    bench.scroll_to(bench.adjustment().upper() / 3.0);
+    bench.scroll_to_part(3.0);
     assert!(positions(bench.outputs()).is_empty());
 
     bench.tester.send_input(Input::Clear);
@@ -934,7 +970,7 @@ fn what_is_pending_goes_out_at_once_when_another_article_opens_and_is_not_said_t
     set_timing(60_000, 100_000);
     let bench = bench();
     bench.show(&long_article(200), None);
-    bench.scroll_to(bench.adjustment().upper() / 3.0);
+    bench.scroll_to_part(3.0);
 
     bench.show("Another one.", None);
 
@@ -963,11 +999,11 @@ fn what_the_person_got_to_in_one_article_is_said_for_its_item_and_never_for_the_
     set_timing(60_000, 100_000);
     let bench = bench();
     bench.show_item(ItemId(1), &long_article(200), None);
-    bench.scroll_to(bench.adjustment().upper() / 3.0);
+    bench.scroll_to_part(3.0);
 
     // The second opens with the first one's debounce pending.
     bench.show_item(ItemId(2), &long_article(200), None);
-    bench.scroll_to(bench.adjustment().upper() / 2.0);
+    bench.scroll_to_part(2.0);
     // The window then clears it, and the pending one goes out for the second.
     bench.tester.send_input(Input::Clear);
     bench.tester.process_events();
@@ -986,7 +1022,7 @@ fn the_window_that_closes_says_the_pending_position_for_the_item_on_show() {
     let bench = bench();
     bench.show_item(ItemId(1), &long_article(200), None);
     bench.show_item(ItemId(2), &long_article(200), None);
-    bench.scroll_to(bench.adjustment().upper() / 4.0);
+    bench.scroll_to_part(4.0);
 
     bench.window.set_visible(false);
     bench.tester.process_events();
@@ -1001,7 +1037,7 @@ fn nothing_is_said_after_clear_for_an_item_that_is_gone() {
     set_timing(60_000, 100_000);
     let bench = bench();
     bench.show_item(ItemId(1), &long_article(200), None);
-    bench.scroll_to(bench.adjustment().upper() / 3.0);
+    bench.scroll_to_part(3.0);
     bench.tester.send_input(Input::Clear);
     bench.tester.process_events();
     assert_eq!(said_for(bench.outputs()).len(), 1);
@@ -1017,7 +1053,7 @@ fn what_is_pending_goes_out_when_the_pane_leaves_the_screen() {
     set_timing(60_000, 100_000);
     let bench = bench();
     bench.show(&long_article(200), None);
-    bench.scroll_to(bench.adjustment().upper() / 3.0);
+    bench.scroll_to_part(3.0);
     assert!(positions(bench.outputs()).is_empty());
 
     bench.window.set_visible(false);
@@ -1034,7 +1070,7 @@ fn what_is_pending_is_the_place_of_the_person_and_not_of_a_text_that_is_changing
     let bench = bench();
     bench.show(&long_article(200), None);
     let adjustment = bench.adjustment();
-    bench.scroll_to(adjustment.upper() / 2.0);
+    bench.scroll_to_part(2.0);
     let place = adjustment.value() / adjustment.upper();
 
     adjustment.set_upper(adjustment.upper() * 2.0);
@@ -1166,15 +1202,25 @@ fn opening_and_leaving_ten_times_does_not_wear_the_place_away() {
 
 #[gtk::test]
 fn a_short_article_left_alone_in_the_middle_does_not_run_to_its_end() {
-    set_timing(20, 150);
+    // The end of the text is in view, for the moments that the machine takes
+    // to lay it out and to go to the place: it may be a second on a slow one,
+    // and the real wait is five. The test does not let the wait run by itself;
+    // when the view is at the place, it is the end that is due, as if the wait
+    // were over, and the bridge says whether it counted.
+    set_timing(20, 100_000);
     let bench = bench();
     let adjustment = bench.adjustment();
 
     for place in [0.25, 0.4, 0.5] {
         bench.show(&long_article(15), Some(place));
-        run_for(Duration::from_millis(500));
-        let off = adjustment.value() - place * adjustment.upper();
-        assert!(off.abs() < 1.0, "{off} px off at {place}");
+        wait_until("the view at the place", || {
+            (adjustment.value() - place * adjustment.upper()).abs() < 1.0
+        });
+        bench.tester.process_events();
+        set_timing(20, 0);
+        bench.tester.send_input(Input::Tick(Wait::End));
+        bench.tester.process_events();
+        set_timing(20, 100_000);
         let said = positions(bench.outputs());
         assert!(said.is_empty(), "nobody read it: {said:?}");
     }
@@ -1239,25 +1285,34 @@ fn a_place_that_is_not_a_fraction_is_taken_as_none() {
 
 #[gtk::test]
 fn the_end_in_view_for_a_while_is_finished_and_going_back_lowers_it() {
-    set_timing(30, 150);
+    // The wait at the end is the test's: it does not come by itself (a slow
+    // machine can take longer than any wait of a test between the two steps),
+    // and the test says when it is over.
+    set_timing(30, 100_000);
     let bench = bench();
     bench.show(&long_article(60), None);
     let adjustment = bench.adjustment();
 
     bench.scroll_to(adjustment.upper() - adjustment.page_size());
-    run_for(Duration::from_millis(100));
-    let early = positions(bench.outputs());
+    let mut early = Vec::new();
+    wait_until("the position of the end", || {
+        early.extend(positions(bench.outputs()));
+        !early.is_empty()
+    });
     assert_eq!(early.len(), 1, "{early:?}");
     assert!(early[0].1 <= 0.99 + 1e-9, "not finished yet: {early:?}");
 
-    run_for(Duration::from_millis(400));
+    // The end has been in view for the whole wait.
+    set_timing(30, 0);
+    bench.tester.send_input(Input::Tick(Wait::End));
     assert_eq!(
         positions(bench.outputs()),
         [(1.0, 1.0)],
         "finished: sends 1 and 1"
     );
+    set_timing(30, 100_000);
 
-    bench.scroll_to(adjustment.upper() / 2.0);
+    bench.scroll_to_part(2.0);
     run_for(Duration::from_millis(300));
     let back = positions(bench.outputs());
     assert_eq!(back.len(), 1);
@@ -1684,7 +1739,7 @@ fn shift_and_space_go_back_a_page_less_two_lines() {
     let bench = bench();
     bench.show(&long_article(80), None);
     let adjustment = bench.adjustment();
-    bench.scroll_to(adjustment.upper() / 2.0);
+    bench.scroll_to_part(2.0);
     let before = adjustment.value();
 
     let handled = space_key(
@@ -1728,7 +1783,7 @@ fn page_down_at_the_end_finishes_and_before_the_end_does_not() {
     let bench = bench();
     bench.show(&long_article(80), None);
     let adjustment = bench.adjustment();
-    bench.scroll_to(adjustment.upper() / 2.0);
+    bench.scroll_to_part(2.0);
     let _ = bench.outputs();
 
     let handled = space_key(
@@ -1818,11 +1873,10 @@ fn an_article_that_was_finished_does_not_say_so_again_and_says_it_when_read_back
     set_timing(20, 100);
     let bench = bench();
     bench.show(&long_article(60), Some(1.0));
-    let adjustment = bench.adjustment();
     run_for(Duration::from_millis(400));
     assert!(bench.outputs().is_empty(), "the core knows it");
 
-    bench.scroll_to(adjustment.upper() / 3.0);
+    bench.scroll_to_part(3.0);
     run_for(Duration::from_millis(200));
 
     let said = positions(bench.outputs());

@@ -649,6 +649,14 @@ pub fn install_accels(app: &impl IsA<gtk::Application>) {
             .collect();
         app.set_accels_for_action(&def.id.detailed_name(), &accels);
     }
+    // The text size of the reader: its actions are the popover's, on the window.
+    for id in [
+        super::reader::Id::LargerText,
+        super::reader::Id::SmallerText,
+        super::reader::Id::ResetTextSize,
+    ] {
+        app.set_accels_for_action(&id.detailed_name(), id.def().keys);
+    }
 }
 
 /// The name of the controller of the typed keys.
@@ -676,11 +684,7 @@ pub fn typed_keys(down: &Rc<KeyDown>) -> gtk::ShortcutController {
             let name = id.detailed_name();
             let down = Rc::clone(down);
             let action = gtk::CallbackAction::new(move |window, _| {
-                let focus = window
-                    .root()
-                    .and_then(|root| root.focus())
-                    .filter(|_| window.is::<gtk::Window>());
-                if !focus.is_none_or(|focus| typed_key_may_act(id, &focus)) {
+                if !a_typed_key_may_act(window, |focus| typed_key_may_act(id, focus)) {
                     return glib::Propagation::Proceed;
                 }
                 if down.repeats.get() && id.once_a_press() {
@@ -695,7 +699,38 @@ pub fn typed_keys(down: &Rc<KeyDown>) -> gtk::ShortcutController {
             controller.add_shortcut(gtk::Shortcut::new(Some(trigger), Some(action)));
         }
     }
+    // Reading Settings (R), which the popover installs on the window.
+    let settings = super::reader::Id::ReadingSettings;
+    let action = gtk::CallbackAction::new(move |window, _| {
+        if a_typed_key_may_act(window, typed_keys_may_act)
+            && window
+                .activate_action(&settings.detailed_name(), None)
+                .is_ok()
+        {
+            glib::Propagation::Stop
+        } else {
+            glib::Propagation::Proceed
+        }
+    });
+    let trigger = gtk::ShortcutTrigger::parse_string(settings.def().keys[0]);
+    controller.add_shortcut(gtk::Shortcut::new(trigger, Some(action)));
     controller
+}
+
+/// Whether a typed key that reached `window` may act: never with a dialog over
+/// the window, since the typed keys are the list's and the article's, and least
+/// of all when the focus is nowhere; else as `may_act` says of the focus.
+fn a_typed_key_may_act(window: &gtk::Widget, may_act: impl Fn(&gtk::Widget) -> bool) -> bool {
+    let focus = window
+        .root()
+        .and_then(|root| root.focus())
+        .filter(|_| window.is::<gtk::Window>());
+    let over_a_dialog = window
+        .downcast_ref::<adw::ApplicationWindow>()
+        .is_some_and(|window| {
+            adw::prelude::AdwApplicationWindowExt::visible_dialog(window).is_some()
+        });
+    !over_a_dialog && focus.is_none_or(|focus| may_act(&focus))
 }
 
 /// Whether a typed key may act while `focus` has the focus: not in a popover

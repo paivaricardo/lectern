@@ -71,6 +71,7 @@ impl Phone {
     }
 
     /// This window wrote `place`.
+    #[cfg(test)]
     pub fn wrote(&mut self, place: f64) {
         self.known = place;
     }

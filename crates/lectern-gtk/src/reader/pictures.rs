@@ -2,171 +2,139 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The pictures of the page of the article, to put beside the approved ones in
-//! `design/screenshots/shell/` and `design/screenshots/reader/`. They go to
-//! `_build/pictures/` and not into git.
+//! `design/screenshots/reader/`. They go to `_build/pictures/` and not into git.
+//! The page is the real WebKit with the real shell, on the real core with a
+//! library in memory.
 
-use std::time::Duration;
-
-use lectern_core::facade::row::ArticleText;
+use lectern_core::facade::answer::Saved;
+use lectern_core::facade::input::Document;
+use lectern_core::reader::settings::Background;
+use lectern_core::reader::style::Theme;
 use relm4::gtk;
 
-use super::tests::{bare_row, long_markdown, open_item, text_of, Bench};
-use super::{Input, Layout};
-use crate::testing::display::{run_for, wait_for_frames, Look};
-use crate::testing::fixture::{sample, Fixture};
-use crate::testing::picture::{self, SHOTS};
+use super::tests::{open_id, Bench};
+use super::Input;
+use crate::contract::Layout;
+use crate::testing::display::{run_for, wait_for_frames, wait_until, Look};
+use crate::testing::fixture::Fixture;
+use crate::testing::picture::{self, NARROW, WIDE};
 
-/// Takes the page at the three sizes, in both looks.
+/// An article with headings, a formula, code, a table, footnotes and a picture:
+/// the one that the page of the core is proved on.
+const SPECIMEN: &str = include_str!("../../../lectern-core/src/reader/fixtures/page/article-en.md");
+
+/// The reader on a library that holds the specimen, and the article open.
+fn specimen() -> Bench {
+    let fixture = Fixture::new();
+    let core = fixture.core();
+    let document = Document::new("specimen.md", SPECIMEN.as_bytes()).expect("a document");
+    let Ok(Saved::New { item, .. }) = fixture.run(core.upload(document)) else {
+        panic!("the document was not saved");
+    };
+    let bench = Bench::over_real(fixture);
+    bench.open(open_id(item));
+    let waited = std::time::Instant::now();
+    while waited.elapsed() < std::time::Duration::from_secs(15)
+        && bench.tester.model().place().is_none()
+    {
+        crate::testing::display::run_for(std::time::Duration::from_millis(100));
+        bench.tester.process_events();
+    }
+    bench.wait_for_the_article();
+    bench
+}
+
+/// Changes the background and waits for the page to be given the new style.
+fn background(bench: &Bench, background: Background) {
+    let core = bench.tester.model().services.core.clone();
+    bench
+        .fixture
+        .run(lectern_core::facade::ReaderDoor::change_reader_settings(
+            &core,
+            Box::new(move |settings| settings.background = background),
+        ))
+        .expect("the settings");
+    wait_until("the page to have the new background", || {
+        bench.tester.process_events();
+        bench
+            .tester
+            .model()
+            .style_attrs()
+            .is_some_and(|attrs| attrs.background == background)
+    });
+}
+
+/// Takes the page at the wide and the narrow sizes, in both looks.
 fn photograph(bench: &Bench, name: &str) {
-    for shot in SHOTS {
+    photograph_in(bench, name, &[WIDE, NARROW]);
+}
+
+fn photograph_in(bench: &Bench, name: &str, shots: &[picture::Shot]) {
+    for &shot in shots {
         bench.tester.send_input(Input::Layout(if shot.width < 700 {
             Layout::Pages
         } else {
             Layout::Split
         }));
         for look in [Look::Light, Look::Dark] {
+            look.apply();
+            let dark = look == Look::Dark;
+            // A background that the person chose does not follow the system.
+            wait_until("the page to follow the colours of the system", || {
+                bench.tester.process_events();
+                bench.tester.model().style_attrs().is_some_and(|attrs| {
+                    attrs.background != Background::System || (attrs.theme == Theme::Dark) == dark
+                })
+            });
+            // The page repaints after the sheet is applied: a few frames.
+            wait_for_frames(&bench.window, 12);
             picture::photograph(&bench.window, shot, look, name);
         }
     }
 }
 
-fn article() -> (Bench, lectern_core::facade::row::Row) {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    (Bench::new(fixture), row)
-}
-
-#[gtk::test]
-fn nothing_open_in_pictures() {
-    let bench = Bench::new(Fixture::with_library());
-    photograph(&bench, "reader-nothing");
-}
-
-#[gtk::test]
-fn the_article_in_pictures() {
-    let (bench, row) = article();
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-    photograph(&bench, "reader-article");
-}
-
-#[gtk::test]
-fn the_article_with_a_description_in_pictures() {
-    let (bench, row) = article();
-    {
-        let mut world = bench.script.world.lock().expect("a lock");
-        let row = world
-            .iter_mut()
-            .find(|each| each.item.id == row.item.id)
-            .expect("the article");
-        row.item.description = Some(
-            "Long before screens, readers built furniture to hold a text still. What the humble \
-             lectern teaches about attention."
-                .to_owned(),
-        );
-    }
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-    photograph(&bench, "reader-article-description");
-}
-
-#[gtk::test]
-fn the_article_read_halfway_in_pictures() {
-    let (bench, row) = article();
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-    bench.read_to(0.4);
-    wait_for_frames(&bench.window, 2);
-    photograph(&bench, "reader-article-scrolled");
-}
-
-#[gtk::test]
-fn a_head_with_less_in_pictures() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::DOCUMENT);
-    let bench = Bench::new(fixture);
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-    photograph(&bench, "reader-article-document");
-    let _ = bare_row();
-}
-
-#[gtk::test]
-fn the_article_not_downloaded_in_pictures() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::NOT_DOWNLOADED);
-    let bench = Bench::new(fixture);
-    bench.script.on.text.answer(ArticleText::NotDownloaded);
-    bench.open(open_item(&row));
-    bench.wait_for("the page", |reader| {
-        reader.content == super::Content::NotDownloaded
+/// Takes the page where the person has read down to `place`: the part with the
+/// table and the picture.
+fn lower(bench: &Bench, place: f64, name: &str) {
+    use crate::webview::bridge::PageLink;
+    use lectern_core::reader::protocol::{Command, Goto};
+    bench.tester.model().view_handle().send(Command::Goto {
+        to: Goto::Place(place),
     });
-    wait_for_frames(&bench.window, 2);
-    photograph(&bench, "reader-not-downloaded");
-}
-
-#[gtk::test]
-fn the_article_with_no_text_in_pictures() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::NO_TEXT_TO_SHOW);
-    let bench = Bench::new(fixture);
-    bench.script.on.text.answer(ArticleText::Unavailable);
-    bench.open(open_item(&row));
-    bench.wait_for("the page", |reader| {
-        reader.content == super::Content::Unavailable
+    wait_until("the page to be where it was sent", || {
+        bench.tester.process_events();
+        bench
+            .tester
+            .model()
+            .place()
+            .is_some_and(|now| (now - place).abs() < 0.08)
     });
-    wait_for_frames(&bench.window, 2);
-    photograph(&bench, "reader-no-text");
+    run_for(std::time::Duration::from_millis(600));
+    photograph_in(bench, name, &[WIDE]);
 }
 
 #[gtk::test]
-fn a_damaged_text_in_pictures() {
-    let (bench, row) = article();
-    bench.script.on.text.answer(ArticleText::Damaged);
-    bench.open(open_item(&row));
-    bench.wait_for("the page", |reader| {
-        reader.content == super::Content::Damaged
-    });
-    wait_for_frames(&bench.window, 2);
-    photograph(&bench, "reader-damaged");
+fn the_specimen_in_pictures() {
+    let bench = specimen();
+    photograph(&bench, "reader-specimen");
 }
 
 #[gtk::test]
-fn the_band_of_the_other_device_in_pictures() {
-    let (bench, row) = article();
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-    bench.read_to(0.1);
-    bench.tester.send_input(Input::Touched);
-    bench.set_place_in_the_world(row.item.id, 0.6);
-    bench.changed(row.item.id);
-    bench.wait_for("the band", |reader| reader.banner.is_some());
-    run_for(Duration::from_millis(400));
-    photograph(&bench, "reader-band");
+fn the_lower_part_of_the_specimen_in_pictures() {
+    let bench = specimen();
+    lower(&bench, 0.6, "reader-specimen-lower");
 }
 
 #[gtk::test]
-fn a_paywalled_text_in_pictures() {
-    let (bench, row) = article();
-    let mut text = text_of(&long_markdown(), None);
-    text.paywalled = true;
-    bench.script.on.text.answer(ArticleText::Ready(text));
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-    bench.read_to(1.0);
-    wait_for_frames(&bench.window, 2);
-    photograph(&bench, "reader-paywalled-end");
+fn the_specimen_on_sepia_in_pictures() {
+    let bench = specimen();
+    background(&bench, Background::Sepia);
+    photograph(&bench, "reader-specimen-sepia");
 }
 
-/// The page that waits, with its spinner.
 #[gtk::test]
-fn the_page_that_downloads_in_pictures() {
-    super::WAIT.set(Duration::from_millis(20));
-    let (bench, row) = article();
-    let _gate = bench.script.on.text.hold();
-    bench.open(open_item(&row));
-    bench.wait_for("the page", |reader| {
-        reader.content == super::Content::Downloading
-    });
-    photograph(&bench, "reader-downloading");
+fn the_specimen_on_dark_and_black_in_pictures() {
+    let bench = specimen();
+    background(&bench, Background::Dark);
+    photograph(&bench, "reader-specimen-darkbg");
 }

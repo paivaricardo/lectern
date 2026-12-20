@@ -1,0 +1,24 @@
+{
+  "why": "The text of an error.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "error",
+    "text": "x"
+  },
+  "fill": [
+    {
+      "path": [
+        "text"
+      ],
+      "with": "e",
+      "length": "limit+1"
+    }
+  ],
+  "limit": "max_error_chars",
+  "refused": {
+    "error": "field",
+    "field": "text",
+    "problem": "too-long"
+  }
+}

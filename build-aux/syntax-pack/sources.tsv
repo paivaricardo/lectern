@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Ricardo Paiva
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The syntaxes of the reader's language pack (DEC-071), and who owns them: one per
+# line, with the columns separated by tabs:
+#
+#   name, file name here, GitHub repository, commit, path in the repository,
+#   license (an SPDX id: LICENSES/<id>.txt), copyright lines (separated by " | ",
+#   "-" for none), sha256 of the file, note
+#
+# The first nine are added to the pack. fetch.sh downloads each one at its commit
+# and checks the sha256, and main.rs reads this file for the names and the order
+# (Sass first, which SCSS includes by name). The rows with "-" for a file name
+# are not downloaded: they say whose the 75 syntaxes of syntect are. The release
+# 5.3.0 of syntect takes them from sublimehq/Packages at fa6b8629c95041bf262d4c1dab95c456a0530122,
+# whose LICENSE is permissive; three files carry a license of their own and have
+# a row. main.rs also writes, from this file, the notices that the app installs
+# (crates/lectern-core/src/reader/syntaxes-notices.txt), and a test fails when a
+# row has no notice there.
+#
+# name	file	repository	commit	path	license	copyright	sha256	note
+TypeScript	bat-TypeScript.sublime-syntax	sharkdp/bat	a1a7917e6bdceb8ba0563254b339935df914c9db	assets/syntaxes/02_Extra/TypeScript.sublime-syntax	Apache-2.0	Copyright (c) 2018-2023 bat-developers (the conversion, MIT OR Apache-2.0)	28ee3a665973468be16e44c89fdae5cf1f865680132c086b6973c2b3900dfb5e	converted by bat from Microsoft/TypeScript-Sublime-Plugin ba45efd058df5111837e30fb9598cfc8cbd51095, whose LICENSE is the unfilled Apache-2.0 template, with no holder line
+TSX	bat-TypsecriptReact.sublime-syntax	sharkdp/bat	a1a7917e6bdceb8ba0563254b339935df914c9db	assets/syntaxes/02_Extra/TypsecriptReact.sublime-syntax	Apache-2.0	Copyright (c) 2018-2023 bat-developers (the conversion, MIT OR Apache-2.0)	3eb1604174189b235d0dc116bc919118205a0b9ad084bdfbea1148eee1f85e4b	as TypeScript; bat's file name has a typo
+TOML	TOML.sublime-syntax	jasonwilliams/sublime_toml_highlighting	f5a57e8bff694a4e6c52a491dae579aabc7427cf	TOML.sublime-syntax	MIT	Copyright (c) 2021 Jason Williams	581328aea6c0028ab613ff26b3114c4ae37f9fa29f7be1042419ba353a6eabc6	-
+Sass	Sass.sublime-syntax	braver/SublimeSass	d3d94046409db6fbbc9d51dea52b589ecc9d3d48	Syntaxes/Sass.sublime-syntax	MIT	Copyright (c) 2018 Koen Lageveen	7555d7f7ebf76d14f35289b98e175058360ac53ce11140cf93ddbc0451d799d3	SCSS includes it by name
+SCSS	SCSS.sublime-syntax	braver/SublimeSass	d3d94046409db6fbbc9d51dea52b589ecc9d3d48	Syntaxes/SCSS.sublime-syntax	MIT	Copyright (c) 2018 Koen Lageveen	14ec2a4722573f16df032d6d540b48958f8be66ee6fa2d09c64980f707406437	-
+Kotlin	Kotlin.sublime-syntax	guille/sublime-kotlin	8c44d40c94610bd2cbe8a9d6b9c33cf478e6cabb	Kotlin.sublime-syntax	Unlicense	-	c48e73aad7f5919e9b090a6316e1783bfcf9b37ad423cf83287403da07bd18eb	public domain dedication, no copyright line
+Swift	bat-Swift.sublime-syntax	sharkdp/bat	a1a7917e6bdceb8ba0563254b339935df914c9db	assets/syntaxes/02_Extra/Swift.sublime-syntax	MIT	Copyright (c) 2014 Matthew Alexander <matt@queg.net> | Copyright (c) 2018-2023 bat-developers (the conversion, MIT OR Apache-2.0)	6c3ed1c4606fbf1c33d773d6a9f4202751cd8e15b26859a961991883a8361930	converted by bat from quiqueg/Swift-Sublime-Package fef17119ceef28a3c4b8cf72268d6192b595365d
+Dockerfile	Dockerfile.sublime-syntax	asbjornenge/Docker.tmbundle	0f6b7bc87acf684f7b0790fd480731ffb4615b87	Syntaxes/Dockerfile.sublime-syntax	MIT	Copyright 2014 Asbjorn Enge	5f2c65b3f76bc21489a8cf8002d9b1ebf68fd1e2425ffeaabd470b60171efb3a	-
+PowerShell	bat-PowerShell.sublime-syntax	sharkdp/bat	a1a7917e6bdceb8ba0563254b339935df914c9db	assets/syntaxes/02_Extra/PowerShell.sublime-syntax	MIT	Copyright (c) Microsoft Corporation | Copyright (c) 2011 Guillermo López-Anglada (third-party code, MIT, in the Third Party Notices.txt of PowerShell/EditorSyntax 742f0b5d4b60f5930c0b47fcc1f646860521296e) | Copyright (c) 2018-2023 bat-developers (the conversion, MIT OR Apache-2.0)	ca72d05cbb1d9ecf3588ed666d86ce9234600238b650d8a379256aebe47c5ddb	converted by bat from PowerShell/EditorSyntax 742f0b5d4b60f5930c0b47fcc1f646860521296e; one line is patched by the generator (main.rs)
+syntect's own syntaxes	-	sublimehq/Packages	fa6b8629c95041bf262d4c1dab95c456a0530122	LICENSE	LicenseRef-sublimehq-Packages	-	-	the 75 of syntect 5.3.0, except the three below; the license is the LICENSE of the repository (permissive, in LicenseRef-sublimehq-Packages.txt)
+YAML	-	sublimehq/Packages	fa6b8629c95041bf262d4c1dab95c456a0530122	YAML/YAML.sublime-syntax	MIT	Copyright (c) 2015 FichteFoll <fichtefoll2@googlemail.com>	-	its own license, in the header of the file
+Rust	-	sublimehq/Packages	fa6b8629c95041bf262d4c1dab95c456a0530122	Rust/Rust.sublime-syntax	MIT	-	-	its own license, in Rust/LICENSE.txt, with no holder line
+C#	-	sublimehq/Packages	fa6b8629c95041bf262d4c1dab95c456a0530122	C#/C#.sublime-syntax	MIT	Copyright (c) 2016 Sublime Text HQ Pty, @gwenzek, Matthew Winter @wintermi, Adam Lickel @lickel	-	its own license, in the header of the file

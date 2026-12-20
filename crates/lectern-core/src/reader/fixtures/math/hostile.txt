@@ -1,0 +1,73 @@
+% SPDX-FileCopyrightText: 2026 Ricardo Paiva
+% SPDX-License-Identifier: GPL-3.0-or-later
+% The 69 hostile formulas of TAR-083: 38 of its own, and 31 of the review.
+% One formula a line; the lines that start with % are comments. The marker \u{0} is a NUL and \u{c} a form feed, which the test puts back.
+\nosuch<img src=x onerror=alert(1)>
+\text{<img src=x onerror=alert(1)>}
+\text{</math><img src=x onerror=alert(1)>}
+$$</span><script>alert(1)</script>$$
+\color{<img src=x onerror=alert(1)>}x
+\color{red;background:url(http://127.0.0.1:1/x)}x
+\frac{1}{<img src=x onerror=alert(1)>
+\begin{<img/src=x/onerror=alert(1)>}x\end{y}
+\hspace{1<script>alert(1)</script>}
+\hspace{1em" onload="alert(1)}
+\rule{1em}{"onerror=alert(1)}
+\operatorname{<b>}
+\operatorname{<img src="x" onerror="alert(1)">}
+\operatorname{<img src=http://127.0.0.1:1/a><a href=http://127.0.0.1:1/b target=_blank>x</a>}
+\operatorname{</math><img src=x onerror=alert(1)>}
+\operatorname{&lt;img src=x onerror=alert(1)&gt;}
+\operatorname{&#60;img src=x&#62;}
+\operatorname{&}
+\operatorname*{<svg onload=alert(1)>}
+\mathrm{<img src=x onerror=alert(1)>}
+\mathbb{<img src=x onerror=alert(1)>}
+\begin{pmatrix}<img src=x onerror=alert(1)>\end{pmatrix}
+\href{javascript:alert(1)}{x}
+\url{http://127.0.0.1:1/}
+\includegraphics{http://127.0.0.1:1/a.png}
+\style{background:url(http://127.0.0.1:1/)}{x}
+\class{x onclick=alert(1)}{x}
+\cssId{x}{y}
+\unicode{x3C}img src=x onerror=alert(1)\unicode{x3E}
+\char"3C img
+\zz<img src=//a>
+\zz</mtext></merror></math><img src=x onerror=alert(1)>
+x^{<script>alert(1)</script>
+a<b
+\text{\u{0}<img src=x onerror=1>}
+\mathrm{x}\operatorname{<math><mtext><table><mglyph><style><!--</style><img title=--&gt;&lt;img src=x:y onerror=alert(1)&gt;}
+\operatorname{<style>@import url(http://127.0.0.1:1/a.css)</style>}
+\operatorname{<link rel=dns-prefetch href=http://secret.probe.invalid/>}
+\nosuch<img src=x onerror=alert(1)>
+\text{<img src=x onerror=alert(1)>}
+\color{<img src=x onerror=alert(1)>}x
+\frac{1}{<img src=x onerror=alert(1)>
+\begin{<img/src=x/onerror=alert(1)>}x\end{y}
+\hspace{1<script>alert(1)</script>}
+\operatorname{<b>}
+\operatorname{<img src="x" onerror="alert(1)">}
+\operatorname{&lt;b&gt;}
+a<b
+x^{<script>alert(1)</script>
+\operatorname{</mi></math><img src=x onerror=alert(1)>}
+\operatorname{<!--}
+\operatorname{<?x}
+\operatorname{</}
+\operatorname{<svg><script>}
+\operatorname{<mi>}
+\operatorname{</mi><mi>}
+\operatorname{</mi><mi style="color: rgb(1 2 3)">}
+\operatorname{</mi><mi class="toolbar close">}
+\operatorname{&#60;img&#62;}
+\operatorname{&nbsp;&lt}
+\operatorname{<IMG SRC=x>}
+\operatorname{<annotation-xml encoding="text/html">}
+\operatorname{</mi><mspace width="1em" /><mi>}
+\operatorname{</mi></math><math display="inline"><mi>}
+\color{red;background:url(//a)}x
+\operatorname{</mi><mi style="background-image: url(//a)">}
+\operatorname{\u{0}<img>}
+\operatorname{<\u{0}img>}
+\operatorname{<img\u{c}src=x>}

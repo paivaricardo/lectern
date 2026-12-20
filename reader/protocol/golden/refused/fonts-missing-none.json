@@ -1,0 +1,15 @@
+{
+  "why": "At least one family.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "fonts-missing",
+    "visit": 3,
+    "families": []
+  },
+  "refused": {
+    "error": "field",
+    "field": "families",
+    "problem": "invalid"
+  }
+}

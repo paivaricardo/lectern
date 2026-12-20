@@ -1,0 +1,16 @@
+{
+  "why": "`notch` is a boolean, not a number.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "wheel",
+    "x": 1,
+    "y": 2,
+    "dx": 0,
+    "dy": 3,
+    "notch": 1
+  },
+  "refused": {
+    "error": "malformed"
+  }
+}

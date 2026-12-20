@@ -1,0 +1,37 @@
+{
+  "why": "Spans of a note.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "link",
+    "visit": 3,
+    "target": {
+      "kind": "footnote",
+      "href": "#fn1",
+      "note": [
+        {
+          "text": "a"
+        }
+      ]
+    }
+  },
+  "fill": [
+    {
+      "path": [
+        "target",
+        "note"
+      ],
+      "with": {
+        "text": "a"
+      },
+      "length": "limit+1",
+      "as": "array"
+    }
+  ],
+  "limit": "max_note_spans",
+  "refused": {
+    "error": "field",
+    "field": "note",
+    "problem": "too-many"
+  }
+}

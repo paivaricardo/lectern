@@ -1,0 +1,294 @@
+{
+  "fonts": [
+    {
+      "id": "literata",
+      "name": "Literata",
+      "family": "Literata",
+      "version": "3.103",
+      "license": "OFL-1.1",
+      "copyright": "2017 The Literata Project Authors",
+      "reserved": false,
+      "home": "https://github.com/googlefonts/literata",
+      "files": [
+        {
+          "file": "Literata-VF.ttf",
+          "role": "font",
+          "url": "https://raw.githubusercontent.com/googlefonts/literata/3.103/fonts/variable/Literata%5Bopsz,wght%5D.ttf",
+          "sha256": "b41138c9373112f32abb589cc22e8674b06ed4048b0c513be922bdd26f274440",
+          "weight": "200 900",
+          "style": "normal"
+        },
+        {
+          "file": "Literata-Italic-VF.ttf",
+          "role": "font",
+          "url": "https://raw.githubusercontent.com/googlefonts/literata/3.103/fonts/variable/Literata-Italic%5Bopsz,wght%5D.ttf",
+          "sha256": "d483dfaeba9cbf4ce71d32a52ee65df82f7e35b15fff8d1011cdb242d1fcd465",
+          "weight": "200 900",
+          "style": "italic"
+        },
+        {
+          "file": "Literata-OFL.txt",
+          "role": "license",
+          "url": "https://raw.githubusercontent.com/googlefonts/literata/3.103/OFL.txt",
+          "sha256": "8742963604cd89dc81437811a850018fc03b2bfad686d7422c8235967c87614e"
+        }
+      ]
+    },
+    {
+      "id": "source-serif",
+      "name": "Source Serif 4",
+      "family": "Source Serif 4 Variable",
+      "version": "4.005",
+      "license": "OFL-1.1",
+      "copyright": "2014-2023 Adobe",
+      "reserved": true,
+      "home": "https://github.com/adobe-fonts/source-serif",
+      "files": [
+        {
+          "file": "SourceSerif4-VF.ttf",
+          "role": "font",
+          "url": "https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/VAR/SourceSerif4Variable-Roman.ttf",
+          "sha256": "14d360ee1b76655da9276628b229e11671bc1f5d1083636144db6677d452cf55",
+          "weight": "200 900",
+          "style": "normal"
+        },
+        {
+          "file": "SourceSerif4-Italic-VF.ttf",
+          "role": "font",
+          "url": "https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/VAR/SourceSerif4Variable-Italic.ttf",
+          "sha256": "6a059a64838978d54e8fab71ed86b0d82e948c0e12b2664d0c15166326dcff82",
+          "weight": "200 900",
+          "style": "italic"
+        },
+        {
+          "file": "SourceSerif4-OFL.txt",
+          "role": "license",
+          "url": "https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/LICENSE.md",
+          "sha256": "75784a295293a8992f5a8d99210566e0064a012e6dab6731305e3787f15896c7"
+        }
+      ]
+    },
+    {
+      "id": "newsreader",
+      "name": "Newsreader",
+      "family": "Newsreader",
+      "version": "1.003",
+      "license": "OFL-1.1",
+      "copyright": "2020 The Newsreader Project Authors",
+      "reserved": false,
+      "home": "https://github.com/productiontype/Newsreader",
+      "files": [
+        {
+          "file": "Newsreader-VF.ttf",
+          "role": "font",
+          "url": "https://raw.githubusercontent.com/productiontype/Newsreader/cfcb4f7af0e52c25e8df2a2431814c8e5fe2e155/fonts/variable/ttf/Newsreader%5Bopsz,wght%5D.ttf",
+          "sha256": "8a08d13f8a6c0d51be379a60af84f945f65369a67e509ee3c3bdcc421254d7c1",
+          "weight": "200 800",
+          "style": "normal"
+        },
+        {
+          "file": "Newsreader-Italic-VF.ttf",
+          "role": "font",
+          "url": "https://raw.githubusercontent.com/productiontype/Newsreader/cfcb4f7af0e52c25e8df2a2431814c8e5fe2e155/fonts/variable/ttf/Newsreader-Italic%5Bopsz,wght%5D.ttf",
+          "sha256": "796668611f80b64d5adf182fde3b6f29ed83b4e7cbec7b96937e84ac01364792",
+          "weight": "200 800",
+          "style": "italic"
+        },
+        {
+          "file": "Newsreader-OFL.txt",
+          "role": "license",
+          "url": "https://raw.githubusercontent.com/productiontype/Newsreader/cfcb4f7af0e52c25e8df2a2431814c8e5fe2e155/OFL.txt",
+          "sha256": "fdfad38143ec470553cae82a1e45320bdd1b9ec70415d37bd0171051d8a4ded8"
+        }
+      ]
+    },
+    {
+      "id": "charis",
+      "name": "Charis",
+      "family": "Charis",
+      "version": "7.000",
+      "license": "OFL-1.1",
+      "copyright": "1997-2025 SIL Global",
+      "reserved": true,
+      "home": "https://github.com/silnrsi/font-charis",
+      "files": [
+        {
+          "file": "Charis-Regular.ttf",
+          "role": "font",
+          "url": "https://github.com/silnrsi/font-charis/releases/download/v7.000/Charis-7.000.zip",
+          "sha256": "c03738834bd3a43c3e4a59b11878bd6ede3ee505998242ae649ed1f9cd2edcf6",
+          "weight": "400",
+          "style": "normal",
+          "archive": {
+            "sha256": "e3237b1303c5d31af8f59b1d1914886c5e873b77c71390e4742fb3bc1c187666",
+            "member": "Charis-7.000/Charis-Regular.ttf"
+          }
+        },
+        {
+          "file": "Charis-Italic.ttf",
+          "role": "font",
+          "url": "https://github.com/silnrsi/font-charis/releases/download/v7.000/Charis-7.000.zip",
+          "sha256": "f6e3e822b125aca03337f15cdd094663efaa784b67b766b9370d9f1bf5c2cb2e",
+          "weight": "400",
+          "style": "italic",
+          "archive": {
+            "sha256": "e3237b1303c5d31af8f59b1d1914886c5e873b77c71390e4742fb3bc1c187666",
+            "member": "Charis-7.000/Charis-Italic.ttf"
+          }
+        },
+        {
+          "file": "Charis-SemiBold.ttf",
+          "role": "font",
+          "url": "https://github.com/silnrsi/font-charis/releases/download/v7.000/Charis-7.000.zip",
+          "sha256": "2287610136946b4c060c2a964a4e262649f01fdd755ad85b20241ca34bde411c",
+          "weight": "600",
+          "style": "normal",
+          "archive": {
+            "sha256": "e3237b1303c5d31af8f59b1d1914886c5e873b77c71390e4742fb3bc1c187666",
+            "member": "Charis-7.000/Charis-SemiBold.ttf"
+          }
+        },
+        {
+          "file": "Charis-Bold.ttf",
+          "role": "font",
+          "url": "https://github.com/silnrsi/font-charis/releases/download/v7.000/Charis-7.000.zip",
+          "sha256": "64e353674f294993fe979075e351afa5da367a8dd16a860e04eba103cb1cdb08",
+          "weight": "700",
+          "style": "normal",
+          "archive": {
+            "sha256": "e3237b1303c5d31af8f59b1d1914886c5e873b77c71390e4742fb3bc1c187666",
+            "member": "Charis-7.000/Charis-Bold.ttf"
+          }
+        },
+        {
+          "file": "Charis-BoldItalic.ttf",
+          "role": "font",
+          "url": "https://github.com/silnrsi/font-charis/releases/download/v7.000/Charis-7.000.zip",
+          "sha256": "d832bcf31000994b07ab8f73b69127d12e764d8c3c67b7c90e58f1d740291d00",
+          "weight": "700",
+          "style": "italic",
+          "archive": {
+            "sha256": "e3237b1303c5d31af8f59b1d1914886c5e873b77c71390e4742fb3bc1c187666",
+            "member": "Charis-7.000/Charis-BoldItalic.ttf"
+          }
+        },
+        {
+          "file": "Charis-OFL.txt",
+          "role": "license",
+          "url": "https://github.com/silnrsi/font-charis/releases/download/v7.000/Charis-7.000.zip",
+          "sha256": "07b1a63504f43e26b07a8017cd5803da86badb1bc1432470869ec48ad76958ee",
+          "archive": {
+            "sha256": "e3237b1303c5d31af8f59b1d1914886c5e873b77c71390e4742fb3bc1c187666",
+            "member": "Charis-7.000/OFL.txt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "atkinson",
+      "name": "Atkinson Hyperlegible Next",
+      "family": "Atkinson Hyperlegible Next",
+      "version": "2.001",
+      "license": "OFL-1.1",
+      "copyright": "2020-2024 The Atkinson Hyperlegible Next Project Authors",
+      "reserved": false,
+      "home": "https://github.com/googlefonts/atkinson-hyperlegible-next",
+      "files": [
+        {
+          "file": "AtkinsonHyperlegibleNext-VF.ttf",
+          "role": "font",
+          "url": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/fonts/variable/AtkinsonHyperlegibleNext%5Bwght%5D.ttf",
+          "sha256": "5a455d1cfa099b601ab70751bb9673e8fe1854dc4500c80e1a220d0d75e31745",
+          "weight": "200 800",
+          "style": "normal"
+        },
+        {
+          "file": "AtkinsonHyperlegibleNext-Italic-VF.ttf",
+          "role": "font",
+          "url": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/fonts/variable/AtkinsonHyperlegibleNext-Italic%5Bwght%5D.ttf",
+          "sha256": "ce9cffed32742ad2d9238c561a93220385e5934cdc02b8eb4097a50efa957dc6",
+          "weight": "200 800",
+          "style": "italic"
+        },
+        {
+          "file": "AtkinsonHyperlegibleNext-OFL.txt",
+          "role": "license",
+          "url": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/OFL.txt",
+          "sha256": "aca6a428580965d2297d1b718042dd427c2a9443ece3b0d02d758e161e0c4030"
+        }
+      ]
+    },
+    {
+      "id": "lexend",
+      "name": "Lexend",
+      "family": "Lexend",
+      "version": "1.008",
+      "license": "OFL-1.1",
+      "copyright": "2018 The Lexend Project Authors",
+      "reserved": true,
+      "home": "https://github.com/googlefonts/lexend",
+      "files": [
+        {
+          "file": "Lexend-VF.ttf",
+          "role": "font",
+          "url": "https://raw.githubusercontent.com/googlefonts/lexend/7894f02b2e7eabc48595f1d4eff3b17b48c6e651/fonts/lexend/variable/Lexend%5BHEXP,wght%5D.ttf",
+          "sha256": "e59ed08278bad676e9ee6a4c1761b118775d7ed21e9e87fc3d5fec9721579743",
+          "weight": "100 900",
+          "style": "normal"
+        },
+        {
+          "file": "Lexend-OFL.txt",
+          "role": "license",
+          "url": "https://raw.githubusercontent.com/googlefonts/lexend/7894f02b2e7eabc48595f1d4eff3b17b48c6e651/OFL.txt",
+          "sha256": "5da8505887d0fa7fe963445fd58852707fda34adfeb65af25c99d152bab285bd"
+        }
+      ]
+    },
+    {
+      "id": "inter",
+      "name": "Inter",
+      "family": "Inter Variable",
+      "version": "4.1",
+      "license": "OFL-1.1",
+      "copyright": "2016 The Inter Project Authors",
+      "reserved": false,
+      "home": "https://github.com/rsms/inter",
+      "files": [
+        {
+          "file": "Inter-VF.ttf",
+          "role": "font",
+          "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+          "sha256": "4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf",
+          "weight": "100 900",
+          "style": "normal",
+          "archive": {
+            "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+            "member": "InterVariable.ttf"
+          }
+        },
+        {
+          "file": "Inter-Italic-VF.ttf",
+          "role": "font",
+          "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+          "sha256": "d6f1f6a172d9e588438db9f986fd5cfad7b30f644374080a8a9d4d91e344586f",
+          "weight": "100 900",
+          "style": "italic",
+          "archive": {
+            "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+            "member": "InterVariable-Italic.ttf"
+          }
+        },
+        {
+          "file": "Inter-OFL.txt",
+          "role": "license",
+          "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+          "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+          "archive": {
+            "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+            "member": "LICENSE.txt"
+          }
+        }
+      ]
+    }
+  ]
+}

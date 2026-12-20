@@ -1,0 +1,11 @@
+{
+  "why": "A `v` with a fraction.",
+  "direction": "message",
+  "input": {
+    "v": 1.5,
+    "type": "ready"
+  },
+  "refused": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "why": "JSON that stops in the middle.",
+  "direction": "message",
+  "text": "{\"v\": 1, \"type\": \"ready\"",
+  "refused": {
+    "error": "malformed"
+  }
+}

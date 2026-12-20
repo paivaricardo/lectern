@@ -13,10 +13,26 @@
   color: var(--view-fg-color);
 }
 
+/* The background of the reading is of the whole pane, header and bars with it
+   (`design/spec/reader.md`, "Backgrounds"), and System is the view's, above.
+   The colors are set here and not in libadwaita's variables, since the popovers
+   of the header are inside the pane and keep the style of the app. */
+.reader.reading-on-light { background-color: #ffffff; color: #29292e; }
+.reader.reading-on-sepia { background-color: #f5edda; color: #3f3122; }
+.reader.reading-on-dark { background-color: #1d1d20; color: #e4e4e4; }
+.reader.reading-on-black { background-color: #000000; color: #cccccc; }
+
+/* The secondary text is a color, and not an opacity, which would fall under
+   4.5:1 on Light and Sepia. */
+.reader.reading-on-light windowtitle .subtitle { color: #69696d; opacity: 1; }
+.reader.reading-on-sepia windowtitle .subtitle { color: #726656; opacity: 1; }
+.reader.reading-on-dark windowtitle .subtitle { color: #a8a8a9; opacity: 1; }
+.reader.reading-on-black windowtitle .subtitle { color: #8f8f8f; opacity: 1; }
+
 /* The quiet page of nothing open: a faint icon and dimmed words, so that it
    never competes with the list. */
 .reader-quiet {
-  color: alpha(@window_fg_color, 0.55);
+  color: alpha(currentColor, 0.55);
 }
 .reader-quiet .icon {
   opacity: 0.55;
@@ -96,6 +112,126 @@
    text. */
 .reader-banner {
   padding: 3px 6px 3px 18px;
-  background-color: alpha(@window_fg_color, 0.06);
+  background-color: alpha(currentColor, 0.06);
   font-size: 0.92rem;
+}
+
+/* The popover of the reading settings (`design/spec/reader.md`, "Reading
+   settings"): only .reading-... classes. */
+.reading-page {
+  padding: 12px;
+}
+.reading-group {
+  margin: 0 -4px;
+}
+.reading-row {
+  min-height: 40px;
+  padding: 0 8px 0 10px;
+  font-weight: 400;
+}
+.reading-header {
+  padding: 4px 4px 0 4px;
+}
+/* Dimmed words keep 4.5:1 against the popover: the plain .dim-label (0.55) is
+   3.2:1 on white. */
+.reading-page .dim-label {
+  opacity: 1;
+  color: alpha(@window_fg_color, 0.72);
+}
+.reading-swatch {
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  background: none;
+  box-shadow: none;
+}
+.reading-swatch:hover,
+.reading-swatch:checked,
+.reading-swatch:checked:hover {
+  background: none;
+}
+.reading-swatch .reading-swatch-name {
+  opacity: 0.7;
+}
+.reading-swatch:checked .reading-swatch-name {
+  opacity: 1;
+  font-weight: 700;
+}
+.reading-disc {
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 21px;
+  font-family: "Literata", serif;
+  font-size: 16px;
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px alpha(black, 0.15);
+}
+.reading-swatch:hover .reading-disc {
+  box-shadow: inset 0 0 0 1px alpha(black, 0.15), 0 0 0 3px alpha(currentColor, 0.1);
+}
+.reading-swatch:checked .reading-disc {
+  box-shadow: 0 0 0 2px @accent_bg_color;
+}
+.reading-disc.system { background-image: linear-gradient(to bottom right, #ffffff 50%, #1d1d20 50%); }
+.reading-disc.light { background: #ffffff; color: #29292e; }
+.reading-disc.sepia { background: #f5edda; color: #3f3122; }
+.reading-disc.dark { background: #1d1d20; color: #e4e4e4; }
+.reading-disc.black { background: #000000; color: #cccccc; }
+.reading-check {
+  min-width: 14px;
+  min-height: 14px;
+  padding: 2px;
+  margin: 0 -4px -4px 0;
+  border-radius: 9px;
+  background: @accent_bg_color;
+  color: @accent_fg_color;
+  opacity: 0;
+}
+.reading-swatch:checked .reading-check {
+  opacity: 1;
+}
+.reading-size .reading-smaller {
+  font-family: "Literata", serif;
+  font-size: 13px;
+  font-weight: 500;
+}
+.reading-size .reading-larger {
+  font-family: "Literata", serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+.reading-layout toggle {
+  min-height: 52px;
+}
+.reading-spin {
+  min-height: 42px;
+  padding-left: 6px;
+}
+.reading-spin + .reading-spin {
+  border-top: 1px solid alpha(currentColor, 0.07);
+}
+.reading-value {
+  min-width: 78px;
+  margin-right: 4px;
+}
+.reading-step {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+}
+.reading-switches {
+  margin-top: 8px;
+  border-top: 1px solid alpha(currentColor, 0.07);
+}
+/* The height of the other rows: min-height is of the content. */
+.reading-switch {
+  min-height: 42px;
+  padding: 0 2px 0 6px;
+}
+.reading-switch + .reading-switch {
+  border-top: 1px solid alpha(currentColor, 0.07);
+}
+.reading-reset {
+  margin-top: 6px;
+  font-weight: 700;
 }

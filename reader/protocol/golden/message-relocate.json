@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "type": "relocate",
+  "visit": 3,
+  "place": 0.4125,
+  "seen": 0.5,
+  "page": {
+    "page": 3,
+    "pages": 12
+  },
+  "end_in_view": false,
+  "columns": 2,
+  "moved": true
+}

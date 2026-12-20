@@ -1,0 +1,40 @@
+{
+  "why": "Rectangles of a selection.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "selection",
+    "visit": 3,
+    "text": "a",
+    "rects": [
+      {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+      }
+    ],
+    "collapsed": false
+  },
+  "fill": [
+    {
+      "path": [
+        "rects"
+      ],
+      "with": {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+      },
+      "length": "limit+1",
+      "as": "array"
+    }
+  ],
+  "limit": "max_rects",
+  "refused": {
+    "error": "field",
+    "field": "rects",
+    "problem": "too-many"
+  }
+}

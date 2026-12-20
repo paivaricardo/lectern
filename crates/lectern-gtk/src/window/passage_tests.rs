@@ -905,10 +905,16 @@ fn an_article_that_comes_after_enter_takes_the_focus_when_it_comes() {
         shell.process_events();
         wait_for_frames(&window, 2);
         let (article, _) = article_in_the_reader(&shell, &window, 600.0);
+        // The article goes before the page does, and the focus leaves it for a
+        // button: the window may give the focus to the article that has come
+        // when the page is mapped, as late as a slow machine likes, and the
+        // narrow page gives back to the person the widget that had the focus
+        // when it went, the article that is gone or not.
+        article.set_visible(false);
+        focus(&window, &reader_button(&shell));
         shell.send_input(Msg::ShowPage(Page::List));
         shell.process_events();
         wait_for_frames(&window, 2);
-        article.set_visible(false);
         super::focus::into(shell.model().list.widget());
 
         shell.send_input(Msg::List(list::Output::Activated(item(3).id)));

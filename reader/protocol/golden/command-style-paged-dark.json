@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "type": "style",
+  "css": ":root {\n  --reader-font-size: 18px;\n  --reader-line-height: 1.6;\n}\n",
+  "attrs": {
+    "layout": "paged",
+    "background": "dark",
+    "theme": "dark",
+    "indent": false,
+    "margin": 32,
+    "column_width": 50
+  }
+}

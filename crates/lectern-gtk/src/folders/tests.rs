@@ -974,10 +974,13 @@ fn a_move_is_in_the_undo_list_all_the_same() {
     let rig = rig_real();
     rig.target(&rig.kept());
     rig.act(Id::MoveUp);
+    // The order is written before the entry of the undo list is made: the
+    // titles say that the write is in, and the list says the rest.
     wait_until("the new order", || rig.titles() == ["Kept here", "Work"]);
-
     let core = rig.real.clone();
-    assert_eq!(core.last_undo(), Some(UndoKind::ReorderFolders));
+    wait_until("the move in the undo list", || {
+        core.last_undo() == Some(UndoKind::ReorderFolders)
+    });
     rig.fixture
         .run(async move { core.undo_last().await })
         .expect("undone");

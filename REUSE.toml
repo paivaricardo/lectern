@@ -100,3 +100,118 @@ path = [
 ]
 SPDX-FileCopyrightText = "Jakub Steiner"
 SPDX-License-Identifier = "CC0-1.0"
+
+# foliate-js, copied byte for byte from upstream (reader/vendor/foliate-js/
+# UPSTREAM.md). Its files have no header of their own: the one license is the
+# LICENSE of the project (MIT).
+[[annotations]]
+path = [
+  "reader/vendor/foliate-js/view.js",
+  "reader/vendor/foliate-js/paginator.js",
+  "reader/vendor/foliate-js/epubcfi.js",
+  "reader/vendor/foliate-js/progress.js",
+  "reader/vendor/foliate-js/overlayer.js",
+  "reader/vendor/foliate-js/text-walker.js",
+  "reader/vendor/foliate-js/search.js",
+  "reader/vendor/foliate-js/LICENSE",
+]
+SPDX-FileCopyrightText = "2022 John Factotum"
+SPDX-License-Identifier = "MIT"
+
+# The sums of those files are Lectern's own work.
+[[annotations]]
+path = "reader/vendor/foliate-js/SHA256SUMS"
+SPDX-FileCopyrightText = "2026 Ricardo Paiva"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Three more of the Icon Library, from the same commit (53def9e), for the
+# reader (TAR-087). The first is by Wartybix, the other two by Jakub Steiner;
+# the third is `dictionary-symbolic`, saved under the name of Adwaita's twin.
+[[annotations]]
+path = "data/resources/icons/scalable/actions/quotation-symbolic.svg"
+SPDX-FileCopyrightText = "Wartybix"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = [
+  "data/resources/icons/scalable/actions/web-browser-symbolic.svg",
+  "data/resources/icons/scalable/actions/accessories-dictionary-symbolic.svg",
+]
+SPDX-FileCopyrightText = "Jakub Steiner"
+SPDX-License-Identifier = "CC0-1.0"
+
+# The language pack of the reader (DEC-071), made by build-aux/syntax-pack/ from
+# the 75 syntaxes of syntect (sublimehq/Packages at fa6b8629, which has its own
+# permissive license, LicenseRef-sublimehq-Packages; three files in it carry
+# their own, all MIT: YAML, with the line of FichteFoll, C#, with the line of
+# Sublime Text HQ and its authors, and Rust) and the nine of
+# build-aux/syntax-pack/sources.tsv, each with the license and the lines that the
+# manifest gives. TypeScript and TSX are Apache-2.0 and Kotlin is public domain,
+# and none of the three has a holder line. TypeScript, TSX, Swift and PowerShell
+# were converted by bat (MIT OR Apache-2.0), and PowerShell has third-party code
+# of Guillermo López-Anglada (MIT) in its Third Party Notices.
+[[annotations]]
+path = "crates/lectern-core/src/reader/syntaxes.packdump"
+SPDX-FileCopyrightText = [
+  "2026 Ricardo Paiva",
+  "2015 FichteFoll <fichtefoll2@googlemail.com>",
+  "2016 Sublime Text HQ Pty, @gwenzek, Matthew Winter @wintermi, Adam Lickel @lickel",
+  "2021 Jason Williams",
+  "2018 Koen Lageveen",
+  "2014 Matthew Alexander <matt@queg.net>",
+  "2014 Asbjorn Enge",
+  "Microsoft Corporation",
+  "2011 Guillermo López-Anglada",
+  "2018-2023 bat-developers",
+]
+SPDX-License-Identifier = "GPL-3.0-or-later AND MIT AND Apache-2.0 AND Unlicense AND LicenseRef-sublimehq-Packages"
+
+# The notices of those syntaxes, installed with the app. The file is plain text
+# for the person who reads it and repeats the copyright lines above, so that
+# this annotation overrides what the tool reads in it.
+[[annotations]]
+path = "crates/lectern-core/src/reader/syntaxes-notices.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Ricardo Paiva"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The lock of the generator, which cargo writes without a header.
+[[annotations]]
+path = "build-aux/syntax-pack/Cargo.lock"
+SPDX-FileCopyrightText = "2026 Ricardo Paiva"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The examples of the protocol between the page and the app (TAR-089): JSON,
+# which has no comment to hold a header.
+[[annotations]]
+path = ["reader/protocol/limits.json", "reader/protocol/golden/**/*.json"]
+SPDX-FileCopyrightText = "2026 Ricardo Paiva"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The notices of the six fonts of the reader (TAR-093), installed with the app.
+# The fonts themselves are never in the repository: they are downloaded, with
+# their sums, by build-aux/fetch-fonts.sh and the Flatpak manifests, and each
+# keeps its own copy of the license. This file repeats their copyright lines, so
+# that the OFL they carry is used by a file of the repository, and the
+# annotation says the holders by name.
+[[annotations]]
+path = "crates/lectern-core/src/reader/fonts/notices.txt"
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "2026 Ricardo Paiva",
+  "2017 The Literata Project Authors",
+  "2014-2023 Adobe",
+  "2020 The Newsreader Project Authors",
+  "1997-2025 SIL Global",
+  "2020-2024 The Atkinson Hyperlegible Next Project Authors",
+  "2018 The Lexend Project Authors",
+  "2019 The Lexend Project Authors",
+  "2016 The Inter Project Authors",
+]
+SPDX-License-Identifier = "GPL-3.0-or-later AND OFL-1.1"
+
+# The catalog of those fonts: addresses and sums, JSON with no comments.
+[[annotations]]
+path = "crates/lectern-core/src/reader/fonts/catalog.json"
+SPDX-FileCopyrightText = "2026 Ricardo Paiva"
+SPDX-License-Identifier = "GPL-3.0-or-later"

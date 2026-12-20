@@ -6,46 +6,116 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # HANDOFF
 
 The living record of the project, updated by the manager at the end of each cycle. Last
-update: 2026-12-20, 10:00. Whoever continues starts at the checkpoint below, then reads
+update: 2026-12-20, 17:30. Whoever continues starts at the checkpoint below, then reads
 [OPERACAO.md](OPERACAO.md) (how the work is run), [AGENTS.md](AGENTS.md) (the rules),
 [DESIGN.md](DESIGN.md) (the quality bar) and the hub of the planning vault that `AGENTS.md`
 names (the plan, in Portuguese).
 
-## Checkpoint of 2026-12-20, 10:00
+## Checkpoint of 2026-12-20, 17:30: an orderly pause until next week
 
-**Stage 3 is closed and on `main`.** The owner used the installed app and approved it on
-2026-12-20 ("great and working"), with refinements to come, which become tasks when they are
-told. 1809 tests in the core, 1561 in the interface, 6 doctests.
+**The owner asked for a pause** at the end of 2026-12-20, to save the credits of the Claude
+plan; the work goes on the week after. Nothing runs: every agent was stopped, every worktree is
+clean, and what each one left is below and in its plan ("Where this stopped").
 
-`main` has one commit for each step of the stage (DEC-073), about 5 MB. The local `stage-3`
-keeps the detailed history, with the 100 MB of old screenshots, and is never pushed; the last
-trees of the two are the same.
+**The new reader is in the app.** The article is drawn by the page of `reader/` in WebKitGTK,
+closed by the nine layers of DEC-072, with its comforts: seven fonts that travel with the app
+(Literata, Newsreader, Source Serif, Charis, Inter, Atkinson Hyperlegible Next, Lexend), fonts
+of the system and imported ones, size, spacing, margins, width, alignment, hyphenation,
+backgrounds, and three layouts (Scrolled, Paged, Two Columns), in the popover of the header (R)
+and in Preferences.
 
-**Stage 4, the reader, is next**, on `stage-4`, cut from `main`. Its tasks are in the vault
-(TAR-087 to 113), its four proofs are done (`plans/TAR-083.md` to `plans/TAR-086.md`), and the
-owner approved its libraries and its safety (DEC-069 to 072).
+**Installed on 2026-12-20, 17:25**, for the owner's week of use: Lectern Devel, Flatpak commit
+`166d8b7c`, built from `stage-4` at `21cc77f`, with the translations of the same minute. To go
+back to the version of the morning (the end of Stage 3), with the app closed:
+
+```sh
+flatpak update --user --commit=c41fcfb4a092b2b47f90994250f3f7b68d0047e2dbc5809fe310b57bdbcde411 io.github.paivaricardo.Lectern.Devel
+```
+
+If the local repository no longer has that commit, `make install` from a checkout of `main` at
+`8295be0` does the same. The library is the same in both: the schema of the database did not
+change, so going back and forth loses nothing.
 
 | Front | State | Branch |
 | ----- | ----- | ------ |
-| Wave 1: TAR-087 the build and foliate-js, TAR-088 the contract of the core, TAR-090 the skeleton in GTK | To start | |
-| Wave 2: TAR-089, 091 to 095 | After wave 1 | |
+| TAR-088, 089, 091, 092 contract, protocol, scheme, page of the article | Merged | `stage-4` |
+| TAR-093, 094 settings, fonts and progress in the core | Merged | `stage-4` |
+| TAR-096 to 101 the page, the view, the reader in the window | Merged | `stage-4` |
+| TAR-105, 106 the popover, the fonts and Preferences | Merged | `stage-4` |
+| TAR-080 the tests that counted on a fast machine | Approved and merged; on `main` with the push of 2026-12-20 | `tar-080-slow-tests` |
+| TAR-095 the look-up in the core | Paused | `tar-095-look-up` (ceb030f) |
+| TAR-103 the bar of the selection; the look-up popover | Paused | `tar-103-selection-bar` (c580058), `tar-103-look-up-popover` (84a3b3f) |
+| TAR-104 the find bar and the page buttons | Paused | `tar-104-find-bar` (95ca8ba) |
+| TAR-107 progress in the list | Paused; its part 2 waited for TAR-101, and can start | `tar-107-list-progress` (05c41c1) |
+| TAR-108 fullscreen and Zen | Paused; good at 889967f, the commit after it is not proved | `tar-108-fullscreen-zen` (af7721e) |
+| TAR-102, 109 to 113 | Not started: the hostile page, and the close of the stage | |
 
-The next waves: 3, TAR-096 to 100, 105, 106; 4, 101, 103; 5, 102, 104, 107; then 108 to 113,
-one at a time.
+**To start again**, in this order:
 
-Each branch has its worktree in `~/amb_code/worktrees/lectern/` and its plan in
-`plans/TAR-NNN.md`; what the manager decided for each is in the note of the task, in the
-vault. If the session falls, the conversations of the agents are lost: a new executor goes on
-from the last commit and the plan, and a new reviewer (Opus) reads the front whole.
+1. Read this checkpoint, then run `lectern.py situacao` and `lectern.py conferir`.
+2. Ask the owner how the week with the reader went. What they tell comes before the rest.
+3. Bring the paused branches up to `stage-4` (`git merge stage-4`): they were cut before the
+   reader entered the window. Then 103 and 104 (the bar of the selection, the balloon of the
+   notes, the find bar), 095, 107 and 108, each with its review.
+4. The list "For next week" below, which came from the reviews of today.
+5. TAR-102, then 109 to 113, one at a time.
 
-**After each merge:** the strings of the plan ("Strings") into `po/`, with `POTFILES.in`;
-`make lint test build`; the note closed.
+Durable material of the agents (programs of the reviewers, probes, patches) is in
+`_build/pause-2026-12-20/` of the main checkout, which git ignores.
 
-**Waits for the owner**, and stops nothing:
+### For next week, from the reviews
 
-- The refinements of the test, and the four questions about Instapaper in the note of TAR-079.
-- The app installed on 2026-12-20 is the one of the end of Stage 3. Another install needs
-  another OK.
+None of these stops the use; each was seen by a reviewer and left out on purpose.
+
+- **The page of the article** (TAR-092). A note inside a note loses text (`body.rs`, `note` has
+  to be a `Vec<String>`); the limit of the images can be gone around (`sizes.rs`,
+  `content/images.rs`); `<!-->` in `markup.rs`; three rules with no test; a limit in
+  `write_mathml`, and the false alarm of `\\def`.
+- **Fonts** (TAR-093, 105). `fonts::sweep` stays off: with a new library beside an old folder it
+  would erase every imported font. A new version of a font that is missing; five rules with no
+  test in the core and three in the screens; signal 11 of GTK in the dialog of Custom Fonts, seen
+  in the tests and never in 360 openings, cause open; the name of a second weight shown in the
+  letter of the interface.
+- **Progress** (TAR-094). `failed()` over a newer place; `flush` at the close of the app; a read
+  after a failure; news of the phone within a second.
+- **The place and the keys** (TAR-098). The swipe with a finger; a turn during the restoring;
+  resizing on a screen that is all picture; four rules with no test. A wide box (a table, a
+  formula) is not scrolled by the arrows, which turn the page.
+- **The sheets** (TAR-097). A formula in the middle of a sentence that is too wide; `.math-block`
+  with no `tabindex`; the margin in a narrow window; the focus ring (2.28 and 2.18) and the rule
+  (2.65 and 2.42) below the contrast of 3; `prefers-contrast`; Chinese and Japanese.
+- **The shell** (TAR-096). Six rules with no test; a loose `TypeError` of foliate at the close.
+- **The view** (TAR-100). The long wait of the first opening should count only when the `open` was
+  written.
+- **The window** (TAR-101). A link inside the article that jumps to its end counts as reading, and
+  finishes the article in 5 s; the mark of a footnote opens nothing, as its balloon is of TAR-103
+  (the message already brings the text); the tests of the old drawing with no live pair are listed
+  in `plans/TAR-101.md`; the folder of the filter is not cleaned when the app closes; closing
+  the window right after a scroll loses up to a second of the place (`flush` in
+  `connect_close_request`); if the filter of the page cannot be made, Try Again does nothing
+  until the app starts again (`webview/view.rs`, `Input::Retry`); in a window that is not drawn,
+  an article with a saved place can wait about 10 s (`session.js`, `frame()` with no limit).
+- **Preferences** (TAR-106). Values cut at 200 % in 360 to 400 px; the decimal separator of the
+  language.
+- **Tests.** `the_text_and_the_title_of_the_article_that_is_open_follow_the_sync…` fell once
+  under load, cause open; `popover::pictures` drew nothing once under load. From the second
+  review of TAR-080: no test sees `settle_at_most` go back to its old rule, the test of the 200
+  folders does not see a window stopped by a wait (only by work), and `shard-tests.py` gives a
+  test that ends with status 0 and no result a second chance.
+
+### What the manager decided today
+
+- The first opening of an article after the start of the app waits up to 10 s for the page, and
+  not the 3 s of DEC-072, because WebKit starts its processes then. The others keep 3 s. Told to
+  the owner, who may veto it.
+- The policy of the shell gained `lectern://reader/css/`, and nothing else: told to the owner.
+- A missing font is told once a session. Lexend is the seventh font, after Atkinson.
+- An article opened from the list does not take the keyboard from it; Enter does.
+- `main` received the finished work of the day as one commit, with the owner's OK, as Stages 2
+  and 3 did (DEC-062, 073): the detail of the 540 commits stays on `stage-4`, which is never
+  rebased. When the stage closes, `main` gets the rest the same way.
+- The spec was followed where the code had left it: R, Ctrl+=, Ctrl+- and Ctrl+0 work in the
+  article and in the list, and the keyboard goes back to the article when the popover closes.
 
 ## Overview
 
@@ -62,15 +132,17 @@ searches articles, online or not, in the approved design.
 | 1 | Foundation: identity, license, SDK, CI, lints | Done, on `main` |
 | 2 | Design: mockups, specs, icons | Done and approved, on `main` as one commit |
 | 3 | The core and the screens of To Read (47 tasks) | Done, on `main` |
-| 4 | The safe reader in WebKitGTK, typography, the dictionary (31 tasks) | The plan and the four proofs done; wave 1 starts |
+| 4 | The safe reader in WebKitGTK, typography, the dictionary (31 tasks) | 20 done, 5 paused, 6 to start: see the checkpoint |
 | 5 to 9 | Discover, annotations, My Documents, Books, Qt | Arcs only, no tasks |
 
-**The app opens the new window** since 2026-12-20. Installed on 2026-12-20, for the owner's test.
+**The app installed on 2026-12-20, 17:25, has the new reader**; how to go back to the one of
+the morning is in the checkpoint.
 
 ## Next steps, in order
 
-1. Stage 4, on `stage-4`: wave 1 is TAR-087, 088 and 090; the order is in the hub.
-2. The refinements that the owner tells, between the waves.
+1. Ask the owner how the week with the reader went; what they tell comes first.
+2. Stage 4, on `stage-4`: the paused fronts, then TAR-102 and 109 to 113 (the checkpoint says how).
+3. The list "For next week" of the checkpoint.
 
 ## Decisions, and why
 
@@ -92,11 +164,12 @@ DEC-072). Those that shape the code:
 - **Downloaded for offline** (DEC-055): everything that is not archived, and the Favorites.
   The rest of the Archive downloads when opened.
 - **Formulas stay as TeX** (DEC-057); reading time at 238 words a minute (DEC-059).
-- **The reader will be WebKitGTK with foliate-js** (DEC-012, 013, 069); until Stage 4, a
-  bridge draws the article with GTK's own widgets (TAR-075).
+- **The reader is WebKitGTK with foliate-js** (DEC-012, 013, 069), since TAR-101: the bridge of
+  Stage 3, which drew the article with GTK's own widgets (TAR-075), is gone.
 - **The reader is closed by nine layers** (DEC-072, the owner's, from TAR-083): nothing of the
   article runs; if the network filter fails the article does not open; a link opens only in
-  the browser and only with a click; a page that hangs for 3 s is stopped. Cost: some
+  the browser and only with a click; a page that hangs for 3 s is stopped (10 s for the first
+  opening after the start, decided by the manager on 2026-12-20, told to the owner). Cost: some
   formulas lose colors and spacing.
 - **The dictionary and the colors of the code** (DEC-070, 071): Wiktionary, with no
   pronunciation or origin for English words; Lectern's own pack of languages for `syntect`.
@@ -140,9 +213,10 @@ Accepted limits and work for later, none of which loses data:
   for 109 ms in a debug build; the cause and the correction are in `plans/TAR-077-b.md`. The
   row shows the address of the site and not its name: Instapaper does not send it, and the
   library does not keep the one that the local extraction reads.
-- **Reader, until Stage 4.** A write of the progress that failed is tried again with another
-  position or when the article opens again, not at the close of the app; if the process ends
-  without closing the window, the scroll of the last second is lost.
+- **Reader.** A write of the progress that failed is tried again with another position or when
+  the article opens again, not at the close of the app, and closing the window right after a
+  scroll loses up to a second of the place (no `flush` in `connect_close_request`). The rest is
+  in the checkpoint, "For next week".
 - **Tests.** Broadway falls now and then in `sections::`; the runner repeats the test. Two
   tests failed once each on a loaded machine, with no cause found:
   `the_last_status_event_and_the_last_undo_event_are_the_last_state` and
@@ -151,7 +225,8 @@ Accepted limits and work for later, none of which loses data:
   `the_letters_typed_in_preferences_do_not_reach_the_article`, where Archive answered a key
   typed in a dialog: watch it, as it would be a real defect. The day of use (`tour_tests`)
   waits by time in places, 300 and 800 ms. `make lint` and `make test` together on a
-  fresh copy may quarrel over `config.rs`: run them again.
+  fresh copy quarrel over `config.rs` unless Meson is configured first, as the manager's proof
+  script does.
 - **Stage 4**, from the proofs: the `reqwest` of the core has no `gzip`; the lines of
   `design/spec/reader.md` to change are listed in `plans/TAR-085.md`; blank pages after a
   table at the end, to see in TAR-097; in the first installed app, no line of the log may say

@@ -5,9 +5,24 @@
 
 #[rustfmt::skip]
 mod config;
+#[allow(
+    dead_code,
+    reason = "the old bridge, which nothing uses since TAR-101: TAR-102 removes it"
+)]
 mod article;
 mod modals;
 mod styles;
+
+// The modules of the reader of Stage 4 (TAR-090): each folder starts as a
+// skeleton with an `attach` hook that the article column or the window calls,
+// and the task that owns it writes the body.
+pub mod findbar;
+pub mod fullscreen;
+pub mod lookup;
+pub mod reading;
+pub mod selection;
+pub mod webview;
+pub mod zen;
 
 // The screens of the new interface (TAR-064), each built on its own with the
 // tests of its folder, and the window (TAR-065) that puts them together and
@@ -238,7 +253,15 @@ fn run() -> anyhow::Result<()> {
     let monitor = gio::NetworkMonitor::default();
     let network = launch::network_of(monitor.is_network_available());
 
-    let backend = match Paths::xdg().and_then(|paths| Backend::start(paths, network)) {
+    // The reader and the fonts that ship are where the package installs them.
+    let paths =
+        Paths::xdg().map(|paths| paths.with_pkgdatadir(std::path::Path::new(config::PKGDATADIR)));
+    // Pango knows the fonts that ship from the start, so that the list of the
+    // Font page and its row draw each name in its own face.
+    if let Ok(paths) = &paths {
+        reading::font_actions::register_folder(&paths.shipped_fonts);
+    }
+    let backend = match paths.and_then(|paths| Backend::start(paths, network)) {
         Ok(backend) => backend,
         Err(error) => {
             // The person is told in a window of its own, and the app ends with

@@ -1,0 +1,11 @@
+{
+  "why": "A `v` that is another integer.",
+  "direction": "message",
+  "input": {
+    "v": 2,
+    "type": "ready"
+  },
+  "refused": {
+    "error": "version"
+  }
+}

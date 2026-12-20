@@ -49,6 +49,11 @@ pub enum ContentError {
         limit: usize,
         announced: Option<u64>,
     },
+    /// The image has more than `limit` pixels (its width times its height, as
+    /// its header says), which cannot be drawn without taking the memory of
+    /// the computer. The file was not kept.
+    #[error("the image has more than {limit} pixels")]
+    TooManyPixels { limit: u64 },
     /// The page has more than `limit` elements, too many to look for the
     /// article among them.
     #[error("the page has more than {limit} elements")]

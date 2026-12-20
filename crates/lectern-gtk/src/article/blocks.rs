@@ -1082,6 +1082,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::*;
+    use crate::testing::display::processor_time;
 
     /// The runs, with a line break where the text breaks its line.
     fn lines_of(runs: &[Run]) -> String {
@@ -1579,10 +1580,16 @@ mod tests {
             ("html", "<b>".repeat(1_500_000)),
             ("list", "- item\n".repeat(700_000)),
         ];
+        // What it must not do is to hang: it is the work that is limited, as
+        // the processor counts it, and not the time that goes by while a slow
+        // machine gives its turns to other tests.
         for (name, markdown) in shapes {
-            let started = Instant::now();
+            let (started, cpu) = (Instant::now(), processor_time());
             let blocks = parse(&markdown);
-            let took = started.elapsed();
+            let took = match (cpu, processor_time()) {
+                (Some(before), Some(after)) => after.saturating_sub(before),
+                _ => started.elapsed(),
+            };
             assert!(took < Duration::from_secs(20), "{name} took {took:?}");
             drop(blocks);
         }

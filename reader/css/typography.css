@@ -1,0 +1,160 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ricardo Paiva
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/*
+ * The text of the article: what each reading setting does to it.
+ *
+ * The core writes the value of every property used here (`reader/style.rs`,
+ * `VARIABLES.md` has the names) and this sheet defines none of them; the
+ * numbers that are no setting (the heading scale, the 0.5 of the x-height) are
+ * the design's (`design/spec/reader.md`, "Typography"). The colours are in
+ * `themes.css`, the blocks (tables, code, notes, images) in `content.css`.
+ *
+ * Only logical properties, so that the writing direction of the article
+ * (`dir`, `lang`) mirrors everything by itself.
+ *
+ * The paginator of foliate-js writes its own `!important` styles on the root
+ * and the body of the section (the padding of the root, the maximum width and
+ * the margin of the body), and those win over the lines marked "standalone"
+ * below. They are here so that a page that is not in the paginator, such as the
+ * one of the tests, lays out the same way.
+ */
+
+html {
+  box-sizing: border-box;
+  /* The text keeps the size the settings gave it, whatever the view zooms. */
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  /* Standalone: the least space beside the column. */
+  padding-inline: var(--reader-margin);
+}
+
+/*
+ * The optical size follows the font size, for the fonts that have the axis
+ * (Literata, Source Serif 4, Newsreader and Inter). `font-optical-sizing: auto`
+ * does nothing in WebKitGTK 2.54.4 (`plans/TAR-085.md`, question 3), so the
+ * axis is set here, on each element by its own size. Charis and Atkinson have
+ * no such axis, where this is harmless. Drop this rule when the runtime has
+ * WebKitGTK 2.54.5, which fixes `auto`. A rule that uses the `font` shorthand
+ * must carry its own `font-variation-settings`, since the shorthand resets it.
+ */
+* {
+  font-variation-settings: "opsz" calc(1em / 1px);
+}
+
+body {
+  /* Standalone: the column, as wide as the measure of the page's script says
+     (`--reader-measure`, pixels): until it is written there is no maximum. */
+  max-inline-size: var(--reader-measure, none);
+  margin: 0;
+  margin-inline: auto;
+
+  font-family: var(--reader-font-family);
+  font-size: var(--reader-font-size);
+  /* Every face shows the same x-height at the same size: a new font changes
+     the voice and not the size. */
+  font-size-adjust: 0.5;
+  /* 400, and 370 on a dark page, where light text looks heavier (a variable
+     font only: Charis has one weight and stays at 400). */
+  font-weight: var(--reader-weight);
+  line-height: var(--reader-line-height);
+  word-spacing: var(--reader-word-spacing);
+  letter-spacing: var(--reader-letter-spacing);
+  font-kerning: normal;
+  font-optical-sizing: auto;
+  font-variant-ligatures: common-ligatures;
+  /* Text figures, of varying width, in the text; labels, tables and code ask
+     for lining figures themselves. */
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  hanging-punctuation: first allow-end last;
+  hyphens: var(--reader-hyphens);
+  /* `pretty` only with Justify and Hyphenate both off: the core decides. */
+  text-wrap: var(--reader-wrap);
+  /* A long word or address breaks instead of widening the page. */
+  overflow-wrap: break-word;
+  orphans: 2;
+  widows: 2;
+}
+
+/* In the scrolled layout the page has room above the title and below the end;
+   in the paged ones the paginator owns the vertical space, and a padding at
+   the end would be a blank page. */
+:root:not([data-layout="paged"], [data-layout="two"]) body {
+  padding-block: 2.2em 6.6em;
+}
+
+/* --- The title and the subtitle --- */
+
+.reader-title {
+  margin: 0;
+  font-family: var(--reader-heading-font-family, var(--reader-font-family));
+  font-size: 2.2em;
+  font-weight: 650;
+  line-height: 1.1;
+  /* The design's own tightening: the title ignores the spacing settings. */
+  letter-spacing: -0.012em;
+  word-spacing: 0;
+  text-align: start;
+  text-wrap: balance;
+  hyphens: manual;
+}
+
+.reader-dek {
+  margin: 0.7em 0 0;
+  font-size: 1.15em;
+  font-style: italic;
+  line-height: 1.42;
+  color: var(--reader-dim);
+  text-align: start;
+  hyphens: manual;
+}
+
+/* --- Paragraphs --- */
+
+p {
+  margin-block: 0 calc(var(--reader-paragraph-spacing) * 1em);
+  margin-inline: 0;
+  text-align: var(--reader-text-align);
+}
+
+/*
+ * Paragraph Spacing at 0 is Indent: no space between paragraphs and a first
+ * line indented by 1.5 em, never both, and no indent after a heading, a quote
+ * or a figure. The class is on the root of the page, written from the
+ * settings (`PageAttrs`): the space around lists and quotes does not close.
+ */
+:where(.indent) p {
+  margin-block-end: 0;
+}
+.indent p + p {
+  text-indent: 1.5em;
+}
+/* An image alone in its paragraph is no first line. */
+.indent p:has(> img:only-child) {
+  text-indent: 0;
+}
+.indent :is(blockquote, figure, pre, :is(ul, ol):not(li *)) {
+  margin-block: 1em;
+}
+
+strong,
+b {
+  font-weight: 700;
+}
+
+/* --- Scripts that join their letters --- */
+
+/*
+ * Arabic, Persian and Urdu ignore Letter Spacing, which would break the words
+ * apart, and have no italic: emphasis is weight. The code inside keeps its own
+ * face. This rule is more specific than those of the title and the subtitle.
+ */
+:is(:lang(ar), :lang(fa), :lang(ur)) :not(pre *, code) {
+  font-style: normal;
+  letter-spacing: 0;
+}
+:is(:lang(ar), :lang(fa), :lang(ur)) :is(em, i, cite, dfn) {
+  font-weight: 650;
+}

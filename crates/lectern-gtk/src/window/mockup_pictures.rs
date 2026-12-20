@@ -174,8 +174,13 @@ impl Scene {
             self.shell.process_events();
             self.shell.model().item.is_some()
         });
-        // The text and the thumbnails come by the loop, and the page draws.
-        run_for(Duration::from_millis(1200));
+        // The page says where it is: it is drawn, with its style.
+        wait_until("the page of the article to be drawn", || {
+            self.shell.process_events();
+            self.shell.model().reader.model().place().is_some()
+        });
+        // The thumbnails come by the loop.
+        run_for(Duration::from_millis(400));
         wait_for_frames(&self.window, 3);
     }
 
@@ -733,4 +738,134 @@ fn shell_archived_article_in_favorites() {
     scene.wait_for_the_article();
     scene.quiet();
     scene.shoot("shell-archived", &LIGHT);
+}
+
+// --- TAR-101: the article, in the window -------------------------------------------------
+
+impl Scene {
+    /// Changes the settings of the reader, as the popover does, and waits for the
+    /// page to be told.
+    fn change_the_reading(
+        &self,
+        change: impl FnOnce(&mut lectern_core::reader::settings::ReaderSettings) + Send + 'static,
+        done: impl Fn(&Reader) -> bool,
+    ) {
+        use lectern_core::facade::ReaderDoor;
+        let core = self.shell.model().core.clone();
+        let task = core.change_reader_settings(Box::new(change));
+        relm4::tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("a runtime")
+            .block_on(task)
+            .expect("the settings");
+        wait_until("the page to be told", || {
+            self.shell.process_events();
+            done(&self.shell.model().reader.model())
+        });
+        self.quiet();
+    }
+}
+
+#[gtk::test]
+#[ignore = "a picture on request"]
+fn reading_wide_and_narrow() {
+    let scene = Scene::new();
+    scene.reading();
+    scene.shoot("reading-wide", &BOTH);
+    scene.at(NARROW);
+    scene.shell.send_input(Msg::ShowPage(Page::Reader));
+    scene.quiet();
+    scene.shoot("reading-narrow", &BOTH);
+}
+
+#[gtk::test]
+#[ignore = "a picture on request"]
+fn reading_on_sepia() {
+    use lectern_core::reader::settings::Background;
+    let scene = Scene::new();
+    scene.reading();
+    scene.change_the_reading(
+        |settings| settings.background = Background::Sepia,
+        |reader| {
+            reader
+                .style_attrs()
+                .is_some_and(|attrs| attrs.background == Background::Sepia)
+        },
+    );
+    scene.shoot("reading-wide-sepia", &LIGHT);
+    scene.at(NARROW);
+    scene.shell.send_input(Msg::ShowPage(Page::Reader));
+    scene.quiet();
+    scene.shoot("reading-narrow-sepia", &LIGHT);
+}
+
+/// The darkest background inside the light style: the header and the bar go
+/// with the page, and the rest of the window stays light.
+#[gtk::test]
+#[ignore = "a picture on request"]
+fn reading_on_black_in_the_light_style() {
+    use lectern_core::reader::settings::Background;
+    let scene = Scene::new();
+    scene.reading();
+    scene.change_the_reading(
+        |settings| settings.background = Background::Black,
+        |reader| {
+            reader
+                .style_attrs()
+                .is_some_and(|attrs| attrs.background == Background::Black)
+        },
+    );
+    scene.shoot("reading-wide-black", &LIGHT);
+    scene.at(NARROW);
+    scene.shell.send_input(Msg::ShowPage(Page::Reader));
+    scene.quiet();
+    scene.shoot("reading-narrow-black", &LIGHT);
+}
+
+#[gtk::test]
+#[ignore = "a picture on request"]
+fn reading_with_the_popover_open() {
+    let scene = Scene::new();
+    scene.reading();
+    let button =
+        crate::testing::widget_inspection::find_all_descendants_by_type::<gtk::MenuButton>(
+            scene.shell.model().reader.widget(),
+        )
+        .into_iter()
+        .find(|button| button.icon_name().as_deref() == Some("font-x-generic-symbolic"))
+        .expect("the button of the reading settings");
+    button.popup();
+    wait_until("the popover", || {
+        scene.shell.process_events();
+        button.popover().is_some_and(|popover| popover.is_mapped())
+    });
+    scene.quiet();
+    scene.shoot_open("reading-popover", &BOTH);
+    button.popdown();
+}
+
+#[gtk::test]
+#[ignore = "a picture on request"]
+fn reading_in_each_font() {
+    use lectern_core::reader::settings::TextFont;
+    let scene = Scene::new();
+    scene.reading();
+    for (name, file, font) in [
+        ("atkinson", "Atkinson", TextFont::Atkinson),
+        ("lexend", "Lexend", TextFont::Lexend),
+        ("inter", "Inter", TextFont::Inter),
+    ] {
+        let chosen = font.clone();
+        scene.change_the_reading(move |settings| settings.text_font = chosen, |_| true);
+        wait_until("the page to ask for the font", || {
+            scene.shell.process_events();
+            crate::webview::testing::fonts_asked()
+                .iter()
+                .any(|address| address.contains(file))
+        });
+        // The face loads and the page is laid out again with it.
+        run_for(Duration::from_millis(1500));
+        scene.quiet();
+        scene.shoot(&format!("reading-{name}"), &LIGHT);
+    }
 }

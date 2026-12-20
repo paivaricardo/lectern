@@ -54,6 +54,7 @@ use super::lifecycle;
 use super::locks::{Alive, Gates, Life, SearchGate};
 use super::order::Order;
 use super::paths::{LibraryPlace, Paths};
+use super::reader::{Pages, ReaderDoor};
 use super::scheduler::Engine;
 use super::session::Session;
 use super::state::{Account, Network, Status};
@@ -64,6 +65,7 @@ use crate::content::images::ImageCache;
 use crate::instapaper::{client, ApiConnector, InstapaperApi};
 use crate::library::connection::Library;
 use crate::library::LibraryError;
+use crate::reader::lookup;
 use crate::secrets::keyring::KeyringStore;
 use crate::secrets::SecretStore;
 use crate::sync::account;
@@ -78,8 +80,15 @@ pub type Clock = Arc<dyn Fn() -> Timestamp + Send + Sync>;
 /// The core of Lectern, as an interface holds it: a clone is a pointer, and
 /// every clone is the same core. It has no generic type; see the
 /// [module](self).
+///
+/// It holds two doors: [`Door`], which it derefs to, and [`ReaderDoor`], which
+/// it implements (a screen of the reader imports the trait). Opened, both are
+/// the same [`Core`].
 #[derive(Clone)]
-pub struct AppCore(Arc<dyn Door>);
+pub struct AppCore {
+    door: Arc<dyn Door>,
+    reader: Arc<dyn ReaderDoor>,
+}
 
 impl AppCore {
     /// Opens the core of the app: the real API, the keyring of the desktop and
@@ -104,14 +113,37 @@ impl AppCore {
                 network,
             )
             .await?;
-            Ok(Self::from_door(Arc::new(core)))
+            Ok(Self::from_core(core))
         })
     }
 
     /// A core that is a door of the caller's own: a screen's test gives it
-    /// the answers it needs, with none of the machinery.
+    /// the answers it needs, with none of the machinery. Its reader answers
+    /// [`ReaderError::NotBuilt`](crate::reader::ReaderError::NotBuilt) to
+    /// everything; [`from_doors`](Self::from_doors) gives one of its own.
     pub fn from_door(door: Arc<dyn Door>) -> Self {
-        Self(door)
+        Self::from_doors(door, Self::no_reader())
+    }
+
+    /// A core made of two doors of the caller's own: the one of the
+    /// library and the one of the reader.
+    pub fn from_doors(door: Arc<dyn Door>, reader: Arc<dyn ReaderDoor>) -> Self {
+        Self { door, reader }
+    }
+
+    /// The core that is both doors.
+    pub(super) fn from_core<C, S>(core: Core<C, S>) -> Self
+    where
+        C: ApiConnector + 'static,
+        C::Api: InstapaperApi,
+        S: SecretStore + 'static,
+    {
+        Self::from_doors(Arc::new(core.clone()), Arc::new(core))
+    }
+
+    /// The door of the reader, for the implementation of [`ReaderDoor`].
+    pub(super) fn reader_door(&self) -> &dyn ReaderDoor {
+        &*self.reader
     }
 }
 
@@ -119,7 +151,7 @@ impl Deref for AppCore {
     type Target = dyn Door;
 
     fn deref(&self) -> &Self::Target {
-        &*self.0
+        &*self.door
     }
 }
 
@@ -201,6 +233,15 @@ pub struct Inner<C: ApiConnector, S> {
     pub wake: Arc<Notify>,
     /// `None` until the startup task has built them, and after `close`.
     pub heavy: Mutex<Option<Heavy>>,
+    /// The client of the lookups (TAR-095): one request at a time, and what
+    /// `Retry-After` said. It builds nothing until the first request.
+    pub lookups: lookup::Client,
+    /// The page of the article that `open_article` was **asked for** last (not
+    /// the one that ended last), which `resolve` serves at
+    /// `lectern://reader/article/<id>`. Any other article is a 404, so a page
+    /// that was not opened cannot be read (TAR-088). A leaf: held to number a
+    /// call, to swap or to clone an `Arc`.
+    pub last_page: Mutex<Pages>,
 }
 
 impl<C: ApiConnector, S> Drop for Inner<C, S> {
@@ -320,6 +361,8 @@ where
                 engine: Arc::new(Mutex::new(Engine::new())),
                 wake: Arc::new(Notify::new()),
                 heavy: Mutex::new(None),
+                lookups: lookup::Client::new(),
+                last_page: Mutex::new(Pages::default()),
             }),
         };
         lifecycle::start(&core).await;

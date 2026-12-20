@@ -66,6 +66,18 @@ thiserror = "2.0.11"
 tokio = { version = "1.54.1", default-features = false, features = ["macros", "rt", "sync", "time"] }
 tracing = "0.1.44"
 url = "2.5.9"
+# The formulas of an article, LaTeX into MathML (DEC-069, TAR-087). Pinned: the
+# reader checks its output against a closed list of MathML elements (TAR-083),
+# and a new version may write something else.
+pulldown-latex = "=0.8.0"
+# The colors of the code in an article (DEC-069, DEC-070, TAR-087): the lean
+# set, with the engine in Rust (`regex-fancy`, no C library) and no bundled
+# syntaxes or themes: the reader loads its own pack (`reader/syntaxes.packdump`,
+# DEC-071), and the colors come from the design's stylesheets, with `html`
+# writing the spans with classes. Pinned: the pack is syntect's own dump format,
+# made by build-aux/syntax-pack/ with the same version. It needs `bincode`
+# (RUSTSEC-2025-0141, see deny.toml).
+syntect = { version = "=5.3.0", default-features = false, features = ["parsing", "html", "regex-fancy"] }
 # The language of an article's text (TAR-043).
 whatlang = "0.18.0"
 # Clears a secret's value from memory when it is dropped.

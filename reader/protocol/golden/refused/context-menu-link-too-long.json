@@ -1,0 +1,30 @@
+{
+  "why": "An address.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "context-menu",
+    "visit": 3,
+    "x": 1,
+    "y": 2,
+    "on_selection": false,
+    "link": "https://example.org/"
+  },
+  "fill": [
+    {
+      "path": [
+        "link"
+      ],
+      "prefix": "https://example.org/",
+      "with": "a",
+      "length": "limit+1",
+      "prefix_counts": true
+    }
+  ],
+  "limit": "max_href_chars",
+  "refused": {
+    "error": "field",
+    "field": "link",
+    "problem": "too-long"
+  }
+}

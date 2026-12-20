@@ -93,7 +93,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
           deps=$(cargo tree --locked -p lectern-core -e normal,build --target all --prefix none --format '{p}' | awk '{print $1}' | sort -u)
-          gui='^(adw|cairo|gdk|gio|glib|gobject|graphene|gsk|gtk|javascriptcore|libadwaita|pango|relm4|webkit)'
+          gui='^(adw|cairo|gdk|gio|glib|gobject|graphene|gsk|gtk|javascriptcore|libadwaita|pango|relm4|soup|webkit)'
           if offenders=$(printf '%s\n' "$deps" | grep -E "$gui"); then
             echo "::error title=Core independence::lectern-core must not depend on GTK, GLib, GIO, relm4, WebKit or the rest of the GUI stack, but its tree has: ${offenders//$'\n'/, }"
             exit 1

@@ -1,0 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Ricardo Paiva */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+@import url("https://evil.test/a.css");
+@font-face { font-family: x; src: url("http://evil.test/a.woff2"); }
+body { background: url("https://evil.test/a.png"); }

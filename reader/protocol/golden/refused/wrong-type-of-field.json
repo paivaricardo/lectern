@@ -1,0 +1,13 @@
+{
+  "why": "A field of the wrong type.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "key",
+    "visit": 3,
+    "key": 5
+  },
+  "refused": {
+    "error": "malformed"
+  }
+}

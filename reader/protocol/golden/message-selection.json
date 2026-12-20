@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "type": "selection",
+  "visit": 3,
+  "text": "A good reading stand is a kind of silence you can put in a room.",
+  "rects": [
+    {
+      "x": 24,
+      "y": 310.5,
+      "width": 512,
+      "height": 28.8
+    },
+    {
+      "x": 24,
+      "y": 339.3,
+      "width": 301.25,
+      "height": 28.8
+    }
+  ],
+  "collapsed": false
+}

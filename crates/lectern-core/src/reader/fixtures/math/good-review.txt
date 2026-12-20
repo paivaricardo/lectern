@@ -1,0 +1,98 @@
+% SPDX-FileCopyrightText: 2026 Ricardo Paiva
+% SPDX-License-Identifier: GPL-3.0-or-later
+% The 94 good formulas of the review of TAR-083 (plans/TAR-083.md, appendix C, lists_rev.rs).
+% One formula a line; the lines that start with % are comments. The marker \u{0} is a NUL and \u{c} a form feed, which the test puts back.
+E = mc^2
+a<b
+a<b>c
+x<y<z
+\{x \in \mathbb{R} : x<0\}
+P(X<x)
+\frac{a<b}{c>d}
+a \lt b \gt c
+a\&b
+\text{if } x<y \text{ and } y>z
+\text{R\&D}
+\text{a < b}
+\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
+\sum_{n=1}^{\infty} \frac{1}{n^2}
+\oint_C \vec{F}\cdot d\vec{r}
+\iiint_V \nabla\cdot\mathbf{F}\,dV
+\sqrt[3]{x+y}
+\binom{n}{k}
+\dbinom{n}{k}
+\tfrac12
+\cfrac{1}{1+\cfrac{1}{x}}
+\begin{pmatrix} a & b \\ c & d \end{pmatrix}
+\begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}
+\begin{vmatrix} a & b \\ c & d \end{vmatrix}
+\begin{cases} x & x<0 \\ -x & x\ge 0 \end{cases}
+\begin{aligned} a &= b+c \\ d &< e \end{aligned}
+\begin{align} a &= b \\ c &= d \end{align}
+\begin{gather} a \\ b \end{gather}
+\begin{array}{c|c} a & b \\ \hline c & d \end{array}
+\begin{array}{|l|r|} a & b \\ c & d \end{array}
+\begin{smallmatrix} a & b \\ c & d \end{smallmatrix}
+\begin{equation} x=1 \end{equation}
+\begin{multline} a \\ b \end{multline}
+\begin{split} a &= b \\ &= c \end{split}
+\left( \frac{a}{b} \right)
+\left\{ x \middle| y \right\}
+\left. \frac{df}{dx} \right|_{x=0}
+\bigl( \Bigl( \biggl( \Biggl( x
+\langle \psi | \phi \rangle
+\lVert x \rVert
+\lfloor x \rfloor \lceil y \rceil
+\hat{x} \bar{y} \tilde{z} \dot{a} \ddot{b} \vec{v}
+\overline{AB} \underline{x}
+\widehat{xyz} \widetilde{abc}
+\overbrace{a+b}^{n} \underbrace{c+d}_{m}
+\overset{a}{b} \underset{c}{d} \stackrel{def}{=}
+\xrightarrow{f} \xleftarrow[g]{h}
+\lim_{x \to 0} \frac{\sin x}{x}
+\operatorname{argmax}_x f(x)
+\operatorname*{argmin}_\theta L
+\operatorname{sn}(x)
+\mathrm{d}x \mathbf{A} \mathcal{L} \mathbb{E} \mathfrak{g} \mathsf{T} \mathtt{x} \mathit{y} \boldsymbol{\beta}
+\color{red} x
+\color{#ff0000} x
+\textcolor{blue}{y}
+\colorbox{yellow}{z}
+\fcolorbox{red}{yellow}{w}
+\boxed{E=mc^2}
+a \quad b \qquad c \, d \; e \! f \: g
+\hspace{1cm} x
+\hspace{-0.5em} x
+\kern 3pt x
+\rule{1em}{2pt}
+\phantom{x} y
+\cancel{x}
+\not= \neq \not\in
+A \implies B \iff C
+\forall x \exists y \neg z \land \lor
+x' + x'' + f'(x)
+\prod_{i=1}^n x_i
+\bigcup_{i} A_i \bigcap_j B_j
+\alpha\beta\gamma\Gamma\Delta\Omega\varepsilon
+1{,}000
+50\%
+\$5
+\#1
+a\_b
+x \mod y \pmod{n} \bmod 2
+\ce{H2O}
+\tag{1} x=y
+\displaystyle \sum_i
+\substack{a \\ b}
+\sum_{\substack{i<n \\ j<m}} x
+\ldots \cdots \vdots \ddots
+\mathring{A}
+\text{é ção — “x”}
+\aleph_0
+\begin{matrix} a \\ \\ b \end{matrix}
+\begin{bmatrix} a \\[1em] b \end{bmatrix}
+π r^2
+x_{y_{z_{w}}}
+\mathop{lim}_x
+\vert x \vert < \epsilon
+\color{rgb(1,2,3)} x

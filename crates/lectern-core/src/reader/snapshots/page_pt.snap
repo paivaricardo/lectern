@@ -1,0 +1,68 @@
+---
+source: crates/lectern-core/src/reader/page/tests.rs
+expression: html
+---
+<!doctype html>
+<html lang="pt" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>A mesa de nogueira</title>
+</head>
+<body>
+<article class="reader">
+<header class="reader-head">
+<p class="reader-source" dir="auto"><span class="reader-tile tile-2" aria-hidden="true">O</span>Oficina Aberta</p>
+<h1 class="reader-title" dir="auto">A mesa de nogueira</h1>
+<div class="reader-byline">
+<span class="author" dir="auto">Ana Souza</span>
+<span class="dim" dir="auto">12 de março de 2026</span>
+<span class="dim" dir="auto">6 min de leitura</span>
+<span class="chips"><span class="chip" dir="auto">madeira</span><span class="chip" dir="auto">oficina</span></span>
+</div>
+</header>
+<div class="reader-body">
+<h2 id="h-a-mesa-de-nogueira">A mesa de nogueira</h2>
+<p><em>Como um móvel simples ensina a medir duas vezes antes de cortar.</em></p>
+<p>Na oficina do meu avô havia uma <strong>mesa de nogueira</strong> que nunca teve verniz. Ele dizia que
+a madeira "respira", e que quem a fecha demais acaba com <a href="https://example.org/oficina?parte=1&amp;ordem=2" rel="noopener noreferrer" data-external>uma peça rachada</a>
+na primeira estação seca<sup class="footnote-ref"><a href="#fn-1" id="fnref-1" role="doc-noteref">1</a></sup>. Veja também a seção <a href="#h-medidas">Medidas</a> e o <a>rodapé do texto</a>.</p>
+<p><img src="lectern://image/57aeba25e2f8591649a1557244078060d018f898034276e12827d208b942e1a0" alt="A mesa na oficina, em 1974" width="1600" height="900" loading="lazy"></p>
+<h2 id="h-medidas">Medidas</h2>
+<p>A fórmula que ele usava para a dilatação de uma tábua, <math display="inline"><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>=</mo><mi>α</mi><msub><mi>L</mi><mn>0</mn></msub><mi mathvariant="normal">Δ</mi><mi>T</mi></math>, cabe num bolso. Para a
+folga entre as tábuas:</p>
+<div class="math-block"><math display="block"><mi>g</mi><mo>=</mo><mfrac><mrow><msub><mi>L</mi><mn>0</mn></msub><mo>⋅</mo><mi>α</mi><mo>⋅</mo><mi mathvariant="normal">Δ</mi><mi>T</mi></mrow><mrow><mi>n</mi></mrow></mfrac></math></div>
+<div class="table-wrap" tabindex="0"><table>
+<thead><tr><th scope="col" align="left">Peça</th><th scope="col" align="center">Largura (cm)</th><th scope="col" align="right">Observação</th></tr></thead>
+<tbody>
+<tr><td align="left">Tampo</td><td align="center">90</td><td align="right">nogueira maciça</td></tr>
+<tr><td align="left">Pés</td><td align="center">7</td><td align="right"><strong>quatro</strong></td></tr>
+<tr><td align="left">Travessa</td><td align="center">12</td><td align="right"><code>encaixe</code> em cauda de andorinha</td></tr>
+</tbody></table></div>
+<blockquote>
+<p>Medir duas vezes, cortar uma.</p>
+</blockquote>
+<ol>
+<li>Aplainar as faces.</li>
+<li>Marcar o encaixe.</li>
+<li>Cortar com serrote fino.</li>
+</ol>
+<ul>
+<li>ferramentas: plaina, serrote, formão</li>
+<li>tempo: um fim de semana</li>
+</ul>
+<pre tabindex="0" dir="ltr"><code class="language-rust"><span class="hl-keyword">fn</span> <span class="hl-function">folga</span><span class="hl-punctuation">(</span><span class="hl-variable">largura</span><span class="hl-punctuation">:</span> <span class="hl-keyword">f64</span>, <span class="hl-variable">coeficiente</span><span class="hl-punctuation">:</span> <span class="hl-keyword">f64</span>, <span class="hl-variable">variacao</span><span class="hl-punctuation">:</span> <span class="hl-keyword">f64</span><span class="hl-punctuation">)</span> <span class="hl-punctuation">-&gt;</span> <span class="hl-keyword">f64</span> <span class="hl-punctuation">{</span>
+    <span class="hl-comment">// A madeira respira.
+</span>    largura <span class="hl-operator">*</span> coeficiente <span class="hl-operator">*</span> variacao
+<span class="hl-punctuation">}</span>
+</code></pre>
+<p>Texto com &lt;b onclick="x()"&gt;tags que não são nossas&lt;/b&gt; e um &lt;script&gt;alert(1)&lt;/script&gt; que vira texto.</p>
+</div>
+<section class="footnotes" role="doc-endnotes">
+<ol>
+<li id="fn-1"><p>A nogueira se move mais no sentido da largura do que no do comprimento. <a class="footnote-backref" href="#fnref-1" role="doc-backlink">↩</a></p>
+</li>
+</ol>
+</section>
+</article>
+</body>
+</html>

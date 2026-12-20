@@ -69,6 +69,17 @@ subdir('data')
 subdir('po')
 subdir('crates/lectern-gtk/src')
 
+# The portable reader (TAR-087): the page and foliate-js, read by the app from
+# PKGDATADIR. Whatever is added to reader/ is installed, with no list to keep,
+# except what only the tests and the developers read: reader/tests/, and the
+# examples and the numbers of the protocol (TAR-089).
+install_subdir(
+  'reader',
+  install_dir: pkgdatadir,
+  exclude_directories: ['tests', 'protocol'],
+  exclude_files: ['PROTOCOL.md'],
+)
+
 # The license texts travel with the app, as the Apache-2.0 (section 4a) and
 # the GTK Rust template's X11 license ask of every copy. Keep the list in step
 # with LICENSES/.
@@ -77,8 +88,30 @@ install_data(
   'LICENSES/Apache-2.0.txt',
   'LICENSES/CC0-1.0.txt',
   'LICENSES/GPL-3.0-or-later.txt',
+  'LICENSES/LicenseRef-sublimehq-Packages.txt',
+  'LICENSES/MIT.txt',
+  'LICENSES/OFL-1.1.txt',
+  'LICENSES/Unlicense.txt',
   'LICENSES/X11.txt',
   install_dir: datadir / 'licenses' / application_id,
+)
+
+# The copyright notices of the syntaxes of the reader's language pack, which
+# the licenses above ask to keep. Made by build-aux/syntax-pack/; a test of the
+# core fails if a syntax has no notice in it, or its license is not in the list
+# above.
+install_data(
+  'crates/lectern-core/src/reader/syntaxes-notices.txt',
+  install_dir: datadir / 'licenses' / application_id,
+)
+
+# The same for the seven fonts of the reader (TAR-093): the notices here, and the
+# text of each font's own license in fonts/, which the Flatpak manifests install
+# with the fonts themselves (build-aux/fonts-manifest.py).
+install_data(
+  'crates/lectern-core/src/reader/fonts/notices.txt',
+  install_dir: datadir / 'licenses' / application_id,
+  rename: 'fonts-notices.txt',
 )
 
 gnome.post_install(

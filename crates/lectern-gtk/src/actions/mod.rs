@@ -16,6 +16,7 @@ pub mod catalog;
 pub mod copy;
 pub mod flow;
 pub mod more;
+pub mod reader;
 
 /// The actions in the order in which they came here, which is the order of the
 /// commands to the core, for the tests of the window.

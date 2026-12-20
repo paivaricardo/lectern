@@ -544,19 +544,36 @@ fn the_first_page_of_a_question_that_was_replaced_is_not_installed() {
 #[gtk::test]
 fn a_page_of_the_old_results_that_comes_after_a_new_question_is_dropped() {
     let shown = many(120);
-    let before = shown.held();
+    assert_eq!(shown.held(), PAGE);
     let page = shown.tester.model().finding.pages.ask();
 
-    // A new question: the pages that were on their way are not wanted.
+    // A new question: the pages that were on their way are not wanted. Its
+    // answer, the 32 articles that have "article 1" in their titles, replaces
+    // the 50 that were on screen when the machine is quick, or some moments
+    // later: the test waits for it, so that what it counts is the same in
+    // both.
     shown.type_in("article 1");
-    wait_until("the question", || shown.script.on.search.times() == 2);
+    let wanted = shown
+        .rows
+        .iter()
+        .filter(|row| {
+            row.item
+                .title
+                .as_deref()
+                .is_some_and(|title| title.contains("Article 1"))
+        })
+        .count();
+    assert!(wanted > 0 && wanted < PAGE, "{wanted}");
+    wait_until("the answer to the new question", || {
+        shown.held() == wanted && shown.script.on.search.times() == 2
+    });
     let rows = shown.rows.iter().skip(50).take(50).cloned().collect();
     shown
         .tester
         .send_input(Input::Finding(Message::Page(page, 50, Ok(rows))));
     shown.tester.process_events();
 
-    assert_eq!(shown.held(), before, "what is on screen is not added to");
+    assert_eq!(shown.held(), wanted, "what is on screen is not added to");
 }
 
 #[gtk::test]
@@ -1475,7 +1492,14 @@ fn esc_clears_and_closes_and_gives_the_section_back_as_it_was_without_asking_the
     let adjustment = shown.tester.model().rows.scroll.vadjustment();
     wait_until("the layout", || adjustment.upper() > adjustment.page_size());
     adjustment.set_value(900.0);
-    ms(50);
+    // The rows follow the scroll in the next frame: what is on screen is
+    // taken when they have, and not after a time.
+    wait_until("the rows at the scroll", || {
+        shown
+            .titles()
+            .first()
+            .is_some_and(|title| title != "Article 120")
+    });
     let chosen = {
         let model = shown.tester.model();
         let at = 8;
@@ -1500,8 +1524,14 @@ fn esc_clears_and_closes_and_gives_the_section_back_as_it_was_without_asking_the
     assert_eq!(shown.entry().text().as_str(), "", "and cleared");
     assert!(!shown.showing());
     assert_eq!(shown.title(), "Inbox");
+    // The section is given back as it was, in the frames after the page
+    // changes: its scroll too is waited for.
+    wait_until("the scroll as it was", || {
+        (adjustment.value() - scrolled).abs() < 1.0
+    });
     assert!((adjustment.value() - scrolled).abs() < 1.0, "the scroll");
     assert_eq!(shown.tester.model().rows.selected_id(), Some(chosen));
+    wait_until("the rows where they were", || shown.titles() == titles);
     assert_eq!(shown.titles(), titles);
     assert_eq!(
         shown.script.on.list.times(),
@@ -1663,6 +1693,172 @@ fn the_undo_of_a_delete_made_in_a_search_comes_back_to_the_search_with_the_artic
         matches!(last, Some(Output::Selected(Some(open))) if open.id == work),
         "the reader has the article: {told:?}"
     );
+}
+
+/// The core says `Removed` when the article is deleted, and the Undo is
+/// answered before the list has heard it (TAR-080): the search is made again
+/// with the article in it, and then the news of the delete comes.
+#[gtk::test]
+fn the_news_of_a_delete_that_comes_after_its_undo_does_not_take_the_article_out_of_the_results() {
+    let shown = library();
+    let work = shown.row_of(sample::IN_THE_WORK_FOLDER).item.id;
+    shown.tester.send_input(Input::Search {
+        text: "slow".to_owned(),
+        item: Some(work),
+    });
+    wait_until("the two rows", || shown.titles().len() == 2);
+    wait_until("the article chosen", || {
+        shown.selected_in_results() == Some(work)
+    });
+    shown.outputs();
+
+    shown.say(Event::Articles(Articles::Removed { items: vec![work] }));
+    shown.say(Event::Articles(Articles::Changed { items: vec![work] }));
+    crate::testing::display::settle();
+
+    assert_eq!(shown.titles().len(), 2);
+    assert_eq!(shown.selected_in_results(), Some(work));
+    assert!(
+        !shown
+            .outputs()
+            .iter()
+            .any(|output| matches!(output, Output::Selected(None))),
+        "the reader keeps the article"
+    );
+}
+
+/// The same news, when the article was deleted again after the Undo: the core
+/// does not have it, and it goes.
+#[gtk::test]
+fn the_news_of_a_delete_of_an_undone_article_that_is_gone_again_takes_it_out_of_the_results() {
+    let shown = library();
+    let work = shown.row_of(sample::IN_THE_WORK_FOLDER).item.id;
+    shown.tester.send_input(Input::Search {
+        text: "slow".to_owned(),
+        item: Some(work),
+    });
+    wait_until("the two rows", || shown.titles().len() == 2);
+    wait_until("the article chosen", || {
+        shown.selected_in_results() == Some(work)
+    });
+
+    shown
+        .script
+        .world
+        .lock()
+        .expect("a lock")
+        .retain(|row| row.item.id != work);
+    shown.say(Event::Articles(Articles::Removed { items: vec![work] }));
+
+    wait_until("one row", || shown.titles().len() == 1);
+    assert_ne!(shown.selected_in_results(), Some(work));
+}
+
+/// The core cannot say whether the article is there: the news said that it
+/// was deleted, and it goes.
+#[gtk::test]
+fn the_news_of_a_delete_of_an_undone_article_goes_on_when_the_core_cannot_answer() {
+    let shown = library();
+    let work = shown.row_of(sample::IN_THE_WORK_FOLDER).item.id;
+    shown.tester.send_input(Input::Search {
+        text: "slow".to_owned(),
+        item: Some(work),
+    });
+    wait_until("the two rows", || shown.titles().len() == 2);
+    wait_until("the article chosen", || {
+        shown.selected_in_results() == Some(work)
+    });
+
+    shown.script.on.item.fail(FacadeError::Closed);
+    shown.say(Event::Articles(Articles::Removed { items: vec![work] }));
+
+    wait_until("one row", || shown.titles().len() == 1);
+}
+
+/// A wish of the section (End, an article asked for from outside) with pages
+/// on the way; then a result that is not of the section is chosen and the
+/// search is closed: the wish is older than that choice. Says which article
+/// stays open and what the window was told when the pages come.
+fn a_wish_then_a_result_that_is_not_of_the_section(wish: Input) -> (Option<ItemId>, Vec<Output>) {
+    let shown = articles(120);
+    let read = shown.row_of("Article 5").item.id;
+    shown
+        .script
+        .world
+        .lock()
+        .expect("a lock")
+        .retain(|row| row.item.id != read);
+    let held_at = |shown: &Shown| {
+        shown
+            .tester
+            .model()
+            .finding
+            .found
+            .as_ref()
+            .and_then(|found| found.held.iter().position(|row| row.item.id == read))
+    };
+    let pages = shown.script.on.list.hold();
+    shown.tester.send_input(wish);
+    wait_until("a page", || pages.waiting() == 1);
+    shown.search_for("Article 5");
+    wait_until("the result", || held_at(&shown).is_some());
+    let at = held_at(&shown).expect("a place");
+    shown.tester.model().finding.rows.choose(at);
+    crate::testing::display::settle();
+    shown.tester.send_input(Input::Finding(Message::Close));
+    wait_until("the section", || !shown.showing());
+    crate::testing::display::settle();
+    assert_eq!(shown.tester.model().open_apart(), Some(read));
+    shown.outputs();
+
+    let held = shown.tester.model().listing.held().len();
+    let last = shown
+        .tester
+        .model()
+        .listing
+        .held()
+        .next_page()
+        .expect("a page");
+    let all: Vec<_> = shown
+        .script
+        .world
+        .lock()
+        .expect("a lock")
+        .iter()
+        .filter(|row| row.item.id.0 < last.id.0)
+        .cloned()
+        .collect();
+    let rows: Vec<_> = all.iter().take(50).cloned().collect();
+    pages.open();
+    assert!(pages.answer(lectern_core::facade::row::Page {
+        next: rows
+            .last()
+            .filter(|_| all.len() > 50)
+            .map(|row| lectern_core::library::items::Cursor::from(&row.item)),
+        rows,
+    }));
+    wait_until("the page", || {
+        shown.tester.model().listing.held().len() > held
+    });
+    crate::testing::display::settle();
+    let open = shown.tester.model().open_apart();
+    let outputs = shown.outputs();
+    (open, outputs)
+}
+
+#[gtk::test]
+fn an_end_pressed_before_a_search_does_not_change_the_article_kept_open_after_it() {
+    let (open, outputs) = a_wish_then_a_result_that_is_not_of_the_section(Input::End);
+    assert_eq!(open, Some(ItemId(5)), "{outputs:?}");
+    assert!(outputs.is_empty(), "{outputs:?}");
+}
+
+#[gtk::test]
+fn an_article_asked_for_before_a_search_does_not_change_the_article_kept_open_after_it() {
+    let (open, outputs) =
+        a_wish_then_a_result_that_is_not_of_the_section(Input::Select(ItemId(60)));
+    assert_eq!(open, Some(ItemId(5)), "{outputs:?}");
+    assert!(outputs.is_empty(), "{outputs:?}");
 }
 
 #[gtk::test]

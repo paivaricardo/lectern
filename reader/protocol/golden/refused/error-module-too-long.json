@@ -1,0 +1,25 @@
+{
+  "why": "The module of an error.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "error",
+    "text": "x",
+    "module": "m"
+  },
+  "fill": [
+    {
+      "path": [
+        "module"
+      ],
+      "with": "m",
+      "length": "limit+1"
+    }
+  ],
+  "limit": "max_module_chars",
+  "refused": {
+    "error": "field",
+    "field": "module",
+    "problem": "too-long"
+  }
+}

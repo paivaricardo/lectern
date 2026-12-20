@@ -1,0 +1,10 @@
+{
+  "why": "No `v`.",
+  "direction": "message",
+  "input": {
+    "type": "ready"
+  },
+  "refused": {
+    "error": "malformed"
+  }
+}

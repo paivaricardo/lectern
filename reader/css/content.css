@@ -1,0 +1,750 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ricardo Paiva
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/*
+ * The blocks of the article: the head, the headings, quotes, lists, figures,
+ * tables, code, formulas and notes, and what each does when it is too wide or
+ * too long (`design/spec/reader.md`, "Content" and "Layouts").
+ *
+ * The rule of the page: no block makes the column wider, and no block makes the
+ * page scroll sideways. What does not fit scrolls inside its own box, breaks
+ * into lines or goes on in the next page. The element and the classes are the
+ * ones that the generator writes (`reader/page.rs`, a closed list); the classes
+ * of the code are `highlight`'s and those of the formulas `math`'s.
+ *
+ * The properties of the settings are the core's and the colours are
+ * `themes.css`'s. Only logical properties, so that a right-to-left article
+ * mirrors by itself. Code, which never mirrors, says `direction: ltr`.
+ */
+
+/* The face of the interface for the labels inside the page: the source line,
+   the byline, the captions and the footnote numbers. They are no text of the
+   article, so they ignore the spacing settings and take lining figures. */
+:root {
+  --reader-ui-font-family: system-ui, "Adwaita Sans", "Cantarell", sans-serif;
+}
+
+/* --- The head of the article --- */
+
+.reader-source,
+.reader-byline,
+.reader-byline *,
+.reader-chapter,
+figcaption {
+  font-family: var(--reader-ui-font-family);
+  font-size-adjust: none;
+  font-weight: 400;
+  font-variant-numeric: lining-nums proportional-nums;
+  line-height: 1.3;
+  letter-spacing: 0;
+  word-spacing: 0;
+  text-align: start;
+  hyphens: manual;
+}
+
+.reader-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--reader-link);
+}
+
+/* The tile of the site: its first letter on one of eight colours, the same
+   eight as the head of the shell (`head.rs`), in the same order. The letter is
+   white where the colour holds it at 4.5:1 and dark where it does not. */
+.reader-tile {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 6px;
+  background: var(--tile, #6f8396);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+}
+.tile-0 { --tile: #1c71d8; }
+.tile-1 { --tile: #26a269; color: #241f31; }
+.tile-2 { --tile: #c64600; }
+.tile-3 { --tile: #c01c28; }
+.tile-4 { --tile: #9141ac; }
+.tile-5 { --tile: #986a44; }
+.tile-6 { --tile: #e5a50a; color: #241f31; }
+.tile-7 { --tile: #5e5c64; }
+
+.reader-chapter {
+  margin-block: 0 0.3em;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--reader-dim);
+}
+
+.reader-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-block: 26px 0;
+  padding-block: 0 22px;
+  border-block-end: 1px solid var(--reader-rule);
+  font-size: 13px;
+}
+/* The words of the app keep their own order inside a right-to-left article. */
+.reader-byline > * {
+  unicode-bidi: plaintext;
+}
+.reader-byline > .author {
+  font-weight: 700;
+}
+.reader-byline > .dim {
+  color: var(--reader-dim);
+}
+.reader-byline > .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.reader-byline .chip {
+  display: inline-flex;
+  align-items: center;
+  block-size: 20px;
+  padding-inline: 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 82%;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.reader-body {
+  margin-block-start: 30px;
+}
+
+/* --- Headings --- */
+
+/*
+ * Level 2 is the first level of the text (the title is the only level 1): 1.36,
+ * 1.18, 1, 0.9 and 0.9 em, in bold, with no capitals; level 6 in the secondary
+ * colour. They break into lines with no hyphen. `--heading-scale` is a variable
+ * because the paged layout needs the body's line height inside a heading.
+ */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  --heading-scale: 1.36;
+  margin-block: 1.8em 0.55em;
+  margin-inline: 0;
+  font-family: var(--reader-heading-font-family, var(--reader-font-family));
+  font-size: calc(var(--heading-scale) * 1em);
+  font-weight: 650;
+  line-height: 1.22;
+  letter-spacing: -0.005em;
+  word-spacing: 0;
+  text-align: start;
+  hyphens: manual;
+}
+h3 {
+  --heading-scale: 1.18;
+  margin-block-start: 1.7em;
+}
+h4 {
+  --heading-scale: 1;
+  margin-block: 1.7em 0.45em;
+  font-weight: 700;
+}
+h5,
+h6 {
+  --heading-scale: 0.9;
+  margin-block: 1.7em 0.45em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+h6 {
+  color: var(--reader-dim);
+}
+/* A heading right under another one is its subtitle. */
+:is(h2, h3, h4, h5) + :is(h3, h4, h5, h6) {
+  margin-block-start: 0.8em;
+}
+
+/* --- Quotes, lists, rules --- */
+
+blockquote {
+  margin-block: 1.5em;
+  margin-inline: 0;
+  padding-block: 0;
+  padding-inline: 1.1em 0;
+  border: 0 solid var(--reader-rule);
+  border-inline-start-width: 3px;
+  font-size: 1.12em;
+  font-style: italic;
+  line-height: 1.5;
+}
+blockquote p {
+  margin: 0;
+  text-align: start;
+}
+blockquote p + p {
+  margin-block-start: 0.7em;
+}
+
+ul,
+ol {
+  margin-block: 0 calc(max(var(--reader-paragraph-spacing), 0.6) * 1em);
+  margin-inline: 0;
+  padding-block: 0;
+  padding-inline: 1.3em 0;
+}
+/* A list inside a list loses its outer space. */
+:root :is(ul, ol) :is(ul, ol) {
+  margin-block-end: 0;
+}
+li {
+  margin-block: 0.3em;
+  padding-inline-start: 0.2em;
+}
+li::marker {
+  font-size-adjust: none;
+  color: var(--reader-dim);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+li > p {
+  margin-block: 0;
+}
+li > p + p {
+  margin-block-start: 0.5em;
+}
+
+dl {
+  margin-block: 0 1em;
+}
+dt {
+  font-weight: 700;
+}
+dd {
+  margin-block: 0 0.5em;
+  margin-inline: 1.3em 0;
+}
+
+/* The rule that marks a change of scene is short and centred. */
+hr {
+  inline-size: 4em;
+  margin-block: 2.2em;
+  margin-inline: auto;
+  border: 0;
+  border-block-start: 1px solid var(--reader-rule-short);
+}
+
+a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+  /* A long address breaks inside the line and never widens the page. */
+  overflow-wrap: anywhere;
+}
+/* A link inside a highlight or a find match takes the text colour and keeps its
+   underline: in the accent it would fall to 2.6:1. */
+a > mark:not(.current),
+mark > a {
+  color: var(--reader-fg);
+}
+
+mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--reader-fg) 12%, transparent);
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+sup,
+sub {
+  font-size: 0.72em;
+  line-height: 0;
+}
+sup {
+  vertical-align: 0.48em;
+}
+sub {
+  vertical-align: -0.25em;
+}
+
+/* --- Images and figures --- */
+
+/* Never wider than the column. The width and the height that the generator
+   writes in the element give the right box before the file loads. */
+img,
+svg,
+video {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+img {
+  /* An image that failed or that is not downloaded shows its alternative text
+     as text, not as a broken icon of the engine's. */
+  overflow-wrap: anywhere;
+}
+figure {
+  margin-block: 1.6em;
+  margin-inline: 0;
+}
+figure :is(img, svg) {
+  display: block;
+  margin-inline: auto;
+  border-radius: 12px;
+}
+figcaption {
+  margin-block-start: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--reader-dim);
+}
+
+/* --- Tables --- */
+
+/*
+ * As wide as they need, in a box that scrolls sideways when the column is too
+ * narrow, so the page never does. Rules between the rows only, a stronger one
+ * under the header; lining figures of one width, so that numbers line up; whole
+ * words, since a cell is no place for a hyphen.
+ */
+.table-wrap {
+  box-sizing: content-box;
+  max-inline-size: 100%;
+  margin-block: 1.5em;
+  /* Room for the overlay bar of the scroll. */
+  padding-block-end: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+table {
+  inline-size: max-content;
+  min-inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.86em;
+  line-height: 1.4;
+  font-variant-numeric: lining-nums tabular-nums;
+  hyphens: manual;
+  word-spacing: 0;
+  letter-spacing: 0;
+}
+:is(th, td) {
+  max-inline-size: 16em;
+  padding-block: 0.55em;
+  padding-inline: 1em;
+  border-block-end: 1px solid var(--reader-rule);
+  text-align: start;
+  vertical-align: baseline;
+}
+:is(th, td):first-child {
+  padding-inline-start: 0;
+}
+:is(th, td):last-child {
+  padding-inline-end: 0;
+}
+:is(th, td)[align="right"] {
+  text-align: end;
+}
+:is(th, td)[align="center"] {
+  text-align: center;
+}
+th {
+  border-block-end-color: var(--reader-rule-strong);
+  font-weight: 650;
+  vertical-align: bottom;
+}
+tbody tr:last-child > td {
+  border-block-end: 0;
+}
+:is(td, th) > p {
+  margin: 0;
+  text-align: inherit;
+}
+caption {
+  caption-side: bottom;
+  padding-block: 0.6em 0;
+  font-family: var(--reader-ui-font-family);
+  font-size: 13px;
+  color: var(--reader-dim);
+  text-align: start;
+}
+
+/* --- Code --- */
+
+/*
+ * The code face, a light tint, lining figures, no hyphenation and no ligature;
+ * the spacing settings stay off so that columns of code keep their alignment.
+ * Always left to right, also in a right-to-left article. A block scrolls
+ * sideways when it is scrolled; in the paged layouts it wraps (below).
+ */
+pre,
+code,
+kbd,
+samp {
+  font-family: var(--reader-code-font-family, ui-monospace, monospace);
+  font-size-adjust: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  word-spacing: 0;
+  hyphens: manual;
+  font-variant-ligatures: none;
+  font-variant-numeric: lining-nums;
+}
+pre {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  margin-block: 1.4em;
+  margin-inline: 0;
+  padding-block: 14px;
+  padding-inline: 18px;
+  overflow-x: auto;
+  border-radius: 9px;
+  background: var(--reader-code-bg);
+  font-size: 0.8em;
+  line-height: 1.55;
+  tab-size: 4;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+  white-space: pre;
+  overscroll-behavior-x: contain;
+}
+pre code {
+  font-size: inherit;
+}
+/* Code in the text: smaller and on the same tint; it breaks with no hyphen,
+   and inside a word only when the word is longer than the line. */
+:not(pre) > :is(code, kbd, samp) {
+  padding-block: 0.08em;
+  padding-inline: 0.32em;
+  border-radius: 4px;
+  background: var(--reader-code-bg);
+  font-size: 0.86em;
+  text-wrap: wrap;
+  overflow-wrap: break-word;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* A table or a block of code that takes the focus with Tab is scrolled by the
+   arrows: the box of the ring is its own. */
+:is(.table-wrap, pre):focus-visible {
+  outline-offset: 0;
+}
+
+/*
+ * The colours of the code: one class for each kind of token, the closed list of
+ * `highlight`. Colours are in `themes.css`, per background. A kind that is not
+ * here has the colour of the text.
+ */
+.hl-comment {
+  color: var(--reader-code-comment);
+  font-style: italic;
+}
+.hl-string {
+  color: var(--reader-code-string);
+}
+.hl-number,
+.hl-constant {
+  color: var(--reader-code-number);
+}
+.hl-keyword,
+.hl-tag {
+  color: var(--reader-code-keyword);
+}
+.hl-operator,
+.hl-punctuation {
+  color: var(--reader-code-punctuation);
+}
+.hl-function,
+.hl-property {
+  color: var(--reader-code-function);
+}
+.hl-type {
+  color: var(--reader-code-type);
+}
+.hl-attribute {
+  color: var(--reader-code-attribute);
+}
+.hl-variable {
+  color: inherit;
+}
+.hl-inserted {
+  color: var(--reader-code-inserted);
+}
+.hl-deleted {
+  color: var(--reader-code-deleted);
+}
+
+/* --- Formulas --- */
+
+/*
+ * MathML, in the font that the runtime has (`plans/TAR-085.md`, question 8).
+ * A formula in a block is as wide as it needs and scrolls in its own box when
+ * the column is narrower (see `.math-block`). The classes below are those of `pulldown-latex`'s
+ * `styles.css` (the closed list of `math`), restated here with the logical
+ * properties, since the page loads no sheet of the crate.
+ */
+math {
+  font-family: "DejaVu Math TeX Gyre", "Noto Sans Math", math;
+  font-size-adjust: none;
+  font-weight: 400;
+  font-variant-numeric: normal;
+  letter-spacing: 0;
+  word-spacing: 0;
+  text-indent: 0;
+  hyphens: manual;
+}
+math[display="block"] {
+  display: block math;
+  margin-block: 1em;
+  padding-block: 0.2em;
+}
+/*
+ * WebKitGTK 2.54 sizes a `math` element to its content and ignores its width,
+ * its maximum width and its overflow, so a formula in a block cannot scroll by
+ * itself: the page puts a box around it, `.math-block`, which does. The numbers
+ * of the equations (below) hang from this box.
+ */
+.math-block {
+  position: relative;
+  max-inline-size: 100%;
+  margin-block: 1em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+}
+.math-block > math[display="block"] {
+  margin-block: 0;
+}
+mtext {
+  font-family: var(--reader-font-family);
+  font-size-adjust: 0.5;
+}
+mtd {
+  padding-inline: 0;
+}
+mo.small {
+  font-size: 70%;
+}
+mtable {
+  border-color: currentColor;
+  border-spacing: 0;
+  border-collapse: collapse;
+}
+mtr:last-child > mtd:empty:only-child {
+  display: none;
+}
+mtable.menv-alignlike > mtr > mtd:nth-child(odd),
+mtable.menv-cells-right > mtr > mtd,
+mtable.menv-multline > mtr > mtd:last-child,
+mtd.cell-right {
+  text-align: end;
+}
+mtable.menv-alignlike > mtr > mtd:nth-child(even),
+mtable.menv-cells-left > mtr > mtd,
+mtable.menv-multline > mtr > mtd:first-child,
+mtd.cell-left {
+  text-align: start;
+}
+mtable.menv-multline > mtr > mtd {
+  inline-size: 100%;
+}
+mtable.menv-align > mtr > mtd:nth-child(2n + 3) {
+  padding-inline-start: 1em;
+}
+mtable.menv-cases > mtr > mtd:first-child {
+  padding-inline-end: 1em;
+}
+mtable.menv-arraylike > mtr > mtd {
+  padding-inline: 0.4em;
+}
+mtable.menv-matrix > mtr > mtd:first-child {
+  padding-inline-start: 0;
+}
+mtable.menv-matrix > mtr > mtd:last-child {
+  padding-inline-end: 0;
+}
+mtable.menv-with-eqn > mtr:not(:has(> mtd.menv-nonumber)) {
+  counter-increment: eq-number;
+}
+mtable.menv-with-eqn > mtr:not(:has(> mtd.menv-nonumber))::after {
+  position: absolute;
+  inset-inline-end: 0;
+  padding-inline: 0.4em;
+  content: "(" counter(eq-number) ")";
+}
+mo.mop-negated {
+  background: linear-gradient(
+    to top left,
+    transparent 0%,
+    transparent calc(50% - 0.8px),
+    currentColor 50%,
+    transparent calc(50% + 0.8px),
+    transparent 100%
+  );
+}
+mtd.menv-left-solid {
+  border-inline-start: 0.06em solid;
+}
+mtd.menv-right-solid {
+  border-inline-end: 0.06em solid;
+}
+mtd.menv-left-dashed {
+  border-inline-start: 0.06em dashed;
+}
+mtd.menv-right-dashed {
+  border-inline-end: 0.06em dashed;
+}
+mtr.menv-hline {
+  border-block-start: 0.06em solid;
+}
+mtr.menv-hdashline {
+  border-block-start: 0.06em dashed;
+}
+mtd.menv-border-only:empty {
+  inline-size: 0.1em;
+  margin: 0;
+  padding: 0;
+}
+
+/* --- Footnotes --- */
+
+/*
+ * The mark is a small raised figure in the link colour, with lining figures;
+ * the notes close the article at 0.86 em under a short rule, and the arrow
+ * after each one goes back to its mark.
+ */
+.footnote-ref a {
+  padding-inline: 0.12em;
+  text-decoration: none;
+  font-variant-numeric: lining-nums;
+}
+.footnotes {
+  margin-block-start: 2.6em;
+  font-size: 0.86em;
+}
+.footnotes::before {
+  content: "";
+  display: block;
+  inline-size: 4em;
+  margin-block-end: 1em;
+  border-block-start: 1px solid var(--reader-rule-short);
+}
+.footnotes li::marker {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.footnotes p {
+  margin: 0;
+  text-indent: 0;
+}
+.footnote-backref {
+  text-decoration: none;
+}
+
+/* --- The paged layouts --- */
+
+/*
+ * `paged` and `two` are laid out by foliate-js in CSS columns. Three limits of
+ * WebKitGTK shape what follows (`design/spec/reader.md`, "WebKitGTK"):
+ *
+ * - a box that scrolls cannot be divided between pages, so a block of code
+ *   wraps and goes on in the next page, and a table is at most a page tall and
+ *   scrolls inside;
+ * - `break-after: avoid` is ignored in columns, so a heading is kept with the
+ *   lines after it by an invisible tail of three lines that cannot be divided;
+ * - nothing may be wider than the column, or the page counts wrong.
+ */
+:root:is([data-layout="paged"], [data-layout="two"]) :is(figure, pre, blockquote, li, tr, img, svg, math, .math-block) {
+  break-inside: avoid;
+}
+
+/* The code wraps, and one that is taller than the page goes on in the next. */
+:root:is([data-layout="paged"], [data-layout="two"]) pre {
+  overflow: visible;
+  white-space: pre-wrap;
+  text-wrap: wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  break-inside: auto;
+}
+/* A table too big for the page scrolls inside its own box, at most a page tall
+   (the document of the section is as tall as the page), margins included. */
+:root:is([data-layout="paged"], [data-layout="two"]) .table-wrap {
+  max-block-size: calc(100vh - 3em - 1px);
+  overflow: auto;
+  break-inside: avoid;
+}
+/* With a heading right before it, the box leaves room for the heading, so that the
+   two fit in one page and the heading is never left alone at the top of one. */
+:root:is([data-layout="paged"], [data-layout="two"]) :is(h2, h3, h4, h5, h6) + .table-wrap {
+  max-block-size: calc(100vh - 7em - 1px);
+}
+/* Neither Firefox nor WebKit honours `break-after: avoid` in columns, so the
+   heading cannot be divided and has an invisible tail that reaches three lines
+   down: the tail is the body's line height, whatever the size of the heading. */
+:root:is([data-layout="paged"], [data-layout="two"]) :is(h2, h3, h4, h5, h6) {
+  break-after: avoid;
+  break-inside: avoid;
+}
+:root:is([data-layout="paged"], [data-layout="two"]) :is(h2, h3, h4, h5, h6)::after {
+  --tail-lines: 3;
+  content: "";
+  display: block;
+  block-size: min(
+    calc(var(--reader-line-height) * var(--tail-lines) * 1em / var(--heading-scale)),
+    calc(100vh - 3em)
+  );
+  margin-block-end: calc(-1 * min(
+    var(--reader-line-height) * var(--tail-lines) * 1em / var(--heading-scale),
+    100vh - 3em
+  ));
+}
+/*
+ * A block that cannot be divided (a table, a figure, a formula, a quote) goes
+ * whole to the next page when it does not fit, and the heading before it would
+ * stay behind. The tail of the heading is as tall as the block is likely to be,
+ * in lines of the text: by the rows of a table, a fixed height for the others.
+ * It is a guess, and the guess errs on the side of a page that starts with the
+ * heading; a table of more than 12 rows takes the whole page.
+ */
+:root:is([data-layout="paged"], [data-layout="two"]) :is(h2, h3, h4, h5, h6):has(+ blockquote)::after,
+:root:is([data-layout="paged"], [data-layout="two"]) :is(h2, h3, h4, h5, h6):has(+ .math-block)::after {
+  --tail-lines: 5;
+}
+:root:is([data-layout="paged"], [data-layout="two"]) :is(h2, h3, h4, h5, h6):has(+ figure)::after {
+  --tail-lines: 14;
+}
+:root:is([data-layout="paged"], [data-layout="two"]) :is(h2, h3, h4, h5, h6):has(+ .table-wrap)::after {
+  --tail-lines: 6;
+}
+:root:is([data-layout="paged"], [data-layout="two"]) :is(h2, h3, h4, h5, h6):has(+ .table-wrap tr:nth-child(3))::after {
+  --tail-lines: 9;
+}
+:root:is([data-layout="paged"], [data-layout="two"]) :is(h2, h3, h4, h5, h6):has(+ .table-wrap tr:nth-child(5))::after {
+  --tail-lines: 11;
+}
+:root:is([data-layout="paged"], [data-layout="two"]) :is(h2, h3, h4, h5, h6):has(+ .table-wrap tr:nth-child(8))::after {
+  --tail-lines: 14;
+}
+:root:is([data-layout="paged"], [data-layout="two"]) :is(h2, h3, h4, h5, h6):has(+ .table-wrap tr:nth-child(13))::after {
+  --tail-lines: 100;
+}
+:root:is([data-layout="paged"], [data-layout="two"]) .reader-byline {
+  break-after: avoid;
+}
+/* A figure of drawn lines is at most a page tall, so it stays whole. */
+:root:is([data-layout="paged"], [data-layout="two"]) figure svg {
+  max-block-size: 42vh;
+  inline-size: 100%;
+  object-fit: contain;
+}

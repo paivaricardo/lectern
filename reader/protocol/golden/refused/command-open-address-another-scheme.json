@@ -1,0 +1,16 @@
+{
+  "why": "An article is opened by the address of its route.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "open",
+    "visit": 3,
+    "address": "https://example.org/",
+    "dir": "ltr"
+  },
+  "refused": {
+    "error": "field",
+    "field": "address",
+    "problem": "invalid"
+  }
+}

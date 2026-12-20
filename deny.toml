@@ -27,6 +27,12 @@ ignore = [
   { id = "RUSTSEC-2025-0081", reason = "unic-char-property: unmaintained Unicode tables of article_scraper, no known vulnerability" },
   { id = "RUSTSEC-2025-0090", reason = "unic-emoji-char: unmaintained Unicode tables of article_scraper, no known vulnerability" },
   { id = "RUSTSEC-2025-0098", reason = "unic-ucd-version: unmaintained Unicode tables of article_scraper, no known vulnerability" },
+  # DEC-070. syntect 5.3.0 (the latest) cannot work without bincode: its
+  # `parsing` feature asks for `dump-load`, which reads the packed syntaxes
+  # with it. The data it reads is the app's own pack (reader/syntaxes.packdump),
+  # never a file from outside. syntect's master has replaced it, unreleased:
+  # remove this entry when that version comes out.
+  { id = "RUSTSEC-2025-0141", reason = "bincode 1.3.3: unmaintained, no known vulnerability; syntect 5.3.0 reads its packed syntaxes with it (DEC-070)" },
 ]
 
 [licenses]

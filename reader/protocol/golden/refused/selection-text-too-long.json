@@ -1,0 +1,34 @@
+{
+  "why": "The text of a selection.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "selection",
+    "visit": 3,
+    "text": "a",
+    "rects": [
+      {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+      }
+    ],
+    "collapsed": false
+  },
+  "fill": [
+    {
+      "path": [
+        "text"
+      ],
+      "with": "é",
+      "length": "limit+1"
+    }
+  ],
+  "limit": "max_selection_chars",
+  "refused": {
+    "error": "field",
+    "field": "text",
+    "problem": "too-long"
+  }
+}

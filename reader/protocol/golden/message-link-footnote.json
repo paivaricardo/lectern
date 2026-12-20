@@ -1,0 +1,50 @@
+{
+  "v": 1,
+  "type": "link",
+  "visit": 3,
+  "target": {
+    "kind": "footnote",
+    "href": "#fn1",
+    "note": [
+      {
+        "text": "See "
+      },
+      {
+        "text": "Ines Carvalho",
+        "bold": true
+      },
+      {
+        "text": ", "
+      },
+      {
+        "text": "In Praise of the Reading Stand",
+        "italic": true
+      },
+      {
+        "text": " (2019), and "
+      },
+      {
+        "text": "lectern()",
+        "code": true
+      },
+      {
+        "text": " in its ",
+        "bold": true,
+        "italic": true
+      },
+      {
+        "text": "appendix",
+        "href": "https://example.org/appendix"
+      },
+      {
+        "text": "."
+      }
+    ]
+  },
+  "rect": {
+    "x": 310,
+    "y": 188.5,
+    "width": 12,
+    "height": 18
+  }
+}

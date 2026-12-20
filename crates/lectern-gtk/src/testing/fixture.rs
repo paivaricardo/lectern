@@ -45,6 +45,19 @@ pub struct Fixture {
     runtime: Runtime,
 }
 
+/// The six fonts that ship, when the checkout has them in `_build/fonts` (ignored
+/// by git): the folder `shipped-fonts` beside the images of the core, which is
+/// where a core of a test reads them from. With none there, the page of a test
+/// is drawn with the font that stands in, and no test needs them to pass.
+fn link_the_fonts() {
+    let shipped = super::folder().join("shipped-fonts");
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../_build/fonts");
+    if source.is_dir() && !shipped.exists() {
+        // Two fixtures of one process may both try: one wins.
+        let _ = std::os::unix::fs::symlink(&source, &shipped);
+    }
+}
+
 /// What a fixture keeps of the library it filled: the rows that follow from
 /// it (newest first), its folders and its tags.
 type Filled = (Vec<Row>, Vec<Folder>, Vec<Tag>);
@@ -103,6 +116,7 @@ impl Fixture {
             .expect("a runtime");
         let images =
             super::folder().join(format!("images-{}", NUMBER.fetch_add(1, Ordering::Relaxed)));
+        link_the_fonts();
         let handle = runtime.handle().clone();
         let folder = images.clone();
         let (testing, (rows, folders, tags)) = runtime.block_on(async move {

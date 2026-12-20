@@ -1,0 +1,18 @@
+{
+  "why": "An address is not empty.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "link",
+    "visit": 3,
+    "target": {
+      "kind": "internal",
+      "href": ""
+    }
+  },
+  "refused": {
+    "error": "field",
+    "field": "href",
+    "problem": "invalid"
+  }
+}

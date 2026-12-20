@@ -1,0 +1,23 @@
+{
+  "why": "The width of the column.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "style",
+    "css": "",
+    "attrs": {
+      "layout": "two",
+      "background": "sepia",
+      "theme": "light",
+      "indent": false,
+      "margin": 24,
+      "column_width": 201
+    }
+  },
+  "limit": "max_column_width",
+  "refused": {
+    "error": "field",
+    "field": "column_width",
+    "problem": "out-of-range"
+  }
+}

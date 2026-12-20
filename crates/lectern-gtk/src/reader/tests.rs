@@ -10,16 +10,16 @@
 //! core is told. The whole path (open, read, close, open again) is proved
 //! against the real core, on a library in memory.
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use adw::prelude::*;
 use lectern_core::facade::events::Articles;
 use lectern_core::facade::input::Document;
-use lectern_core::facade::row::TextState;
 use lectern_core::facade::state::Status;
-use lectern_core::library::types::{ContentSource, Progress};
-use relm4::gtk;
+use lectern_core::library::types::ContentSource;
+use relm4::gtk::{self, gio};
 
 use super::*;
 use crate::contract::Notice;
@@ -27,9 +27,11 @@ use crate::testing::display::{run_for, start_application, wait_for_frames, wait_
 use crate::testing::fixture::{sample, Fixture, Notices};
 use crate::testing::scripted::Script;
 use crate::testing::widget_inspection::{
-    find_all_descendants_by_css_class, find_all_descendants_by_type, find_descendant_by_css_class,
+    find_all_descendants_by_type, find_descendant_by_css_class,
 };
 use crate::testing::ComponentTester;
+use crate::webview::testing::{Asked, Front};
+use crate::webview::view::Init as ViewInit;
 
 // --- The bench ----------------------------------------------------------------
 
@@ -74,12 +76,8 @@ pub(super) struct Bench {
     pub(super) script: Arc<Script>,
     pub(super) notices: Notices,
     pub(super) fixture: Fixture,
-}
-
-impl Drop for Bench {
-    fn drop(&mut self) {
-        self.window.destroy();
-    }
+    /// The articles that the page asked of the core.
+    pub(super) asked: Asked,
 }
 
 impl Bench {
@@ -110,11 +108,25 @@ impl Bench {
         core: lectern_core::facade::AppCore,
         script: Arc<Script>,
     ) -> Self {
+        let (view, asked) = Self::view_init(&core);
+        Self::over_view(fixture, core, script, view, asked)
+    }
+
+    /// The same, with the view that the test made.
+    pub(super) fn over_view(
+        fixture: Fixture,
+        core: lectern_core::facade::AppCore,
+        script: Arc<Script>,
+        view: ViewInit,
+        asked: Asked,
+    ) -> Self {
         start_application();
         let (toasts, notices) = Notices::collect();
+        let view = Some(view);
         let tester = ComponentTester::<Reader>::launch(Init {
             area: Area::ToRead,
             services: Services { core, toasts },
+            view,
         });
         let window = gtk::Window::builder()
             .default_width(760)
@@ -128,9 +140,25 @@ impl Bench {
             script,
             notices,
             fixture,
+            asked,
         };
         bench.settle();
         bench
+    }
+
+    /// The view of the tests: the door of the core as its resolver, and a filter
+    /// folder of its own.
+    pub(super) fn view_init(core: &lectern_core::facade::AppCore) -> (ViewInit, Asked) {
+        static VIEWS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let folder = crate::testing::folder().join(format!(
+            "filter-{}",
+            VIEWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        let asked = Asked::default();
+        (
+            ViewInit::new(Arc::new(Front::new(core, Arc::clone(&asked))), folder),
+            asked,
+        )
     }
 
     pub(super) fn settle(&self) {
@@ -148,22 +176,12 @@ impl Bench {
         self.tester.process_events();
     }
 
-    pub(super) fn scroller(&self) -> gtk::ScrolledWindow {
-        self.tester.model().bridge.widget().clone()
-    }
-
-    pub(super) fn adjustment(&self) -> gtk::Adjustment {
-        self.scroller().vadjustment()
-    }
-
-    /// Runs until the article is drawn, with its text scrolled in the view.
+    /// Runs until the page has said where it is: the article is open in it.
     pub(super) fn wait_for_the_article(&self) {
         wait_until("the article to be drawn", || {
             self.tester.process_events();
-            let adjustment = self.adjustment();
-            self.scroller().is_visible()
-                && matches!(self.tester.model().content, Content::Article(_))
-                && adjustment.upper() > adjustment.page_size() * 2.0
+            matches!(self.tester.model().content, Content::Article(_))
+                && self.tester.model().place().is_some()
         });
         wait_for_frames(&self.window, 2);
     }
@@ -173,34 +191,6 @@ impl Bench {
             self.tester.process_events();
             condition(&self.tester.model())
         });
-    }
-
-    pub(super) fn sheet(&self) -> place::Sheet {
-        self.tester
-            .model()
-            .sheet
-            .as_ref()
-            .and_then(Sheet::measure)
-            .expect("a sheet with text in it")
-    }
-
-    /// The person scrolls to the share `fraction` of the text.
-    pub(super) fn read_to(&self, fraction: f64) {
-        let sheet = self.sheet();
-        let adjustment = self.adjustment();
-        let end = adjustment.upper() - adjustment.page_size();
-        adjustment.set_value((sheet.in_sheet(fraction) * sheet.upper).min(end));
-        self.tester.process_events();
-    }
-
-    /// Where the view is, as a share of the text.
-    pub(super) fn place(&self) -> f64 {
-        self.tester
-            .model()
-            .sheet
-            .as_ref()
-            .and_then(Sheet::place)
-            .expect("a place")
     }
 
     /// The name of the page of the states that is chosen; it shows when the
@@ -257,19 +247,6 @@ impl Bench {
         self.tester.process_events();
     }
 
-    /// What the core now says the place of the article is.
-    pub(super) fn set_place_in_the_world(&self, item: ItemId, place: f64) {
-        let mut world = self.script.world.lock().expect("a lock");
-        let row = world
-            .iter_mut()
-            .find(|row| row.item.id == item)
-            .expect("the article");
-        row.item.progress = Some(Progress {
-            percentage: place,
-            timestamp: jiff::Timestamp::from_second(9).expect("a time"),
-        });
-    }
-
     pub(super) fn banner(&self) -> gtk::Revealer {
         find_all_descendants_by_type::<gtk::Revealer>(self.tester.widget())
             .into_iter()
@@ -282,27 +259,13 @@ impl Bench {
     }
 }
 
-// --- The page with nothing open --------------------------------------------------
-
-#[gtk::test]
-fn with_nothing_open_the_title_says_lectern_and_the_item_buttons_are_not_there() {
-    let bench = Bench::new(Fixture::with_library());
-
-    assert_eq!(bench.header_title(), ("Lectern".to_owned(), String::new()));
-    assert_eq!(bench.page(), "nothing");
-    assert!(bench.states_show());
-    let model = bench.tester.model();
-    assert!(
-        !model.actions.widget().is_visible(),
-        "hidden, not insensitive"
-    );
-    assert!(!model.more.widget().is_visible());
-    assert!(!bench.scroller().is_visible(), "no text on screen");
-    assert!(bench.texts().contains(&"No Article Open".to_owned()));
-    assert!(bench
-        .texts()
-        .contains(&"Choose an article from the list to start reading.".to_owned()));
+impl Drop for Bench {
+    fn drop(&mut self) {
+        self.window.destroy();
+    }
 }
+
+// --- The page with nothing open --------------------------------------------------
 
 #[gtk::test]
 fn when_the_list_is_empty_too_the_quiet_page_says_no_more() {
@@ -318,86 +281,6 @@ fn when_the_list_is_empty_too_the_quiet_page_says_no_more() {
 }
 
 // --- Opening ------------------------------------------------------------------
-
-#[gtk::test]
-fn an_article_with_its_text_shows_it_with_the_title_and_the_time_in_the_header() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-
-    // 1450 words at 238 a minute is six minutes.
-    assert_eq!(
-        bench.header_title(),
-        (sample::PLAIN.to_owned(), "6 min read".to_owned())
-    );
-    assert!(!bench.states_show());
-    assert!(bench.scroller().is_visible());
-    let model = bench.tester.model();
-    assert!(model.actions.widget().is_visible());
-    assert!(model.more.widget().is_visible());
-    drop(model);
-    assert!(bench
-        .outputs()
-        .iter()
-        .any(|output| matches!(output, Output::Titled(title) if title == sample::PLAIN)));
-}
-
-#[gtk::test]
-fn for_the_first_moments_of_an_opening_nothing_on_screen_changes() {
-    WAIT.set(Duration::from_secs(30));
-    let fixture = Fixture::with_library();
-    let (first, second) = (
-        fixture.row(sample::PLAIN),
-        fixture.row(sample::FAVORITE_ON_THE_WAY),
-    );
-    let bench = Bench::new(fixture);
-    bench.open(open_item(&first));
-    bench.wait_for_the_article();
-
-    let gate = bench.script.on.text.hold();
-    bench.open(open_item(&second));
-    run_for(Duration::from_millis(100));
-    bench.tester.process_events();
-
-    // The text of the second is not here, and the first is still what is read.
-    assert!(matches!(bench.tester.model().content, Content::Article(_)));
-    assert_eq!(bench.header_title().0, sample::PLAIN);
-    assert!(bench.scroller().is_visible());
-    assert!(!bench.states_show());
-    drop(gate);
-}
-
-#[gtk::test]
-fn after_a_moment_the_page_says_that_the_article_is_downloading() {
-    WAIT.set(Duration::from_millis(50));
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    let gate = bench.script.on.text.hold();
-
-    bench.open(open_item(&row));
-    bench.wait_for("the page to say that it downloads", |reader| {
-        reader.content == Content::Downloading
-    });
-    bench.settle();
-
-    assert_eq!(bench.page(), "opening");
-    assert!(bench.states_show());
-    assert!(bench
-        .texts()
-        .contains(&"Downloading the article…".to_owned()));
-    assert!(!bench.scroller().is_visible());
-    // The row is local and was here at once: the header knows the article.
-    assert_eq!(bench.header_title().0, sample::PLAIN);
-
-    // And when the text comes, it is the page.
-    assert!(gate.answer(ArticleText::Ready(text_of(&long_markdown(), None))));
-    bench.wait_for_the_article();
-    assert!(!bench.states_show());
-}
 
 #[gtk::test]
 fn the_answer_for_an_article_that_is_no_longer_open_is_dropped() {
@@ -452,9 +335,10 @@ fn an_archived_article_that_is_not_here_says_so_and_is_no_error() {
         )
     );
     assert_eq!(bench.notices.all(), [], "it is not an error");
+    // The page of the view that stopped has its own button, and it is hidden.
     for label in ["Download Again", "Try Again", "Open in Browser"] {
         assert!(
-            bench.button(label).is_none(),
+            bench.button(label).is_none_or(|button| !button.is_mapped()),
             "{label}: there is nothing to press, only to wait for"
         );
     }
@@ -480,9 +364,11 @@ fn when_the_network_comes_back_the_text_is_asked_again_by_itself() {
         .send_input(Input::Core(Event::Status(status.clone())));
     status.network = Network::Online;
     bench.tester.send_input(Input::Core(Event::Status(status)));
-    bench.wait_for_the_article();
-
-    assert_eq!(bench.script.on.text.times(), asked + 1);
+    // The text that the script answers is not in the real library behind it, so
+    // the page itself is not made here: the ask is what this proves.
+    bench.wait_for("the text to be asked again", |_| {
+        bench.script.on.text.times() == asked + 1
+    });
 }
 
 #[gtk::test]
@@ -601,243 +487,9 @@ fn an_article_deleted_elsewhere_sends_the_page_back_to_nothing_open() {
         .any(|output| matches!(output, Output::Titled(title) if title.is_empty())));
 }
 
-#[gtk::test]
-fn an_article_changed_elsewhere_keeps_its_text_and_its_place() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-    bench.read_to(0.4);
-    let before = bench.adjustment().value();
-
-    // Archived and favorited from somewhere else, and a tag came with it.
-    let mut item = open_item(&row);
-    item.archived = true;
-    item.liked = true;
-    bench.tester.send_input(Input::Update(item));
-    {
-        let mut world = bench.script.world.lock().expect("a lock");
-        let changed = world
-            .iter_mut()
-            .find(|candidate| candidate.item.id == row.item.id)
-            .expect("the row");
-        changed.item.archived = true;
-        changed.item.liked = true;
-        changed.tags = vec![lectern_core::library::types::Tag {
-            id: lectern_core::library::types::TagId(77),
-            remote_id: None,
-            name: "arrived".to_owned(),
-        }];
-    }
-    bench.changed(row.item.id);
-    bench.wait_for("the chip", |_| {
-        bench.texts().contains(&"arrived".to_owned())
-    });
-    bench.settle();
-
-    assert_eq!(bench.tester.model().item, Some(item));
-    assert!(matches!(bench.tester.model().content, Content::Article(_)));
-    assert!(
-        (bench.adjustment().value() - before).abs() < 1.5,
-        "the place stays: {} then {}",
-        before,
-        bench.adjustment().value()
-    );
-}
-
 // --- The head of the article ------------------------------------------------------
 
-/// The row of an article with nothing but a title, and a text with no count.
-pub(super) fn bare_row() -> Row {
-    let mut row = Fixture::with_articles(1).row("Article 1");
-    row.item.domain = None;
-    row.item.author = None;
-    row.item.url = None;
-    row.tags.clear();
-    row.text = TextState::Ready { words: None };
-    row
-}
-
-#[gtk::test]
-fn the_head_has_the_site_the_title_the_author_the_date_the_time_and_the_tags() {
-    start_application();
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::FAVORITE_ON_THE_WAY);
-    let head = head::build(&row, &text_of("x", Some(820)));
-    let labels: Vec<String> = find_all_descendants_by_type::<gtk::Label>(&head)
-        .iter()
-        .map(|label| label.text().to_string())
-        .collect();
-
-    // Names that come from outside are text, whatever they hold.
-    assert!(labels.contains(&"markup.example.org".to_owned()));
-    assert!(labels.contains(&sample::FAVORITE_ON_THE_WAY.to_owned()));
-    assert!(labels.contains(&"Bruno <bruno@example.org>".to_owned()));
-    assert!(labels.contains(&"3 min read".to_owned()), "{labels:?}");
-    assert!(labels.contains(&"web".to_owned()) && labels.contains(&"essays".to_owned()));
-    // The tile carries the first letter of the site.
-    assert!(labels.contains(&"M".to_owned()));
-    // The tags are the app's chip; the date is there, in words.
-    let chips = find_all_descendants_by_css_class(&head, "tag-chip");
-    assert_eq!(chips.len(), 2);
-    assert!(find_descendant_by_css_class(&head, "reader-date").is_some());
-    let title = find_descendant_by_css_class(&head, "reader-title")
-        .and_downcast::<gtk::Label>()
-        .expect("the title");
-    assert!(!title.uses_markup(), "a title is never markup");
-    assert!(title.wraps(), "a long title wraps");
-}
-
-#[gtk::test]
-fn the_site_is_a_link_to_the_original_and_a_document_has_none() {
-    start_application();
-    let fixture = Fixture::with_library();
-    let with_page = fixture.row(sample::PLAIN);
-    let head = head::build(&with_page, &text_of("x", None));
-    let link = find_all_descendants_by_type::<gtk::Button>(&head)
-        .into_iter()
-        .next()
-        .expect("the site is a button");
-    assert_eq!(
-        link.action_name().as_deref(),
-        Some(Id::OpenInBrowser.detailed_name().as_str())
-    );
-    assert!(link.tooltip_markup().is_some(), "it says what it does");
-
-    let document = fixture.row(sample::DOCUMENT);
-    let head = head::build(&document, &text_of("x", None));
-    assert!(find_all_descendants_by_type::<gtk::Button>(&head).is_empty());
-}
-
-#[gtk::test]
-fn what_an_article_lacks_leaves_no_gap_and_no_separator() {
-    start_application();
-    let head = head::build(&bare_row(), &text_of("x", None));
-    let labels: Vec<String> = find_all_descendants_by_type::<gtk::Label>(&head)
-        .iter()
-        .map(|label| label.text().to_string())
-        .collect();
-
-    // No site, no author, no time, no tags: the title and the date, and the rule.
-    assert!(find_descendant_by_css_class(&head, "reader-source").is_none());
-    assert!(find_descendant_by_css_class(&head, "reader-author").is_none());
-    assert!(find_descendant_by_css_class(&head, "reader-time").is_none());
-    assert!(find_descendant_by_css_class(&head, "tag-chip").is_none());
-    assert_eq!(labels.len(), 2, "the title and the date: {labels:?}");
-    // The byline has only what it holds, so nothing is left between.
-    let byline = find_descendant_by_css_class(&head, "reader-byline").expect("the byline");
-    assert_eq!(count_children(&byline), 1);
-}
-
-fn count_children(widget: &gtk::Widget) -> usize {
-    let mut count = 0;
-    let mut child = widget.first_child();
-    while let Some(next) = child {
-        count += 1;
-        child = next.next_sibling();
-    }
-    count
-}
-
-#[gtk::test]
-fn an_untitled_article_says_so() {
-    start_application();
-    let mut row = bare_row();
-    row.item.title = None;
-    let head = head::build(&row, &text_of("x", None));
-    let title = find_descendant_by_css_class(&head, "reader-title")
-        .and_downcast::<gtk::Label>()
-        .expect("the title");
-    assert_eq!(title.text(), "Untitled");
-}
-
-#[gtk::test]
-fn a_right_to_left_text_gives_its_direction_to_the_head() {
-    start_application();
-    let mut text = text_of("x", None);
-    text.direction = Some(lectern_core::library::types::TextDirection::RightToLeft);
-    let head = head::build(&bare_row(), &text);
-    assert_eq!(head.direction(), gtk::TextDirection::Rtl);
-}
-
-#[gtk::test]
-fn the_head_scrolls_with_the_text_and_is_the_first_thing_in_it() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-
-    let sheet = bench.sheet();
-    assert!(sheet.head > 60.0, "the head has a height: {sheet:?}");
-    assert_eq!(sheet.tail, 0.0);
-    // It is inside the scrolled area, above the text.
-    let title = find_all_descendants_by_css_class(&bench.scroller(), "reader-title");
-    assert_eq!(title.len(), 1);
-    assert!(title[0].is_ancestor(&bench.scroller()));
-    assert_eq!(bench.adjustment().value(), 0.0, "it opens at the head");
-}
-
-#[gtk::test]
-fn a_page_that_looks_paywalled_says_so_at_the_end_of_the_text() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    let mut text = text_of(&long_markdown(), None);
-    text.paywalled = true;
-    bench.script.on.text.answer(ArticleText::Ready(text));
-
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-
-    assert!(bench
-        .texts()
-        .contains(&"The site may have shown only part of this article.".to_owned()));
-    assert!(bench.sheet().tail > 0.0);
-    // A text that does not look paywalled has no such line.
-    let other = Bench::new(Fixture::with_library());
-    let row = other.fixture.row(sample::PLAIN);
-    other.open(open_item(&row));
-    other.wait_for_the_article();
-    assert!(!other
-        .texts()
-        .contains(&"The site may have shown only part of this article.".to_owned()));
-}
-
 // --- The progress ---------------------------------------------------------------------
-
-#[gtk::test]
-fn the_place_goes_to_the_core_as_a_share_of_the_text_and_not_of_the_sheet() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-    let sheet = bench.sheet();
-
-    // The person reads down to the middle of the text, and goes to another one.
-    bench.read_to(0.5);
-    bench.tester.send_input(Input::Open(None));
-    bench.wait_for("the position to be written", |_| {
-        bench.script.on.record_progress.times() >= 1
-    });
-
-    let (item, place, seen) = bench
-        .script
-        .on
-        .record_progress
-        .last_asked()
-        .expect("a write");
-    assert_eq!(item, row.item.id);
-    assert!(
-        (place.get() - 0.5).abs() < 0.002,
-        "the middle of the text, not of the sheet ({}): {}",
-        sheet.in_text(0.5),
-        place.get()
-    );
-    assert!(seen.get() >= place.get() && seen.get() <= 0.99);
-}
 
 #[gtk::test]
 fn the_head_alone_on_screen_is_the_start_of_the_text_and_says_nothing_until_the_person_moves() {
@@ -853,109 +505,6 @@ fn the_head_alone_on_screen_is_the_start_of_the_text_and_says_nothing_until_the_
     assert_eq!(bench.script.on.record_progress.times(), 0);
 }
 
-/// What the page keeps of an article that left (its sheet) is what the place
-/// that the bridge says as it goes is read by: the two have been on screen.
-fn both_have_been_open(bench: &Bench, first: &Row, second: &Row) {
-    bench.open(open_item(first));
-    bench.wait_for_the_article();
-    bench.open(open_item(second));
-    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
-    bench.wait_for_the_article();
-}
-
-#[gtk::test]
-fn a_position_that_cannot_be_written_interrupts_nothing_and_is_tried_again() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-    let error = FacadeError::Library(LibraryError::Sqlite { code: 13 });
-    bench.script.on.record_progress.fail(error);
-
-    let said = |place: f64| {
-        bench
-            .tester
-            .send_input(Input::Bridge(bridge::Output::Position {
-                item: row.item.id,
-                place,
-                seen: place + 0.1,
-            }));
-    };
-    said(0.2);
-    bench.wait_for("the failure", |reader| !reader.unsaved.is_empty());
-    assert_eq!(bench.notices.all(), [], "it is no toast");
-    assert!(matches!(bench.tester.model().content, Content::Article(_)));
-
-    // The next position is written, and what failed is not kept any more.
-    said(0.3);
-    bench.wait_for("the write", |reader| {
-        reader.unsaved.is_empty() && bench.script.on.record_progress.times() == 2
-    });
-    assert_eq!(bench.notices.all(), []);
-}
-
-#[gtk::test]
-fn a_position_that_failed_for_one_article_is_tried_again_when_another_is_written() {
-    let fixture = Fixture::with_library();
-    let (first, second) = (
-        fixture.row(sample::PLAIN),
-        fixture.row(sample::FAVORITE_ON_THE_WAY),
-    );
-    let bench = Bench::new(fixture);
-    both_have_been_open(&bench, &first, &second);
-    bench
-        .script
-        .on
-        .record_progress
-        .fail(FacadeError::Library(LibraryError::Sqlite { code: 13 }));
-    let said = |item: ItemId, place: f64| {
-        bench
-            .tester
-            .send_input(Input::Bridge(bridge::Output::Position {
-                item,
-                place,
-                seen: place,
-            }));
-    };
-    said(first.item.id, 0.2);
-    bench.wait_for("the failure", |reader| !reader.unsaved.is_empty());
-
-    said(second.item.id, 0.4);
-    bench.wait_for("both written", |_| {
-        bench.script.on.record_progress.times() == 3
-    });
-
-    let asked = bench.script.on.record_progress.asked();
-    assert_eq!(asked[0].0, first.item.id);
-    assert!(asked[1..].iter().any(|(item, ..)| *item == first.item.id));
-    assert!(asked[1..].iter().any(|(item, ..)| *item == second.item.id));
-}
-
-#[gtk::test]
-fn a_finished_article_says_one_and_one() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-
-    bench.read_to(1.0);
-    bench.tester.model().bridge.emit(bridge::Input::Finish);
-    bench.tester.send_input(Input::Open(None));
-    bench.wait_for("the write", |_| {
-        bench.script.on.record_progress.times() >= 1
-    });
-
-    let (_, place, seen) = bench
-        .script
-        .on
-        .record_progress
-        .last_asked()
-        .expect("a write");
-    assert_eq!((place.get(), seen.get()), (1.0, 1.0));
-}
-
 // --- What another device does -----------------------------------------------------
 
 /// An article open at its start, with the person not yet having touched it.
@@ -966,182 +515,6 @@ fn opened() -> (Bench, Row) {
     bench.open(open_item(&row));
     bench.wait_for_the_article();
     (bench, row)
-}
-
-#[gtk::test]
-fn an_article_nobody_touched_goes_by_itself_to_the_place_the_phone_got_to() {
-    let (bench, row) = opened();
-
-    bench.set_place_in_the_world(row.item.id, 0.7);
-    bench.changed(row.item.id);
-    bench.wait_for("the view to go", |_| bench.adjustment().value() > 10.0);
-    bench.settle();
-
-    assert!((bench.place() - 0.7).abs() < 0.002, "{}", bench.place());
-    assert!(bench.tester.model().banner.is_none(), "nobody to ask");
-    assert!(!bench.banner().reveals_child());
-}
-
-#[gtk::test]
-fn an_article_that_is_being_read_is_never_pulled_and_the_band_offers_the_place() {
-    let (bench, row) = opened();
-    bench.read_to(0.2);
-    bench.tester.send_input(Input::Touched);
-    let value = bench.adjustment().value();
-
-    bench.set_place_in_the_world(row.item.id, 0.7);
-    bench.changed(row.item.id);
-    bench.wait_for("the band", |reader| reader.banner.is_some());
-    bench.settle();
-
-    assert!(bench.banner().reveals_child());
-    assert!(bench
-        .texts()
-        .contains(&"You read further on another device.".to_owned()));
-    assert_eq!(bench.adjustment().value(), value, "the view did not move");
-}
-
-#[gtk::test]
-fn a_place_behind_the_person_is_nothing() {
-    let (bench, row) = opened();
-    bench.read_to(0.6);
-    bench.tester.send_input(Input::Touched);
-
-    bench.set_place_in_the_world(row.item.id, 0.3);
-    bench.changed(row.item.id);
-    bench.settle();
-
-    assert!(bench.tester.model().banner.is_none());
-}
-
-#[gtk::test]
-fn the_band_goes_when_the_person_reaches_the_place_it_offers() {
-    let (bench, row) = opened();
-    bench.read_to(0.2);
-    bench.tester.send_input(Input::Touched);
-    bench.set_place_in_the_world(row.item.id, 0.5);
-    bench.changed(row.item.id);
-    bench.wait_for("the band", |reader| reader.banner.is_some());
-
-    bench.read_to(0.3);
-    bench.tester.process_events();
-    assert!(bench.tester.model().banner.is_some(), "not yet there");
-
-    bench.read_to(0.55);
-    bench.wait_for("the band to go", |reader| reader.banner.is_none());
-}
-
-#[gtk::test]
-fn closing_the_band_keeps_it_away_for_that_place_and_a_further_one_brings_it_back() {
-    let (bench, row) = opened();
-    bench.read_to(0.1);
-    bench.tester.send_input(Input::Touched);
-    bench.set_place_in_the_world(row.item.id, 0.5);
-    bench.changed(row.item.id);
-    bench.wait_for("the band", |reader| reader.banner.is_some());
-
-    bench.tester.send_input(Input::Dismiss);
-    bench.settle();
-    assert!(bench.tester.model().banner.is_none());
-
-    bench.changed(row.item.id);
-    bench.settle();
-    assert!(
-        bench.tester.model().banner.is_none(),
-        "not for the same place"
-    );
-
-    bench.set_place_in_the_world(row.item.id, 0.8);
-    bench.changed(row.item.id);
-    bench.wait_for("the band again", |reader| reader.banner.is_some());
-}
-
-#[gtk::test]
-fn go_there_takes_the_view_to_the_place_and_the_band_goes() {
-    let (bench, row) = opened();
-    bench.read_to(0.1);
-    bench.tester.send_input(Input::Touched);
-    bench.set_place_in_the_world(row.item.id, 0.6);
-    bench.changed(row.item.id);
-    bench.wait_for("the band", |reader| reader.banner.is_some());
-
-    bench.tester.send_input(Input::GoThere);
-    bench.settle();
-
-    assert!((bench.place() - 0.6).abs() < 0.002, "{}", bench.place());
-    assert!(bench.tester.model().banner.is_none());
-    assert!(!bench.banner().reveals_child());
-}
-
-#[gtk::test]
-fn the_two_buttons_of_the_band_have_names_and_are_wired() {
-    let (bench, row) = opened();
-    bench.read_to(0.1);
-    bench.tester.send_input(Input::Touched);
-    bench.set_place_in_the_world(row.item.id, 0.6);
-    bench.changed(row.item.id);
-    bench.wait_for("the band", |reader| reader.banner.is_some());
-    let band = bench.banner();
-    let buttons = find_all_descendants_by_type::<gtk::Button>(&band);
-
-    let go = buttons
-        .iter()
-        .find(|button| button.label().as_deref() == Some("Go There"))
-        .expect("Go There");
-    let close = buttons
-        .iter()
-        .find(|button| button.icon_name().as_deref() == Some("window-close-symbolic"))
-        .expect("the close button");
-    // An icon alone has a name, which is also its tooltip.
-    assert_eq!(close.tooltip_text().as_deref(), Some("Close"));
-    assert!(gtk::test_accessible_has_property(
-        close,
-        gtk::AccessibleProperty::Label
-    ));
-    close.emit_clicked();
-    bench.settle();
-    assert!(bench.tester.model().banner.is_none());
-    let _ = go;
-}
-
-#[gtk::test]
-fn the_page_does_not_take_what_this_window_wrote_for_news() {
-    let (bench, row) = opened();
-    bench.read_to(1.0);
-    bench.tester.send_input(Input::Touched);
-    bench.tester.model().bridge.emit(bridge::Input::Finish);
-    bench.tester.process_events();
-    // The core says back the 1 that was written: it is no other device's.
-    bench
-        .tester
-        .send_input(Input::Bridge(bridge::Output::Position {
-            item: row.item.id,
-            place: 1.0,
-            seen: 1.0,
-        }));
-    bench.set_place_in_the_world(row.item.id, 1.0);
-    bench.changed(row.item.id);
-    bench.settle();
-
-    assert!(bench.tester.model().banner.is_none());
-}
-
-#[gtk::test]
-fn the_wheel_a_click_and_the_keys_that_read_are_the_person_touching_the_article() {
-    let (bench, _row) = opened();
-    assert!(!bench.tester.model().phone.is_touched());
-
-    // A press on the text counts; a key that moves through it too.
-    for controller in bench.scroller().observe_controllers().into_iter().flatten() {
-        if let Some(press) = controller.downcast_ref::<gtk::GestureClick>() {
-            if press.propagation_phase() == gtk::PropagationPhase::Capture && press.button() == 0 {
-                press.emit_by_name::<()>("pressed", &[&1_i32, &10.0_f64, &10.0_f64]);
-                break;
-            }
-        }
-    }
-    bench.tester.process_events();
-    assert!(bench.tester.model().phone.is_touched());
 }
 
 // --- A narrow window -------------------------------------------------------------
@@ -1221,7 +594,7 @@ fn reading_settings_find_in_article_and_annotations_do_not_show() {
 
 // --- The whole path, on the real core ------------------------------------------------
 
-fn open_id(item: ItemId) -> OpenItem {
+pub(super) fn open_id(item: ItemId) -> OpenItem {
     OpenItem {
         id: item,
         archived: false,
@@ -1234,566 +607,11 @@ fn stored(bench: &Bench, item: ItemId) -> Row {
     bench.fixture.run(core.item(item)).expect("the article")
 }
 
-#[gtk::test]
-fn read_to_sixty_percent_close_and_open_again_in_the_same_place() {
-    let fixture = Fixture::new();
-    let core = fixture.core();
-    let document = Document::new("long.md", long_markdown().as_bytes()).expect("a document");
-    let Ok(lectern_core::facade::answer::Saved::New { item: id, .. }) =
-        fixture.run(core.upload(document))
-    else {
-        panic!("the document was not saved");
-    };
-    let bench = Bench::over_real(fixture);
-
-    bench.open(open_id(id));
-    bench.wait_for_the_article();
-    assert!(bench.place() < 0.01, "it opens at the start");
-    assert!(
-        stored(&bench, id).item.progress.is_none(),
-        "opening is not reading"
-    );
-
-    // The person reads down to 60 % and goes elsewhere.
-    bench.read_to(0.6);
-    bench.tester.send_input(Input::Open(None));
-    bench.wait_for("the position to be stored", |_| {
-        stored(&bench, id).item.progress.is_some()
-    });
-    let row = stored(&bench, id);
-    let progress = row.item.progress.expect("a place").percentage;
-    assert!(
-        (progress - 0.6).abs() < 0.003,
-        "the text's share: {progress}"
-    );
-    assert!(row
-        .item
-        .seen
-        .is_some_and(|seen| seen > progress && seen <= 0.99));
-
-    // And opens it again: it is where it was left.
-    bench.open(open_id(id));
-    bench.wait_for_the_article();
-    wait_for_frames(&bench.window, 3);
-    assert!(
-        (bench.place() - progress).abs() < 0.003,
-        "back in the same place: {} and {progress}",
-        bench.place()
-    );
-    // Going back in did not move the person, so nothing was written anew.
-    let again = stored(&bench, id).item.progress.expect("a place");
-    assert!((again.percentage - progress).abs() < 1e-9);
-}
-
-#[gtk::test]
-fn an_article_that_was_never_open_in_this_run_opens_at_its_place() {
-    let fixture = Fixture::new();
-    let core = fixture.core();
-    let document = Document::new("long.md", long_markdown().as_bytes()).expect("a document");
-    let Ok(lectern_core::facade::answer::Saved::New { item: id, .. }) =
-        fixture.run(core.upload(document))
-    else {
-        panic!("the document was not saved");
-    };
-    // The core has a place from another run, or another device.
-    fixture
-        .run(core.record_progress(
-            id,
-            Fraction::new(0.6).expect("a share"),
-            Fraction::new(0.65).expect("a share"),
-        ))
-        .expect("stored");
-    let bench = Bench::over_real(fixture);
-
-    bench.open(open_id(id));
-    bench.wait_for_the_article();
-    wait_for_frames(&bench.window, 3);
-
-    let place = bench.place();
-    assert!((place - 0.6).abs() < 0.001, "the head is not text: {place}");
-    let stored = stored(&bench, id).item.progress.expect("a place");
-    assert!(
-        (stored.percentage - 0.6).abs() < 1e-9,
-        "opening is no reading"
-    );
-}
-
-#[gtk::test]
-fn read_to_the_end_and_close_writes_one_and_one() {
-    let fixture = Fixture::new();
-    let core = fixture.core();
-    let document = Document::new("long.md", long_markdown().as_bytes()).expect("a document");
-    let Ok(lectern_core::facade::answer::Saved::New { item: id, .. }) =
-        fixture.run(core.upload(document))
-    else {
-        panic!("the document was not saved");
-    };
-    let bench = Bench::over_real(fixture);
-    bench.open(open_id(id));
-    bench.wait_for_the_article();
-
-    // Space at the end of the text finishes the article.
-    bench.read_to(1.0);
-    bench.tester.model().bridge.emit(bridge::Input::Finish);
-    bench.tester.send_input(Input::Open(None));
-    bench.wait_for("the position to be stored", |_| {
-        stored(&bench, id).item.progress.is_some()
-    });
-
-    let row = stored(&bench, id);
-    assert_eq!(
-        row.item.progress.map(|progress| progress.percentage),
-        Some(1.0)
-    );
-    assert_eq!(row.item.seen, Some(1.0));
-    // Opened again it is finished, and the header says so.
-    bench.open(open_id(id));
-    bench.wait_for_the_article();
-    assert_eq!(bench.header_title().1, "Finished");
-}
-
 // --- With the list beside it --------------------------------------------------------
-
-/// The real list and this page in one window, as the shell will have them: what
-/// the list selects is opened here, as the window does.
-struct Beside {
-    list: ComponentTester<crate::list::List>,
-    page: Bench,
-}
-
-impl Beside {
-    fn new() -> Self {
-        let fixture = Fixture::with_library();
-        let (core, script) = fixture.scripted();
-        let (toasts, notices) = Notices::collect();
-        start_application();
-        let list = ComponentTester::<crate::list::List>::launch(crate::list::Init {
-            view: crate::contract::INBOX,
-            area: Area::ToRead,
-            services: Services {
-                core: core.clone(),
-                toasts: toasts.clone(),
-            },
-        });
-        let tester = ComponentTester::<Reader>::launch(Init {
-            area: Area::ToRead,
-            services: Services { core, toasts },
-        });
-        let window = gtk::Window::builder()
-            .default_width(1200)
-            .default_height(700)
-            .build();
-        let panes = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        panes.append(list.widget());
-        tester.widget().set_hexpand(true);
-        panes.append(tester.widget());
-        window.set_child(Some(&panes));
-        window.present();
-        let page = Bench {
-            tester,
-            window,
-            script,
-            notices,
-            fixture,
-        };
-        wait_until("the window", || page.window.is_mapped());
-        Self { list, page }
-    }
-
-    /// What the list said goes to the page, as the window passes it on.
-    fn carry(&self) {
-        self.list.process_events();
-        while let Some(output) = self.list.try_recv_output() {
-            match output {
-                crate::list::Output::Selected(item) => {
-                    self.page.tester.send_input(Input::Open(item));
-                }
-                crate::list::Output::Updated(item) => {
-                    self.page.tester.send_input(Input::Update(item));
-                }
-                _ => {}
-            }
-        }
-        self.page.tester.process_events();
-    }
-
-    fn wait_for(&self, what: &str, mut condition: impl FnMut(&Reader) -> bool) {
-        wait_until(what, || {
-            self.carry();
-            condition(&self.page.tester.model())
-        });
-    }
-
-    /// J, once the list has its rows: the first article is chosen.
-    fn choose_the_first(&self) {
-        wait_until("the first article to be chosen", || {
-            if self.list.model().selected().is_none() {
-                self.list
-                    .send_input(crate::list::Input::Action(Id::NextItem));
-            }
-            self.carry();
-            self.list.model().selected().is_some()
-        });
-    }
-
-    /// Whether the keyboard is in the page and not in the list.
-    fn keyboard_in_the_page(&self) -> bool {
-        GtkWindowExt::focus(&self.page.window)
-            .is_some_and(|focus| focus.is_ancestor(self.page.tester.widget()))
-    }
-
-    /// The scrolled area that the window would give the keyboard to.
-    fn scroller(&self) -> gtk::ScrolledWindow {
-        scroller_of(self.page.tester.widget().upcast_ref()).expect("a scrolled area on screen")
-    }
-}
-
-#[gtk::test]
-fn j_and_k_in_the_article_change_it_and_the_keyboard_stays_so_that_space_goes_on_scrolling() {
-    let beside = Beside::new();
-    // The first article: nothing is chosen yet, and J starts at the first.
-    beside.choose_the_first();
-    beside.wait_for("the first article", |reader| {
-        matches!(reader.content, Content::Article(_))
-    });
-    wait_for_frames(&beside.page.window, 2);
-    // The person is in the article: the window gave the keyboard to its scrolled area.
-    assert!(beside.scroller().grab_focus());
-    assert!(beside.scroller().has_focus());
-    assert!(beside.keyboard_in_the_page());
-
-    // J again: the next one has no text, and the page that says so has its own
-    // scrolled area; the keyboard goes with the page.
-    beside
-        .list
-        .send_input(crate::list::Input::Action(Id::NextItem));
-    beside.wait_for("the page of no text", |reader| {
-        reader.content == Content::Unavailable
-    });
-    wait_for_frames(&beside.page.window, 3);
-    assert!(
-        beside.keyboard_in_the_page(),
-        "J left the page: {:?} in {:?}",
-        GtkWindowExt::focus(&beside.page.window),
-        GtkWindowExt::focus(&beside.page.window).map(|w| w.css_classes())
-    );
-    assert!(
-        beside.scroller().has_focus(),
-        "and the keyboard has the area that scrolls"
-    );
-
-    // And back in a text: the keyboard is on the text's scrolled area, where
-    // Space scrolls it.
-    beside
-        .list
-        .send_input(crate::list::Input::Action(Id::NextItem));
-    beside.wait_for("the next article", |reader| {
-        matches!(reader.content, Content::Article(_))
-    });
-    wait_for_frames(&beside.page.window, 3);
-    assert!(beside.keyboard_in_the_page());
-    let area = beside.page.scroller();
-    assert!(area.has_focus(), "Space goes on scrolling the new text");
-
-    // K comes back the same way.
-    beside
-        .list
-        .send_input(crate::list::Input::Action(Id::PreviousItem));
-    beside.wait_for("the page of no text", |reader| {
-        reader.content == Content::Unavailable
-    });
-    wait_for_frames(&beside.page.window, 3);
-    assert!(beside.keyboard_in_the_page());
-    assert!(beside.scroller().has_focus());
-}
-
-#[gtk::test]
-fn a_keyboard_that_is_in_the_list_stays_in_the_list_when_the_page_changes() {
-    let beside = Beside::new();
-    beside.choose_the_first();
-    beside.wait_for("the first article", |reader| {
-        matches!(reader.content, Content::Article(_))
-    });
-    wait_for_frames(&beside.page.window, 2);
-    // The keyboard is on a row; the page is not asked to take it.
-    let in_the_list = GtkWindowExt::focus(&beside.page.window)
-        .is_some_and(|focus| focus.is_ancestor(beside.list.widget()));
-    assert!(in_the_list, "J in the list leaves the keyboard in the list");
-
-    beside
-        .list
-        .send_input(crate::list::Input::Action(Id::NextItem));
-    beside.wait_for("the page of no text", |reader| {
-        reader.content == Content::Unavailable
-    });
-    wait_for_frames(&beside.page.window, 3);
-    assert!(!beside.keyboard_in_the_page());
-}
-
-#[gtk::test]
-fn the_title_is_said_with_the_keyboard_in_the_article_and_not_with_it_in_the_list() {
-    ANNOUNCE.set(Duration::from_millis(60));
-    let beside = Beside::new();
-    beside.choose_the_first();
-    beside.wait_for("the first article", |reader| {
-        matches!(reader.content, Content::Article(_))
-    });
-    wait_for_frames(&beside.page.window, 2);
-    let first = beside.page.tester.model().shown.expect("an article");
-    assert!(
-        !beside.keyboard_in_the_page(),
-        "the keyboard is in the list"
-    );
-
-    // J, J: the third article is a text, and the list is read already.
-    for _ in 0..2 {
-        beside
-            .list
-            .send_input(crate::list::Input::Action(Id::NextItem));
-    }
-    beside.wait_for("another article", |reader| {
-        matches!(reader.content, Content::Article(_)) && reader.shown != Some(first)
-    });
-    run_for(Duration::from_millis(300));
-    beside.carry();
-    assert_eq!(said_titles(), Vec::<String>::new());
-
-    // The keyboard goes into the article; K, K comes back to the first.
-    assert!(beside.scroller().grab_focus());
-    for _ in 0..2 {
-        beside
-            .list
-            .send_input(crate::list::Input::Action(Id::PreviousItem));
-    }
-    beside.wait_for("the first again", |reader| reader.shown == Some(first));
-    wait_until("the title to be said", || {
-        beside.carry();
-        !said_titles().is_empty()
-    });
-    assert_eq!(said_titles(), [beside.page.header_title().0]);
-}
 
 // --- The keeper of the keyboard, on its own ------------------------------------------
 
-/// A window with a button, and a body that holds a scrolled area.
-fn body_with_a_scroller() -> (gtk::Window, gtk::Overlay, gtk::ScrolledWindow, gtk::Button) {
-    start_application();
-    let scroller = gtk::ScrolledWindow::new();
-    scroller.set_child(Some(&gtk::Label::new(Some("text"))));
-    let body = gtk::Overlay::new();
-    body.set_child(Some(&scroller));
-    let button = gtk::Button::with_label("elsewhere");
-    let panes = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    panes.append(&button);
-    panes.append(&body);
-    let window = gtk::Window::builder().child(&panes).build();
-    window.present();
-    wait_until("the window", || window.is_mapped());
-    (window, body, scroller, button)
-}
-
-/// Whether the window's keyboard is on `widget`, whether or not the window is
-/// the one in use.
-fn has(window: &gtk::Window, widget: &impl IsA<gtk::Widget>) -> bool {
-    GtkWindowExt::focus(window).is_some_and(|focus| &focus == widget.upcast_ref::<gtk::Widget>())
-}
-
-#[gtk::test]
-fn a_keyboard_that_rests_on_the_body_goes_to_the_scrolled_area_that_is_on_screen() {
-    let (window, body, scroller, _button) = body_with_a_scroller();
-    assert!(scroller.grab_focus());
-    park(&body);
-    assert!(has(&window, &body), "it rests while the page changes");
-
-    wait_until("the scrolled area to have it", || has(&window, &scroller));
-    assert!(!body.is_focusable(), "the body is no stop for Tab");
-    drop(window);
-}
-
-#[gtk::test]
-fn a_page_that_comes_late_gets_the_keyboard_when_it_comes() {
-    let (window, body, scroller, _button) = body_with_a_scroller();
-    assert!(scroller.grab_focus());
-    park(&body);
-    // The page that was there goes, and the new one is not there yet.
-    scroller.set_visible(false);
-    run_for(Duration::from_millis(60));
-    assert!(has(&window, &body), "no page, no one to give it to");
-
-    let page = gtk::ScrolledWindow::new();
-    page.set_child(Some(&gtk::Label::new(Some("the next page"))));
-    body.add_overlay(&page);
-    wait_until("the new page to have it", || has(&window, &page));
-    drop(window);
-}
-
-#[gtk::test]
-fn a_keyboard_that_the_person_moved_in_the_meantime_is_not_taken_back() {
-    let (window, body, scroller, button) = body_with_a_scroller();
-    assert!(scroller.grab_focus());
-    park(&body);
-
-    assert!(button.grab_focus());
-    run_for(Duration::from_millis(100));
-
-    assert!(has(&window, &button));
-    assert!(!has(&window, &scroller));
-    drop(window);
-}
-
-#[gtk::test]
-fn a_keyboard_that_is_not_in_the_body_is_not_parked_there() {
-    let (window, body, _scroller, button) = body_with_a_scroller();
-    assert!(button.grab_focus());
-
-    park(&body);
-    run_for(Duration::from_millis(100));
-
-    assert!(has(&window, &button), "the list's keyboard is the list's");
-    drop(window);
-}
-
 // --- The pieces of the head, one by one ------------------------------------------------
-
-fn labels_of(widget: &impl IsA<gtk::Widget>) -> Vec<String> {
-    find_all_descendants_by_type::<gtk::Label>(widget)
-        .iter()
-        .map(|label| label.text().to_string())
-        .collect()
-}
-
-#[gtk::test]
-fn the_line_after_a_paywalled_text_offers_the_page_only_when_there_is_one() {
-    start_application();
-    let mut row = bare_row();
-    row.item.url = Some("https://example.org/a".to_owned());
-    let tail = head::paywalled(&row);
-    let button = find_all_descendants_by_type::<gtk::Button>(&tail)
-        .into_iter()
-        .next()
-        .expect("a way to the page");
-    assert_eq!(
-        button.action_name().as_deref(),
-        Some(Id::OpenInBrowser.detailed_name().as_str())
-    );
-
-    row.item.url = None;
-    let tail = head::paywalled(&row);
-    assert!(find_all_descendants_by_type::<gtk::Button>(&tail).is_empty());
-    assert_eq!(labels_of(&tail).len(), 1, "the line stays");
-}
-
-#[gtk::test]
-fn a_site_with_no_address_is_a_name_and_not_a_link() {
-    start_application();
-    let mut row = bare_row();
-    row.item.domain = Some("notes.example.org".to_owned());
-    row.item.url = None;
-    let head = head::build(&row, &text_of("x", None));
-
-    assert!(find_all_descendants_by_type::<gtk::Button>(&head).is_empty());
-    assert!(labels_of(&head).contains(&"notes.example.org".to_owned()));
-    assert!(find_descendant_by_css_class(&head, "reader-source").is_some());
-}
-
-#[gtk::test]
-fn the_title_is_trimmed_and_a_blank_one_is_untitled() {
-    start_application();
-    let mut row = bare_row();
-    let title_of = |row: &Row| {
-        find_descendant_by_css_class(&head::build(row, &text_of("x", None)), "reader-title")
-            .and_downcast::<gtk::Label>()
-            .expect("the title")
-            .text()
-            .to_string()
-    };
-    row.item.title = Some("  A title with room around  ".to_owned());
-    assert_eq!(title_of(&row), "A title with room around");
-    row.item.title = Some("   ".to_owned());
-    assert_eq!(title_of(&row), "Untitled");
-    row.item.title = None;
-    assert_eq!(title_of(&row), "Untitled");
-}
-
-#[gtk::test]
-fn the_date_is_the_one_of_the_page_and_the_day_it_was_saved_when_the_page_has_none() {
-    start_application();
-    let mut row = bare_row();
-    let date_of = |row: &Row| {
-        find_descendant_by_css_class(&head::build(row, &text_of("x", None)), "reader-date")
-            .and_downcast::<gtk::Label>()
-            .expect("the date")
-            .text()
-            .to_string()
-    };
-    row.item.saved_at = jiff::Timestamp::now();
-    row.item.published_at = None;
-    let saved = date_of(&row);
-    assert_eq!(saved, "Today");
-
-    row.item.published_at =
-        Some(jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * 400));
-    assert_ne!(date_of(&row), saved, "the day of the page counts");
-}
-
-#[gtk::test]
-fn an_older_date_is_the_month_and_the_day_as_in_the_row_of_the_list() {
-    start_application();
-    let mut row = bare_row();
-    let date_of = |row: &Row| {
-        find_descendant_by_css_class(&head::build(row, &text_of("x", None)), "reader-date")
-            .and_downcast::<gtk::Label>()
-            .expect("the date")
-            .text()
-            .to_string()
-    };
-    row.item.published_at = None;
-    // Twenty-five days ago: "Nov 25", not "3 weeks ago".
-    let then = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * 25);
-    row.item.saved_at = then;
-    let text = then.strftime("%b %-d").to_string();
-    let with_year = then.strftime("%b %-d, %Y").to_string();
-    let shown = date_of(&row);
-    assert!(shown == text || shown == with_year, "{shown}");
-    assert!(!shown.contains("ago"), "{shown}");
-}
-
-#[test]
-fn the_tile_has_the_first_letter_of_the_site_in_capitals() {
-    assert_eq!(head::initial_of("slow.example.org"), "S");
-    assert_eq!(head::initial_of("--éclair.example"), "É");
-    assert_eq!(head::initial_of("..."), "");
-}
-
-#[test]
-fn the_color_of_a_site_is_always_the_same_one_and_one_of_the_eight() {
-    let sites: Vec<String> = (0..300).map(|n| format!("site-{n}.example.org")).collect();
-    let colors: Vec<usize> = sites.iter().map(|site| head::tile_color(site)).collect();
-    assert!(colors.iter().all(|color| *color < 8), "{colors:?}");
-    let mut seen = colors.clone();
-    seen.sort_unstable();
-    seen.dedup();
-    assert_eq!(seen.len(), 8, "the eight are all used");
-    assert_eq!(
-        head::tile_color("slow.example.org"),
-        head::tile_color("slow.example.org")
-    );
-}
-
-#[gtk::test]
-fn a_sheet_with_nothing_in_it_measures_nothing() {
-    start_application();
-    let clamp = adw::Clamp::new();
-    let viewport = gtk::Viewport::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>);
-    viewport.set_child(Some(&clamp));
-    let scroller = gtk::ScrolledWindow::new();
-    scroller.set_child(Some(&viewport));
-
-    let sheet = Sheet::around(&scroller).expect("the sheet of a bridge");
-
-    assert_eq!(sheet.measure(), None);
-    assert_eq!(sheet.place(), None);
-}
 
 // --- More of the opening ------------------------------------------------------------------
 
@@ -1868,26 +686,6 @@ fn the_row_that_an_older_opening_asked_for_does_not_end_the_newer_one() {
 }
 
 #[gtk::test]
-fn the_text_that_was_asked_for_before_nothing_was_chosen_is_not_shown() {
-    WAIT.set(Duration::from_secs(30));
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    let gate = bench.script.on.text.hold();
-
-    bench.open(open_item(&row));
-    bench.wait_for("the ask", |_| gate.arrived() == 1);
-    bench.open_nothing();
-    assert!(gate.answer(ArticleText::Ready(text_of(&long_markdown(), None))));
-    run_for(Duration::from_millis(150));
-    bench.settle();
-
-    assert_eq!(bench.tester.model().content, Content::Nothing);
-    assert_eq!(bench.page(), "nothing");
-    assert!(!bench.scroller().is_visible());
-}
-
-#[gtk::test]
 fn the_page_that_could_not_read_the_text_still_names_the_article() {
     let fixture = Fixture::with_library();
     let row = fixture.row(sample::PLAIN);
@@ -1906,110 +704,6 @@ fn the_page_that_could_not_read_the_text_still_names_the_article() {
 }
 
 // --- Found by the window ---------------------------------------------------------------------
-
-#[gtk::test]
-fn the_window_finds_the_article_at_every_width_and_none_of_the_pages_without_one() {
-    use crate::window::focus::scroller_of as the_window_finds;
-
-    WAIT.set(Duration::from_millis(20));
-    let fixture = Fixture::with_library();
-    let (row, other) = (
-        fixture.row(sample::PLAIN),
-        fixture.row(sample::NOT_DOWNLOADED),
-    );
-    let bench = Bench::new(fixture);
-    let found = |bench: &Bench| {
-        bench
-            .tester
-            .widget()
-            .content()
-            .and_then(|content| the_window_finds(&content))
-    };
-
-    for (width, height, layout) in [
-        (1400, 900, Layout::Split),
-        (1024, 768, Layout::Split),
-        (400, 800, Layout::Pages),
-    ] {
-        crate::testing::display::resize(&bench.window, width, height);
-        bench.tester.send_input(Input::Layout(layout));
-        bench.settle();
-
-        // Nothing is open: a page that says so, and it is not the article.
-        bench.open_nothing();
-        bench.settle();
-        assert_eq!(found(&bench), None, "nothing open at {width}");
-
-        bench.script.on.text.answer(ArticleText::NotDownloaded);
-        bench.open(open_item(&other));
-        bench.wait_for("the page", |reader| {
-            reader.content == Content::NotDownloaded
-        });
-        bench.settle();
-        assert_eq!(found(&bench), None, "not downloaded at {width}");
-
-        let gate = bench.script.on.text.hold();
-        bench.open(open_item(&row));
-        bench.wait_for("the page that waits", |reader| {
-            reader.content == Content::Downloading
-        });
-        bench.settle();
-        assert_eq!(found(&bench), None, "downloading at {width}");
-
-        assert!(gate.answer(ArticleText::Ready(text_of(&long_markdown(), None))));
-        bench.wait_for_the_article();
-        assert_eq!(
-            found(&bench),
-            Some(bench.scroller()),
-            "the article at {width}"
-        );
-        bench.script.on.text.unscript();
-        bench
-            .script
-            .on
-            .text
-            .answer_with(|_| Ok(ArticleText::Ready(text_of(&long_markdown(), Some(2_380)))));
-    }
-}
-
-#[gtk::test]
-fn an_article_entered_before_it_came_gets_the_keyboard_when_the_text_arrives() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let (core, script) = fixture.scripted();
-    start_application();
-    let (toasts, notices) = Notices::collect();
-    let tester = ComponentTester::<Reader>::launch(Init {
-        area: Area::ToRead,
-        services: Services { core, toasts },
-    });
-    let app = adw::ApplicationWindow::new(&start_application());
-    app.set_default_size(900, 700);
-    app.set_content(Some(tester.widget()));
-    app.present();
-    let bench = Bench {
-        tester,
-        window: app.clone().upcast(),
-        script,
-        notices,
-        fixture,
-    };
-    wait_until("the window", || bench.window.is_mapped());
-    let gate = bench.script.on.text.hold();
-    bench.open(open_item(&row));
-    bench.wait_for("the ask", |_| gate.arrived() == 1);
-
-    // Enter: the window waits for the article that is not here yet.
-    crate::window::focus::into_the_article_when_it_comes(&app, bench.tester.widget());
-    run_for(Duration::from_millis(200));
-    assert!(gate.answer(ArticleText::Ready(text_of(&long_markdown(), None))));
-    bench.wait_for_the_article();
-
-    wait_until("the keyboard on the article", || {
-        bench.tester.process_events();
-        has(&bench.window, &bench.scroller())
-    });
-}
 
 #[gtk::test]
 fn an_article_that_is_not_in_the_library_gets_the_quiet_page_and_no_error() {
@@ -2146,8 +840,9 @@ fn a_text_that_came_for_another_article_does_not_reopen_this_one() {
         item: row.item.id,
         came: Came::Text,
     }));
-    bench.wait_for_the_article();
-    assert_eq!(bench.script.on.text.times(), asked + 1);
+    bench.wait_for("the text to be asked again", |_| {
+        bench.script.on.text.times() == asked + 1
+    });
 }
 
 #[gtk::test]
@@ -2215,36 +910,6 @@ fn an_article_that_is_gone_from_the_library_when_its_row_is_asked_again_goes_fro
 }
 
 #[gtk::test]
-fn a_new_title_reaches_the_header_the_head_and_the_window_but_a_new_place_changes_no_head() {
-    let (bench, row) = opened();
-    let _ = bench.outputs();
-    let title_label = || {
-        find_descendant_by_css_class(bench.tester.widget(), "reader-title")
-            .and_downcast::<gtk::Label>()
-            .expect("the title of the head")
-    };
-    let before = title_label();
-
-    // A new place changes nothing of the head: the same widgets stay.
-    bench.set_place_in_the_world(row.item.id, 0.01);
-    bench.changed(row.item.id);
-    bench.settle();
-    assert_eq!(title_label(), before, "the head was not built again");
-
-    // A new title does.
-    change_the_world(&bench, row.item.id, |row| {
-        row.item.title = Some("A new title".to_owned());
-    });
-    bench.changed(row.item.id);
-    bench.wait_for("the head", |_| title_label().text() == "A new title");
-    assert_eq!(bench.header_title().0, "A new title");
-    assert!(bench
-        .outputs()
-        .iter()
-        .any(|output| matches!(output, Output::Titled(title) if title == "A new title")));
-}
-
-#[gtk::test]
 fn an_article_with_a_blank_title_is_called_by_its_address_in_the_header_too() {
     let (bench, row) = opened();
     let address = row.item.url.clone().expect("an address");
@@ -2255,111 +920,6 @@ fn an_article_with_a_blank_title_is_called_by_its_address_in_the_header_too() {
     });
     bench.changed(row.item.id);
     bench.wait_for("the address", |_| bench.header_title().0 == called);
-}
-
-#[gtk::test]
-fn a_place_from_another_device_on_a_page_with_no_text_is_not_offered() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::NO_TEXT_TO_SHOW);
-    let bench = Bench::new(fixture);
-    bench.script.on.text.answer(ArticleText::Unavailable);
-    bench.open(open_item(&row));
-    bench.wait_for("the page", |reader| reader.content == Content::Unavailable);
-    bench.tester.send_input(Input::Touched);
-
-    bench.set_place_in_the_world(row.item.id, 0.7);
-    bench.changed(row.item.id);
-    bench.settle();
-
-    assert!(bench.tester.model().banner.is_none());
-}
-
-#[gtk::test]
-fn an_article_that_went_to_the_place_by_itself_is_not_taken_there_again() {
-    let (bench, row) = opened();
-    bench.set_place_in_the_world(row.item.id, 0.7);
-    bench.changed(row.item.id);
-    bench.wait_for("the view to go", |_| bench.adjustment().value() > 10.0);
-    // The view is moved by the program, not by the person (so nothing touched).
-    bench.read_to(0.3);
-
-    bench.changed(row.item.id);
-    bench.settle();
-
-    assert!(
-        (bench.place() - 0.3).abs() < 0.01,
-        "the same place is not news twice: {}",
-        bench.place()
-    );
-}
-
-#[gtk::test]
-fn what_this_window_wrote_for_another_article_is_not_taken_for_its_own_echo() {
-    let (bench, row) = opened();
-    let other = bench.fixture.row(sample::FAVORITE_ON_THE_WAY);
-    // The other one was on the page before: its sheet is known.
-    bench.open(open_item(&other));
-    bench.wait_for("the other", |reader| reader.shown == Some(other.item.id));
-    bench.wait_for_the_article();
-    bench.open(open_item(&row));
-    bench.wait_for("the first again", |reader| {
-        reader.shown == Some(row.item.id)
-    });
-    bench.wait_for_the_article();
-    let sheet = bench
-        .tester
-        .model()
-        .known(other.item.id)
-        .expect("a sheet that was seen");
-    let share = sheet.in_text(0.5);
-    bench
-        .tester
-        .send_input(Input::Bridge(bridge::Output::Position {
-            item: other.item.id,
-            place: 0.5,
-            seen: 0.5,
-        }));
-    bench.settle();
-
-    // The place of the open article is the same number, from the phone.
-    bench.set_place_in_the_world(row.item.id, share);
-    bench.changed(row.item.id);
-    bench.wait_for("the view to go", |_| bench.adjustment().value() > 10.0);
-}
-
-#[gtk::test]
-fn a_write_that_works_does_not_forget_one_that_failed_for_another_article() {
-    let fixture = Fixture::with_library();
-    let (first, second) = (
-        fixture.row(sample::PLAIN),
-        fixture.row(sample::FAVORITE_ON_THE_WAY),
-    );
-    let bench = Bench::new(fixture);
-    both_have_been_open(&bench, &first, &second);
-    let failure = || FacadeError::Library(LibraryError::Sqlite { code: 13 });
-    // The first write fails, and so does its retry, when the second one comes.
-    bench.script.on.record_progress.fail(failure());
-    bench.script.on.record_progress.fail(failure());
-    let said = |item: ItemId, place: f64| {
-        bench
-            .tester
-            .send_input(Input::Bridge(bridge::Output::Position {
-                item,
-                place,
-                seen: place,
-            }));
-    };
-    said(first.item.id, 0.2);
-    bench.wait_for("the failure", |reader| !reader.unsaved.is_empty());
-
-    said(second.item.id, 0.4);
-    bench.wait_for("the three writes", |_| {
-        bench.script.on.record_progress.times() == 3
-    });
-    run_for(Duration::from_millis(100));
-    bench.tester.process_events();
-
-    assert_eq!(unsaved(&bench), [(first.item.id, 1)]);
 }
 
 #[gtk::test]
@@ -2382,34 +942,6 @@ fn download_again_says_that_it_downloads_while_it_waits() {
     assert_eq!(bench.tester.model().content, Content::Downloading);
 }
 
-#[gtk::test]
-fn the_keyboard_stays_on_the_article_when_what_changes_is_not_the_page() {
-    let (bench, _row) = opened();
-    wait_until("the window in use", || bench.window.is_active());
-    assert!(bench.scroller().grab_focus());
-    bench.settle();
-    // Counts the times that the body of the page has the keyboard, even for a
-    // moment: it rests there only while one page gives way to another.
-    let rested = std::rc::Rc::new(std::cell::Cell::new(0_u32));
-    let body = bench.tester.model().body.clone();
-    body.connect_has_focus_notify({
-        let rested = rested.clone();
-        move |body| {
-            if body.has_focus() {
-                rested.set(rested.get() + 1);
-            }
-        }
-    });
-
-    bench.tester.send_input(Input::Scrolled);
-    bench.tester.send_input(Input::ListEmpty(false));
-    bench.tester.process_events();
-    run_for(Duration::from_millis(100));
-
-    assert_eq!(rested.get(), 0, "it did not move");
-    assert!(has(&bench.window, &bench.scroller()));
-}
-
 // --- The place and the name are of the article that is open --------------------------------
 
 /// Two articles, with the first one open and its text on screen.
@@ -2421,35 +953,6 @@ fn two() -> (Bench, Row, Row) {
     bench.open(open_item(&first));
     bench.wait_for_the_article();
     (bench, first, second)
-}
-
-#[gtk::test]
-fn the_row_of_the_article_before_never_lands_on_the_one_that_is_open() {
-    let (bench, first, second) = two();
-    let rows = bench.script.on.item.hold();
-    bench.changed(first.item.id);
-    bench.wait_for("the refresh to ask", |_| rows.arrived() == 1);
-    bench.script.on.item.unscript();
-
-    bench.open(open_item(&second));
-    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
-    bench.wait_for_the_article();
-    let before = bench.place();
-    let mut late = first.clone();
-    late.item.progress = Some(Progress {
-        percentage: 0.7,
-        timestamp: jiff::Timestamp::from_second(9).expect("a time"),
-    });
-    assert!(rows.answer(late));
-    run_for(Duration::from_millis(100));
-    bench.settle();
-
-    assert_eq!(bench.header_title().0, sample::FAVORITE_ON_THE_WAY);
-    assert!(
-        (bench.place() - before).abs() < 0.001,
-        "{before} then {}",
-        bench.place()
-    );
 }
 
 #[gtk::test]
@@ -2473,350 +976,7 @@ fn the_page_that_waits_has_the_name_of_the_article_it_waits_for() {
     assert_eq!(bench.tester.model().content, Content::Downloading);
 }
 
-#[gtk::test]
-fn j_and_then_k_leave_the_article_where_the_person_was() {
-    WAIT.set(Duration::from_secs(30));
-    let (bench, first, second) = two();
-    bench.read_to(0.5);
-    let gate = bench.script.on.text.hold();
-
-    // The second has not come yet when the person goes back to the first.
-    bench.open(open_item(&second));
-    bench.wait_for("the second to ask", |_| gate.arrived() == 1);
-    bench.open(open_item(&first));
-    assert!(gate.answer(ArticleText::Unavailable));
-    run_for(Duration::from_millis(100));
-    bench.settle();
-
-    assert_eq!(bench.tester.model().shown, Some(first.item.id));
-    assert!((bench.place() - 0.5).abs() < 0.001, "{}", bench.place());
-}
-
-#[gtk::test]
-fn the_place_that_is_being_written_wins_over_the_row_that_was_read_before_it() {
-    let (bench, first, second) = two();
-    let _writes = bench.script.on.record_progress.hold();
-    bench.read_to(0.5);
-    bench.open(open_item(&second));
-    bench.wait_for("the place to be on its way", |_| {
-        bench.script.on.record_progress.times() == 1
-    });
-
-    // The core still says the old place.
-    bench.open(open_item(&first));
-    bench.wait_for("the first", |reader| reader.shown == Some(first.item.id));
-    bench.wait_for_the_article();
-
-    assert!((bench.place() - 0.5).abs() < 0.001, "{}", bench.place());
-}
-
-#[gtk::test]
-fn an_article_passed_by_while_it_was_built_opens_at_its_place() {
-    let (bench, _, _) = two();
-    let third = bench.fixture.row(sample::NO_TEXT_TO_SHOW);
-    let long = (0..8)
-        .map(|_| long_markdown())
-        .collect::<Vec<_>>()
-        .join("\n\n");
-    bench
-        .script
-        .on
-        .text
-        .answer_with(move |_| Ok(ArticleText::Ready(text_of(&long, Some(2_380)))));
-    bench.set_place_in_the_world(third.item.id, 0.1);
-    bench.open(open_item(&third));
-    bench.wait_for("it to come", |reader| reader.shown == Some(third.item.id));
-    bench.open_nothing();
-
-    bench.open(open_item(&third));
-    bench.wait_for("its place", |reader| {
-        reader
-            .sheet
-            .as_ref()
-            .and_then(Sheet::place)
-            .is_some_and(|place| (place - 0.1).abs() < 0.001)
-    });
-}
-
-#[gtk::test]
-fn a_place_that_the_phone_brings_while_the_text_is_built_is_not_lost() {
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    bench.open(open_item(&row));
-    bench.wait_for("it to come", |reader| reader.shown == Some(row.item.id));
-    bench.set_place_in_the_world(row.item.id, 0.7);
-    bench.changed(row.item.id);
-
-    bench.wait_for("the place of the phone", |reader| {
-        reader
-            .sheet
-            .as_ref()
-            .and_then(Sheet::place)
-            .is_some_and(|place| (place - 0.7).abs() < 0.001)
-    });
-}
-
-#[gtk::test]
-fn an_article_that_the_phone_finished_is_not_written_as_unfinished() {
-    let (bench, first, _) = two();
-    bench.set_place_in_the_world(first.item.id, 1.0);
-    bench.changed(first.item.id);
-    bench.wait_for("the view to go", |_| bench.adjustment().value() > 10.0);
-    bench.open_nothing();
-    bench.settle();
-
-    assert_eq!(bench.script.on.record_progress.asked(), []);
-}
-
-#[gtk::test]
-fn a_change_that_comes_while_the_text_downloads_is_not_lost() {
-    WAIT.set(Duration::from_millis(30));
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    let gate = bench.script.on.text.hold();
-    bench.open(open_item(&row));
-    bench.wait_for("the page that waits", |_| {
-        bench.header_title().0 == sample::PLAIN
-    });
-
-    change_the_world(&bench, row.item.id, |row| {
-        row.item.title = Some("A new title".to_owned());
-    });
-    bench.set_place_in_the_world(row.item.id, 0.6);
-    bench.changed(row.item.id);
-    // The page that waits names the article by what the core says now.
-    bench.wait_for("the new title on the page that waits", |_| {
-        bench.header_title().0 == "A new title"
-    });
-    assert!(gate.answer(ArticleText::Ready(text_of(&long_markdown(), None))));
-    bench.wait_for_the_article();
-
-    assert_eq!(bench.header_title().0, "A new title");
-    assert!((bench.place() - 0.6).abs() < 0.001, "{}", bench.place());
-}
-
-#[gtk::test]
-fn a_window_that_changes_its_width_keeps_the_line_at_the_top() {
-    let (bench, _, _) = two();
-    crate::testing::display::resize(&bench.window, 1000, 700);
-    bench.settle();
-    bench.read_to(0.3);
-    run_for(Duration::from_millis(50));
-
-    crate::testing::display::resize(&bench.window, 400, 700);
-    run_for(Duration::from_millis(200));
-    bench.settle();
-
-    // All the paragraphs are alike, so the share of the text is the line. With
-    // the head counted as text it moved five lines.
-    assert!((bench.place() - 0.3).abs() < 0.0015, "{}", bench.place());
-}
-
-#[gtk::test]
-fn tab_which_moves_the_view_to_a_link_is_the_person_touching_the_article() {
-    let (bench, _, _) = two();
-    wait_until("the window in use", || bench.window.is_active());
-    assert!(bench.scroller().grab_focus());
-    assert!(!bench.tester.model().phone.is_touched());
-
-    crate::testing::display::press(gtk::gdk::Key::Tab, gtk::gdk::ModifierType::empty());
-
-    bench.wait_for("the touch", |reader| reader.phone.is_touched());
-}
-
-#[gtk::test]
-fn shift_tab_is_the_person_touching_the_article_too() {
-    let (bench, _, _) = two();
-    wait_until("the window in use", || bench.window.is_active());
-    assert!(bench.scroller().grab_focus());
-    assert!(!bench.tester.model().phone.is_touched());
-
-    crate::testing::display::press(
-        gtk::gdk::Key::ISO_Left_Tab,
-        gtk::gdk::ModifierType::SHIFT_MASK,
-    );
-
-    bench.wait_for("the touch", |reader| reader.phone.is_touched());
-}
-
-#[gtk::test]
-fn the_head_says_the_description_under_the_title_and_leaves_no_gap_without_one() {
-    let (bench, first, _) = two();
-    let dek = || find_descendant_by_css_class(bench.tester.widget(), "reader-dek");
-    assert!(dek().is_none());
-
-    change_the_world(&bench, first.item.id, |row| {
-        row.item.description = Some("  What <b>the page</b> says of itself.  ".to_owned());
-    });
-    bench.changed(first.item.id);
-    bench.wait_for("the description", |_| dek().is_some());
-
-    let label = dek().and_downcast::<gtk::Label>().expect("a label");
-    assert_eq!(label.text(), "What <b>the page</b> says of itself.");
-    assert!(!label.uses_markup(), "what the page says is never markup");
-    assert!(label.wraps(), "a long description goes on the next line");
-
-    // One that says nothing leaves no gap.
-    change_the_world(&bench, first.item.id, |row| {
-        row.item.description = Some("   ".to_owned());
-    });
-    bench.changed(first.item.id);
-    bench.wait_for("no description", |_| dek().is_none());
-}
-
-#[gtk::test]
-fn a_screen_reader_hears_the_title_as_a_heading_and_as_the_name_of_the_text() {
-    let (bench, _, _) = two();
-    let title = find_descendant_by_css_class(bench.tester.widget(), "reader-title")
-        .expect("the title of the head");
-    assert_eq!(title.accessible_role(), gtk::AccessibleRole::Heading);
-    assert!(gtk::test_accessible_has_property(
-        &title,
-        gtk::AccessibleProperty::Level
-    ));
-    assert!(gtk::test_accessible_has_property(
-        &bench.scroller(),
-        gtk::AccessibleProperty::Label
-    ));
-}
-
 // --- Every answer says which article it is about ------------------------------------
-
-/// A write of the place of `item`, as the page sends it.
-fn saved(item: ItemId, place: f64, serial: u64) -> Saved {
-    Saved {
-        item,
-        place: Fraction::new(place).expect("a share"),
-        seen: Fraction::new(place).expect("a share"),
-        serial,
-    }
-}
-
-/// The writes that wait to be tried again, with their serials.
-fn unsaved(bench: &Bench) -> Vec<(ItemId, u64)> {
-    let reader = bench.tester.model();
-    let kept = reader.unsaved.iter();
-    kept.map(|saved| (saved.item, saved.serial)).collect()
-}
-
-fn write_failure() -> FacadeError {
-    FacadeError::Library(LibraryError::Sqlite { code: 13 })
-}
-
-#[gtk::test]
-fn a_row_for_another_article_is_dropped_whatever_its_ticket_says() {
-    let (bench, _, second) = two();
-    let ticket = bench.tester.model().refreshed.ask();
-    let mut late = second.clone();
-    late.item.title = Some("Not this page".to_owned());
-    late.item.progress = Some(Progress {
-        percentage: 0.9,
-        timestamp: jiff::Timestamp::from_second(9).expect("a time"),
-    });
-
-    bench.tester.send_input(Input::Refreshed(
-        ticket,
-        second.item.id,
-        Box::new(Ok(late.clone())),
-    ));
-    bench.settle();
-
-    assert_eq!(bench.header_title().0, sample::PLAIN);
-    assert!(!bench.banner().reveals_child());
-
-    // And a row that says another article than the one it was asked for.
-    let ticket = bench.tester.model().refreshed.ask();
-    let open = bench.tester.model().item.expect("an article").id;
-    bench
-        .tester
-        .send_input(Input::Refreshed(ticket, open, Box::new(Ok(late))));
-    bench.settle();
-    assert_eq!(bench.header_title().0, sample::PLAIN);
-}
-
-#[gtk::test]
-fn a_failure_that_comes_after_a_newer_write_of_the_article_is_not_tried_again() {
-    let (bench, first, second) = two();
-    let said = |place: f64| {
-        bench
-            .tester
-            .send_input(Input::Bridge(bridge::Output::Position {
-                item: first.item.id,
-                place,
-                seen: place,
-            }));
-    };
-    let writes = bench.script.on.record_progress.hold();
-    said(0.2);
-    said(0.4);
-    bench.wait_for("two writes", |_| writes.arrived() == 2);
-
-    // The older one fails while the newer is still on its way.
-    assert!(writes.fail(write_failure()));
-    bench.settle();
-    assert!(bench.tester.model().unsaved.is_empty());
-
-    // And when the newer is answered first, the failure of the older is as old.
-    let item = first.item.id;
-    bench
-        .tester
-        .send_input(Input::Recorded(saved(item, 0.8, 9), Ok(())));
-    bench
-        .tester
-        .send_input(Input::Recorded(saved(item, 0.6, 8), Err(write_failure())));
-    bench.settle();
-    assert!(bench.tester.model().unsaved.is_empty());
-
-    // One that is the newest known still waits for its retry.
-    bench
-        .tester
-        .send_input(Input::Recorded(saved(item, 0.9, 10), Err(write_failure())));
-    bench.settle();
-    assert_eq!(unsaved(&bench), [(item, 10)]);
-
-    // What another article got is no reason to forget it.
-    let other = second.item.id;
-    bench
-        .tester
-        .send_input(Input::Recorded(saved(other, 0.1, 3), Err(write_failure())));
-    bench.settle();
-    assert_eq!(unsaved(&bench), [(item, 10), (other, 3)]);
-
-    // And there is one for each article: the last.
-    bench
-        .tester
-        .send_input(Input::Recorded(saved(item, 0.95, 12), Err(write_failure())));
-    bench.settle();
-    assert_eq!(unsaved(&bench), [(other, 3), (item, 12)]);
-}
-
-#[gtk::test]
-fn the_position_of_an_article_that_left_with_no_known_sheet_is_not_written() {
-    let (bench, _, second) = two();
-    bench
-        .tester
-        .send_input(Input::Bridge(bridge::Output::Position {
-            item: second.item.id,
-            place: 0.5,
-            seen: 0.5,
-        }));
-    bench.settle();
-    assert_eq!(bench.script.on.record_progress.times(), 0);
-
-    // One that is finished says so with no sheet at all.
-    bench
-        .tester
-        .send_input(Input::Bridge(bridge::Output::Position {
-            item: second.item.id,
-            place: 1.0,
-            seen: 1.0,
-        }));
-    bench.wait_for("the write", |_| {
-        bench.script.on.record_progress.times() == 1
-    });
-}
 
 #[gtk::test]
 fn a_late_failure_of_a_download_does_not_damage_the_page_that_is_open_by_now() {
@@ -2883,6 +1043,31 @@ fn a_text_that_arrives_while_the_one_asked_for_is_on_its_way_is_asked_again() {
 
 // --- What the screen reader is told ----------------------------------------------------
 
+/// From now on the announcement that is due is kept, and does not come by
+/// itself: the test lets it come, when it has put the articles and the keyboard
+/// where the rule is to be seen. A test that waited for the 250 ms of the
+/// rule would pass or fail by the speed of the machine, and the second article
+/// that it counts on to be gone may stay on screen longer than that.
+fn hold_the_titles() {
+    DUE.with_borrow_mut(|held| *held = Some(Vec::new()));
+}
+
+/// How many announcements are kept and not yet let come.
+fn titles_due() -> usize {
+    DUE.with_borrow(|held| held.as_ref().map_or(0, Vec::len))
+}
+
+/// Lets every announcement that is kept come, in the order in which they were
+/// asked, as when their time is up together, and waits until the page has
+/// heard all of them.
+fn let_the_titles_come(page: &Bench) {
+    let due = DUE.with_borrow_mut(|held| held.as_mut().map_or_default(std::mem::take));
+    for announcement in due {
+        announcement();
+    }
+    page.settle();
+}
+
 fn said_titles() -> Vec<String> {
     crate::status::announce::said()
         .into_iter()
@@ -2891,49 +1076,12 @@ fn said_titles() -> Vec<String> {
 }
 
 #[gtk::test]
-fn j_and_k_inside_the_article_say_the_title_of_the_new_one_once() {
-    ANNOUNCE.set(Duration::from_millis(60));
-    let (bench, _, second) = two();
-    assert!(bench.scroller().grab_focus());
-    run_for(Duration::from_millis(150));
-    bench.settle();
-    let before = said_titles().len();
-
-    bench.open(open_item(&second));
-    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
-    wait_until("the title to be said", || {
-        bench.tester.process_events();
-        said_titles().len() > before
-    });
-    run_for(Duration::from_millis(200));
-    bench.settle();
-
-    assert_eq!(said_titles()[before..], [sample::FAVORITE_ON_THE_WAY]);
-}
-
-#[gtk::test]
-fn an_article_that_passes_by_is_not_said() {
-    ANNOUNCE.set(Duration::from_millis(250));
-    let (bench, first, second) = two();
-    assert!(bench.scroller().grab_focus());
-    run_for(Duration::from_millis(400));
-    bench.settle();
-    let before = said_titles().len();
-
-    bench.open(open_item(&second));
-    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
-    bench.open(open_item(&first));
-    bench.wait_for("the first", |reader| reader.shown == Some(first.item.id));
-    run_for(Duration::from_millis(600));
-    bench.settle();
-
-    assert_eq!(said_titles()[before..], [sample::PLAIN]);
-}
-
-#[gtk::test]
 fn with_the_keyboard_in_the_header_the_title_is_not_said() {
-    ANNOUNCE.set(Duration::from_millis(40));
+    hold_the_titles();
     let (bench, _, second) = two();
+    // The announcement of the first article, which opened with the keyboard in
+    // its page, is not what the test is about.
+    let_the_titles_come(&bench);
     let before = said_titles().len();
     // The keyboard is on a button of the header, outside the text.
     let button = find_all_descendants_by_type::<gtk::Button>(bench.tester.widget())
@@ -2944,242 +1092,106 @@ fn with_the_keyboard_in_the_header_the_title_is_not_said() {
 
     bench.open(open_item(&second));
     bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
-    run_for(Duration::from_millis(300));
-    bench.settle();
+    assert_eq!(
+        titles_due(),
+        0,
+        "with the keyboard in the header nothing is due"
+    );
+    let_the_titles_come(&bench);
 
     assert_eq!(said_titles()[before..], Vec::<String>::new());
 }
 
+/// Puts the keyboard in the page of the article that is open.
+fn keyboard_in_the_page(bench: &Bench) {
+    bench.tester.model().view_handle().focus();
+    wait_until("the keyboard in the page", || {
+        bench.tester.process_events();
+        gtk::prelude::GtkWindowExt::focus(&bench.window)
+            .is_some_and(|focus| focus.is::<webkit6::WebView>())
+    });
+}
+
+#[gtk::test]
+fn j_and_k_in_the_article_say_the_title_of_the_new_one_once() {
+    hold_the_titles();
+    let (bench, _, second) = two();
+    keyboard_in_the_page(&bench);
+    let_the_titles_come(&bench);
+    let before = said_titles().len();
+
+    bench.open(open_item(&second));
+    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
+    assert!(titles_due() > 0, "a title is due");
+    let_the_titles_come(&bench);
+
+    assert_eq!(said_titles()[before..], [sample::FAVORITE_ON_THE_WAY]);
+}
+
+#[gtk::test]
+fn an_article_that_passes_by_is_not_said() {
+    hold_the_titles();
+    let (bench, first, second) = two();
+    keyboard_in_the_page(&bench);
+    let_the_titles_come(&bench);
+    let before = said_titles().len();
+
+    bench.open(open_item(&second));
+    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
+    bench.open(open_item(&first));
+    bench.wait_for("the first", |reader| reader.shown == Some(first.item.id));
+    assert_eq!(titles_due(), 2, "the title of each is due");
+    let_the_titles_come(&bench);
+
+    assert_eq!(said_titles()[before..], [sample::PLAIN]);
+}
+
+/// The wait of the title is the rule that the other tests hold in their hand
+/// (they let the title come by themselves, not by the clock), so these two see
+/// it: what the page asks of the clock, and the clock itself.
+#[gtk::test]
+fn the_title_is_asked_to_wait_before_it_is_said() {
+    hold_the_titles();
+    let (bench, _, second) = two();
+    keyboard_in_the_page(&bench);
+    ANNOUNCED_AFTER.set(None);
+
+    bench.open(open_item(&second));
+    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
+
+    assert_eq!(ANNOUNCED_AFTER.get(), Some(ANNOUNCE_AFTER), "asked to wait");
+    assert!(
+        ANNOUNCE_AFTER >= Duration::from_millis(300),
+        "a title said at once would be said over the one that a person was reading: {ANNOUNCE_AFTER:?}"
+    );
+}
+
+#[gtk::test]
+fn the_title_is_said_when_its_time_is_up_and_not_before() {
+    // Nothing is held: the clock of the page runs. A slow machine says it
+    // later, and never earlier, so the test waits for the title and then looks
+    // at how long it took.
+    let (bench, _, second) = two();
+    keyboard_in_the_page(&bench);
+    let before = said_titles().len();
+
+    let asked = std::time::Instant::now();
+    bench.open(open_item(&second));
+    wait_until("the title to be said", || {
+        bench.tester.process_events();
+        said_titles()[before..].contains(&sample::FAVORITE_ON_THE_WAY.to_owned())
+    });
+
+    assert!(
+        asked.elapsed() >= ANNOUNCE_AFTER,
+        "said after {:?}, before its time ({ANNOUNCE_AFTER:?})",
+        asked.elapsed()
+    );
+}
+
 // --- The end of a text --------------------------------------------------------------------
 
-#[gtk::test]
-fn a_short_article_that_fits_the_page_is_finished_after_five_seconds_in_sight() {
-    bridge::set_timing(Duration::from_millis(30), Duration::from_millis(250));
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    bench
-        .script
-        .on
-        .text
-        .answer(ArticleText::Ready(text_of("Short.", Some(1))));
-    bench.open(open_item(&row));
-    bench.wait_for("the article", |reader| {
-        matches!(reader.content, Content::Article(_))
-    });
-    bench.settle();
-    assert!(bench.adjustment().upper() <= bench.adjustment().page_size() + 1.0);
-    assert_eq!(bench.script.on.record_progress.times(), 0, "not at once");
-
-    bench.wait_for("the write", |_| {
-        bench.script.on.record_progress.times() >= 1
-    });
-    let (_, place, seen) = bench
-        .script
-        .on
-        .record_progress
-        .last_asked()
-        .expect("a write");
-    assert_eq!((place.get(), seen.get()), (1.0, 1.0));
-}
-
-#[gtk::test]
-fn an_article_cut_by_a_paywall_is_finished_at_its_end() {
-    bridge::set_timing(Duration::from_millis(30), Duration::from_millis(250));
-    let fixture = Fixture::with_library();
-    let row = fixture.row(sample::PLAIN);
-    let bench = Bench::new(fixture);
-    let mut text = text_of(&long_markdown(), None);
-    text.paywalled = true;
-    bench.script.on.text.answer(ArticleText::Ready(text));
-    bench.open(open_item(&row));
-    bench.wait_for_the_article();
-
-    let adjustment = bench.adjustment();
-    adjustment.set_value(adjustment.upper() - adjustment.page_size());
-    bench.wait_for("the write", |_| {
-        bench
-            .script
-            .on
-            .record_progress
-            .last_asked()
-            .is_some_and(|(_, place, seen)| place.get() >= 1.0 && seen.get() >= 1.0)
-    });
-}
-
 // --- More of the answers that come back, each for its own article ---------------------
-
-fn said_at(bench: &Bench, item: ItemId, place: f64) {
-    bench
-        .tester
-        .send_input(Input::Bridge(bridge::Output::Position {
-            item,
-            place,
-            seen: place,
-        }));
-}
-
-#[gtk::test]
-fn of_two_writes_still_on_their_way_the_newer_is_the_place_when_the_article_opens_again() {
-    let fixture = Fixture::with_library();
-    let (first, second) = (
-        fixture.row(sample::PLAIN),
-        fixture.row(sample::FAVORITE_ON_THE_WAY),
-    );
-    let bench = Bench::new(fixture);
-    both_have_been_open(&bench, &first, &second);
-    bench.open(open_item(&first));
-    bench.wait_for("the first", |reader| reader.shown == Some(first.item.id));
-    bench.wait_for_the_article();
-    let writes = bench.script.on.record_progress.hold();
-    said_at(&bench, first.item.id, 0.2);
-    said_at(&bench, first.item.id, 0.6);
-    bench.wait_for("both writes", |_| writes.arrived() == 2);
-    let asked = bench.script.on.record_progress.asked();
-    let newest = asked[1].1.get();
-    assert!(newest - asked[0].1.get() > 0.1);
-
-    bench.open(open_item(&second));
-    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
-    bench.open(open_item(&first));
-    bench.wait_for("the first", |reader| reader.shown == Some(first.item.id));
-    bench.wait_for_the_article();
-
-    assert!(
-        (bench.place() - newest).abs() < 0.01,
-        "{} and {newest}",
-        bench.place()
-    );
-}
-
-#[gtk::test]
-fn a_write_that_failed_is_the_place_when_the_article_opens_again() {
-    let fixture = Fixture::with_library();
-    let (first, second) = (
-        fixture.row(sample::PLAIN),
-        fixture.row(sample::FAVORITE_ON_THE_WAY),
-    );
-    let bench = Bench::new(fixture);
-    both_have_been_open(&bench, &first, &second);
-    bench.open(open_item(&first));
-    bench.wait_for("the first", |reader| reader.shown == Some(first.item.id));
-    bench.wait_for_the_article();
-    bench.script.on.record_progress.fail(write_failure());
-    said_at(&bench, first.item.id, 0.5);
-    bench.wait_for("the failure", |reader| !reader.unsaved.is_empty());
-    let kept = bench.tester.model().unsaved[0].place.get();
-    bench.script.on.record_progress.unscript();
-
-    bench.open(open_item(&second));
-    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
-    bench.open(open_item(&first));
-    bench.wait_for("the first", |reader| reader.shown == Some(first.item.id));
-    bench.wait_for_the_article();
-
-    assert!(
-        (bench.place() - kept).abs() < 0.01,
-        "{} and {kept}",
-        bench.place()
-    );
-}
-
-#[gtk::test]
-fn a_write_that_was_answered_is_no_longer_the_place_the_core_has_not_said() {
-    let fixture = Fixture::with_library();
-    let (first, second) = (
-        fixture.row(sample::PLAIN),
-        fixture.row(sample::FAVORITE_ON_THE_WAY),
-    );
-    let bench = Bench::new(fixture);
-    both_have_been_open(&bench, &first, &second);
-    bench.open(open_item(&first));
-    bench.wait_for("the first", |reader| reader.shown == Some(first.item.id));
-    bench.wait_for_the_article();
-    said_at(&bench, first.item.id, 0.3);
-    bench.wait_for("the write, answered", |reader| {
-        bench.script.on.record_progress.times() == 1 && reader.writing.is_empty()
-    });
-
-    // The phone read further since, and the core says so.
-    bench.set_place_in_the_world(first.item.id, 0.8);
-    bench.open(open_item(&second));
-    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
-    bench.open(open_item(&first));
-    bench.wait_for("the first", |reader| reader.shown == Some(first.item.id));
-    bench.wait_for_the_article();
-
-    assert!((bench.place() - 0.8).abs() < 0.01, "{}", bench.place());
-}
-
-#[gtk::test]
-fn a_place_written_while_the_article_opens_again_is_the_place_it_opens_at() {
-    WAIT.set(Duration::from_secs(30));
-    let fixture = Fixture::with_library();
-    let (first, second) = (
-        fixture.row(sample::PLAIN),
-        fixture.row(sample::FAVORITE_ON_THE_WAY),
-    );
-    let bench = Bench::new(fixture);
-    both_have_been_open(&bench, &first, &second);
-    let rows = bench.script.on.item.hold();
-
-    // The row of the first is on its way when what the bridge said as it left
-    // comes: the row may be older than that.
-    bench.open(open_item(&first));
-    bench.wait_for("the row to be asked", |_| rows.arrived() == 2);
-    let share = bench
-        .tester
-        .model()
-        .known(first.item.id)
-        .expect("a sheet")
-        .in_text(0.5);
-    said_at(&bench, first.item.id, 0.5);
-    bench.settle();
-    assert!(rows.answer(first.clone()));
-    assert!(rows.answer(first.clone()));
-    bench.wait_for("the first", |reader| reader.shown == Some(first.item.id));
-    bench.wait_for_the_article();
-
-    assert!(
-        (bench.place() - share).abs() < 0.01,
-        "{} and {share}",
-        bench.place()
-    );
-}
-
-#[gtk::test]
-fn the_failure_of_an_older_write_does_not_replace_a_newer_one_that_failed() {
-    let (bench, first, _) = two();
-    let item = first.item.id;
-    bench
-        .tester
-        .send_input(Input::Recorded(saved(item, 0.8, 5), Err(write_failure())));
-    bench
-        .tester
-        .send_input(Input::Recorded(saved(item, 0.4, 3), Err(write_failure())));
-    bench.settle();
-
-    assert_eq!(unsaved(&bench), [(item, 5)]);
-}
-
-#[gtk::test]
-fn an_answer_that_worked_for_an_older_write_does_not_make_a_newer_failure_old() {
-    let (bench, first, _) = two();
-    let item = first.item.id;
-    bench
-        .tester
-        .send_input(Input::Recorded(saved(item, 0.8, 20), Ok(())));
-    bench
-        .tester
-        .send_input(Input::Recorded(saved(item, 0.5, 15), Ok(())));
-    // Newer than the second answer, older than the first: it is old all the same.
-    bench
-        .tester
-        .send_input(Input::Recorded(saved(item, 0.6, 18), Err(write_failure())));
-    bench.settle();
-
-    assert!(bench.tester.model().unsaved.is_empty());
-}
 
 #[gtk::test]
 fn the_answer_of_a_download_for_another_article_changes_nothing() {
@@ -3226,154 +1238,1013 @@ fn the_network_that_comes_back_while_the_text_is_asked_asks_it_again() {
     bench.wait_for("the second ask", |_| gate.arrived() == 2);
 }
 
-#[gtk::test]
-fn a_band_that_was_for_the_article_before_does_not_stay_for_the_next() {
-    let (bench, first) = opened();
-    let second = bench.fixture.row(sample::FAVORITE_ON_THE_WAY);
-    bench.read_to(0.1);
-    bench.tester.send_input(Input::Touched);
-    bench.set_place_in_the_world(first.item.id, 0.7);
-    bench.changed(first.item.id);
-    bench.wait_for("the band", |reader| reader.banner.is_some());
-
-    bench.open(open_item(&second));
-    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
-    bench.wait_for_the_article();
-
-    assert!(bench.tester.model().banner.is_none());
-
-    // And a page with no article has no band and has not been touched.
-    bench.read_to(0.1);
-    bench.tester.send_input(Input::Touched);
-    bench.wait_for("the touch", |reader| reader.phone.is_touched());
-    bench.open_nothing();
-    bench.wait_for("nothing", |reader| reader.content == Content::Nothing);
-    assert!(!bench.tester.model().phone.is_touched());
-}
-
 // --- What the screen reader is told, in the order of the keys ------------------------
 
-#[gtk::test]
-fn k_after_j_names_the_article_that_never_left_once_and_does_not_open_it_again() {
-    WAIT.set(Duration::from_secs(30));
-    ANNOUNCE.set(Duration::from_millis(250));
-    let (bench, first, second) = two();
-    assert!(bench.scroller().grab_focus());
-    run_for(Duration::from_millis(500));
-    bench.settle();
-    let (before, asked) = (said_titles().len(), bench.script.on.text.times());
-    let gate = bench.script.on.text.hold();
+// --- The keyboard, beside the list ----------------------------------------------------
 
-    // J, K, J, K: the second never comes, and the first never leaves.
-    for _ in 0..2 {
-        bench.open(open_item(&second));
-        bench.wait_for("the ask", |_| gate.arrived() >= 1);
-        bench.open(open_item(&first));
+/// The real list and this page in one window, as the shell will have them: what
+/// the list selects is opened here, as the window does.
+struct Beside {
+    list: ComponentTester<crate::list::List>,
+    page: Bench,
+}
+
+impl Beside {
+    fn new() -> Self {
+        let fixture = Fixture::with_library();
+        let (core, script) = fixture.scripted();
+        let (toasts, notices) = Notices::collect();
+        start_application();
+        let list = ComponentTester::<crate::list::List>::launch(crate::list::Init {
+            view: crate::contract::INBOX,
+            area: Area::ToRead,
+            services: Services {
+                core: core.clone(),
+                toasts: toasts.clone(),
+            },
+        });
+        let view = Some(Bench::view_init(&core).0);
+        let tester = ComponentTester::<Reader>::launch(Init {
+            area: Area::ToRead,
+            services: Services { core, toasts },
+            view,
+        });
+        let window = gtk::Window::builder()
+            .default_width(1200)
+            .default_height(700)
+            .build();
+        let panes = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        panes.append(list.widget());
+        tester.widget().set_hexpand(true);
+        panes.append(tester.widget());
+        window.set_child(Some(&panes));
+        window.present();
+        let page = Bench {
+            tester,
+            window,
+            script,
+            notices,
+            fixture,
+            asked: Asked::default(),
+        };
+        wait_until("the window", || page.window.is_mapped());
+        Self { list, page }
     }
-    run_for(Duration::from_millis(600));
-    bench.settle();
 
-    assert_eq!(said_titles()[before..], [sample::PLAIN]);
+    /// What the list said goes to the page, as the window passes it on.
+    fn carry(&self) {
+        self.list.process_events();
+        while let Some(output) = self.list.try_recv_output() {
+            match output {
+                crate::list::Output::Selected(item) => {
+                    self.page.tester.send_input(Input::Open(item));
+                }
+                crate::list::Output::Updated(item) => {
+                    self.page.tester.send_input(Input::Update(item));
+                }
+                _ => {}
+            }
+        }
+        self.page.tester.process_events();
+    }
+
+    fn wait_for(&self, what: &str, mut condition: impl FnMut(&Reader) -> bool) {
+        wait_until(what, || {
+            self.carry();
+            condition(&self.page.tester.model())
+        });
+    }
+
+    /// J, once the list has its rows: the first article is chosen.
+    fn choose_the_first(&self) {
+        wait_until("the first article to be chosen", || {
+            if self.list.model().selected().is_none() {
+                self.list.send_input(crate::list::Input::Action(
+                    crate::actions::catalog::Id::NextItem,
+                ));
+            }
+            self.carry();
+            self.list.model().selected().is_some()
+        });
+    }
+
+    /// Whether the keyboard is in the page and not in the list.
+    fn keyboard_in_the_page(&self) -> bool {
+        GtkWindowExt::focus(&self.page.window)
+            .is_some_and(|focus| focus.is_ancestor(self.page.tester.widget()))
+    }
+}
+
+#[gtk::test]
+fn a_keyboard_that_is_in_the_list_stays_in_the_list_when_the_page_changes() {
+    let beside = Beside::new();
+    beside.choose_the_first();
+    beside.wait_for("the first article", |reader| {
+        matches!(reader.content, Content::Article(_))
+    });
+    beside.wait_for("the page to say where it is", |reader| {
+        reader.place().is_some()
+    });
+    wait_for_frames(&beside.page.window, 2);
+    // The keyboard is on a row; the page was not asked to take it.
+    let in_the_list = GtkWindowExt::focus(&beside.page.window)
+        .is_some_and(|focus| focus.is_ancestor(beside.list.widget()));
+    assert!(in_the_list, "J in the list leaves the keyboard in the list");
+
+    beside.list.send_input(crate::list::Input::Action(
+        crate::actions::catalog::Id::NextItem,
+    ));
+    beside.wait_for("the page of no text", |reader| {
+        reader.content == Content::Unavailable
+    });
+    wait_for_frames(&beside.page.window, 3);
+    assert!(!beside.keyboard_in_the_page());
+}
+
+#[gtk::test]
+fn a_keyboard_that_is_in_the_page_stays_in_the_page_when_another_article_opens() {
+    let beside = Beside::new();
+    beside.choose_the_first();
+    beside.wait_for("the first article", |reader| reader.place().is_some());
+    // The person went into the article: the column gives the page the keyboard.
+    beside.page.tester.model().view_handle().focus();
+    wait_until("the keyboard to be in the page", || {
+        beside.carry();
+        beside.keyboard_in_the_page()
+    });
+
+    beside.page.tester.send_input(Input::Open(Some(open_id(
+        beside.page.fixture.row(sample::FAVORITE_ON_THE_WAY).item.id,
+    ))));
+    beside.wait_for("the new article to be asked", |reader| {
+        reader.shown() == Some(beside.page.fixture.row(sample::FAVORITE_ON_THE_WAY).item.id)
+    });
+    wait_for_frames(&beside.page.window, 3);
+    assert!(beside.keyboard_in_the_page(), "the keyboard did not move");
+}
+
+// --- The place, through the real core --------------------------------------------------
+
+/// The articles of the tests of the place: long, uploaded to the real library.
+fn two_long_articles() -> (Bench, ItemId, ItemId) {
+    let fixture = Fixture::new();
+    let core = fixture.core();
+    let mut ids = Vec::new();
+    for name in ["first.md", "second.md"] {
+        let document = Document::new(name, long_markdown().as_bytes()).expect("a document");
+        let Ok(lectern_core::facade::answer::Saved::New { item, .. }) =
+            fixture.run(core.upload(document))
+        else {
+            panic!("the document was not saved");
+        };
+        ids.push(item);
+    }
+    (Bench::over_real(fixture), ids[0], ids[1])
+}
+
+#[gtk::test]
+fn the_place_that_the_page_says_is_stored_when_the_person_leaves_the_article() {
+    let (bench, first, _) = two_long_articles();
+    bench.open(open_id(first));
+    bench.wait_for_the_article();
+    assert!(
+        stored(&bench, first).item.progress.is_none(),
+        "opening is not reading"
+    );
+
+    read_synthetically(&bench, 0.6);
+    bench.tester.send_input(Input::Open(None));
+    bench.wait_for("the place to be stored", |_| {
+        stored(&bench, first).item.progress.is_some()
+    });
+    let place = stored(&bench, first)
+        .item
+        .progress
+        .expect("a place")
+        .percentage;
+    assert!((place - 0.6).abs() < 0.01, "{place}");
+}
+
+#[gtk::test]
+fn what_the_article_that_was_left_says_late_is_not_saved_in_the_one_that_opened() {
+    let (bench, first, second) = two_long_articles();
+    bench.open(open_id(first));
+    bench.wait_for_the_article();
+    read_synthetically(&bench, 0.9);
+
+    // The person goes to the second, and waits for it to be on the page.
+    bench.open(open_id(second));
+    bench.wait_for("the second article on the page", |reader| {
+        reader.shown() == Some(second) && reader.place().is_some_and(|place| place < 0.5)
+    });
+    wait_for_frames(&bench.window, 2);
+    bench.wait_for("the place of the first to be stored", |_| {
+        stored(&bench, first).item.progress.is_some()
+    });
+
+    // The first still says, late, that it is at 0.9: the page of the first was
+    // gone, and what it says is not the second's.
+    bench.tester.send_input(Reader::read_message(1, 0.9));
+    bench.settle();
+    bench.tester.send_input(Input::Open(None));
+    run_for(Duration::from_millis(400));
+    bench.settle();
+    assert!(
+        stored(&bench, second).item.progress.is_none(),
+        "the second article was not read: {:?}",
+        stored(&bench, second).item.progress
+    );
+    let place = stored(&bench, first)
+        .item
+        .progress
+        .expect("a place")
+        .percentage;
+    assert!(
+        (place - 0.9).abs() < 0.01,
+        "the first keeps its own: {place}"
+    );
+}
+
+// --- The opening ---------------------------------------------------------------------------
+
+fn three_long_articles() -> (Bench, [ItemId; 3]) {
+    let fixture = Fixture::new();
+    let core = fixture.core();
+    let mut ids = Vec::new();
+    for name in ["one.md", "two.md", "three.md"] {
+        let document = Document::new(name, long_markdown().as_bytes()).expect("a document");
+        let Ok(lectern_core::facade::answer::Saved::New { item, .. }) =
+            fixture.run(core.upload(document))
+        else {
+            panic!("the document was not saved");
+        };
+        ids.push(item);
+    }
+    (Bench::over_real(fixture), [ids[0], ids[1], ids[2]])
+}
+
+#[gtk::test]
+fn j_j_j_opens_only_the_last_and_nothing_of_the_others_is_asked() {
+    let (bench, [one, two, three]) = three_long_articles();
+    // Three presses in the same turn, as a held key gives them.
+    for id in [one, two, three] {
+        bench.tester.send_input(Input::Open(Some(open_id(id))));
+    }
+    bench.tester.process_events();
+    bench.wait_for_the_article();
+    run_for(Duration::from_millis(300));
+    bench.tester.process_events();
+
+    assert_eq!(bench.tester.model().shown(), Some(three));
+    let asked = bench.asked.lock().expect("a lock").clone();
     assert_eq!(
-        bench.script.on.text.times(),
-        asked + 2,
-        "only the second was asked for, twice, and never the first"
+        asked,
+        [format!("lectern://reader/article/{}", three.0)],
+        "only the last one was asked of the core"
     );
 }
 
 #[gtk::test]
-fn an_article_that_is_being_left_is_not_said_while_the_next_comes() {
-    WAIT.set(Duration::from_secs(30));
-    ANNOUNCE.set(Duration::from_millis(150));
-    let (bench, first, second) = two();
-    assert!(bench.scroller().grab_focus());
+fn the_same_article_again_does_not_load_the_page_again() {
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    bench.open(open_id(one));
     run_for(Duration::from_millis(300));
-    bench.settle();
-    let before = said_titles().len();
-    let gate = bench.script.on.text.hold();
-
-    // The first is named again (K, after a J that has not come), and the person
-    // goes on to the second, which is slow.
-    bench.open(open_item(&second));
-    bench.wait_for("the ask", |_| gate.arrived() == 1);
-    bench.open(open_item(&first));
-    bench.open(open_item(&second));
-    run_for(Duration::from_millis(400));
-    bench.settle();
-
-    assert_eq!(said_titles()[before..], Vec::<String>::new());
+    bench.tester.process_events();
+    assert_eq!(bench.asked.lock().expect("a lock").len(), 1);
 }
 
 #[gtk::test]
-fn a_keyboard_that_leaves_the_article_before_the_title_is_due_says_nothing() {
-    ANNOUNCE.set(Duration::from_millis(300));
-    let (bench, _, second) = two();
-    assert!(bench.scroller().grab_focus());
-    let before = said_titles().len();
-    bench.open(open_item(&second));
-    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
-    let button = find_all_descendants_by_type::<gtk::Button>(bench.tester.widget())
-        .into_iter()
-        .find(|button| button.is_sensitive() && button.is_mapped() && button.is_focusable())
-        .expect("a button");
-    assert!(button.grab_focus());
+fn the_arrangement_changes_and_the_article_is_not_loaded_again_nor_moved() {
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    read_the_page_to(&bench, 0.4);
 
-    run_for(Duration::from_millis(700));
-    bench.settle();
-
-    assert_eq!(said_titles()[before..], Vec::<String>::new());
+    for layout in [Layout::Pages, Layout::Split, Layout::Pages] {
+        bench.tester.send_input(Input::Layout(layout));
+        bench.settle();
+        run_for(Duration::from_millis(300));
+    }
+    assert_eq!(bench.asked.lock().expect("a lock").len(), 1, "no new load");
+    let place = bench.tester.model().place().expect("a place");
+    assert!((place - 0.4).abs() < 0.03, "the place stays: {place}");
 }
 
-#[gtk::test]
-fn a_keyboard_that_comes_into_the_article_after_it_came_is_not_told_the_title() {
-    ANNOUNCE.set(Duration::from_millis(300));
-    let (bench, _, second) = two();
-    let button = find_all_descendants_by_type::<gtk::Button>(bench.tester.widget())
-        .into_iter()
-        .find(|button| button.is_sensitive() && button.is_mapped() && button.is_focusable())
-        .expect("a button");
-    assert!(button.grab_focus());
-    let before = said_titles().len();
-    bench.open(open_item(&second));
-    bench.wait_for("the second", |reader| reader.shown == Some(second.item.id));
-
-    // Enter on the list: the keyboard goes into the article, which is read by
-    // its name, and nobody says the title on top of that.
-    assert!(bench.scroller().grab_focus());
-    run_for(Duration::from_millis(700));
-    bench.settle();
-
-    assert_eq!(said_titles()[before..], Vec::<String>::new());
+/// The page says, as after a gesture, that the person reached `place`: a message,
+/// with the page where it is.
+fn read_synthetically(bench: &Bench, place: f64) {
+    let message = bench.tester.model().reads_to(place);
+    bench.tester.send_input(message);
 }
 
-#[gtk::test]
-fn an_article_that_the_phone_finished_is_not_finished_again_by_the_view_that_went_to_its_end() {
-    bridge::set_timing(Duration::from_millis(30), Duration::from_millis(150));
-    let (bench, first, _) = two();
-    bench.set_place_in_the_world(first.item.id, 1.0);
-    bench.changed(first.item.id);
-    bench.wait_for("the view to go", |_| bench.adjustment().value() > 10.0);
-
-    // The end has been in view for longer than the wait, and nothing is said.
-    run_for(Duration::from_millis(600));
-    bench.settle();
-
-    assert_eq!(bench.script.on.record_progress.asked(), []);
+/// The person reads down to `place`: the page itself goes there, and says so.
+fn read_the_page_to(bench: &Bench, place: f64) {
+    use crate::webview::bridge::PageLink;
+    use lectern_core::reader::protocol::{Command, Goto};
+    bench.tester.model().view_handle().send(Command::Goto {
+        to: Goto::Place(place),
+    });
+    wait_until("the page to be where it was sent", || {
+        bench.tester.process_events();
+        bench
+            .tester
+            .model()
+            .place()
+            .is_some_and(|now| (now - place).abs() < 0.03)
+    });
+    run_for(Duration::from_millis(300));
+    bench.tester.process_events();
 }
 
-#[gtk::test]
-fn a_place_that_the_phone_brought_is_kept_by_the_line_when_the_width_changes() {
-    let (bench, first, _) = two();
-    crate::testing::display::resize(&bench.window, 1000, 700);
-    bench.settle();
-    bench.set_place_in_the_world(first.item.id, 0.3);
-    bench.changed(first.item.id);
-    bench.wait_for("the view to go", |_| (bench.place() - 0.3).abs() < 0.01);
-    run_for(Duration::from_millis(50));
+// --- The reading settings, in the open article -------------------------------------------
 
-    crate::testing::display::resize(&bench.window, 400, 700);
+#[gtk::test]
+fn a_change_of_the_settings_reaches_the_open_article_with_no_new_load_and_its_place_kept() {
+    use lectern_core::reader::settings::Background;
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    read_the_page_to(&bench, 0.5);
+
+    let core = bench.fixture.core();
+    bench
+        .fixture
+        .run(lectern_core::facade::ReaderDoor::change_reader_settings(
+            &core,
+            Box::new(|settings| settings.background = Background::Sepia),
+        ))
+        .expect("the settings");
+    wait_until("the page to have the new background", || {
+        bench.tester.process_events();
+        bench
+            .tester
+            .model()
+            .style_attrs()
+            .is_some_and(|attrs| attrs.background == Background::Sepia)
+    });
+    bench.settle();
     run_for(Duration::from_millis(200));
+
+    assert_eq!(bench.asked.lock().expect("a lock").len(), 1, "no new load");
+    let place = bench.tester.model().place().expect("a place");
+    assert!((place - 0.5).abs() < 0.03, "the place stays: {place}");
+}
+
+// --- The keys the page gives back ----------------------------------------------------------
+
+/// A window that has an action for each one of the catalog, which writes its name.
+fn listening(bench: &Bench) -> Rc<RefCell<Vec<String>>> {
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let group = gio::SimpleActionGroup::new();
+    for def in crate::actions::catalog::ALL
+        .iter()
+        .filter(|def| def.group == crate::actions::catalog::Group::Window)
+    {
+        let action = gio::SimpleAction::new(def.name, None);
+        let heard = Rc::clone(&heard);
+        let name = def.name;
+        action.connect_activate(move |_, _| heard.borrow_mut().push(name.to_owned()));
+        group.add_action(&action);
+    }
+    bench.window.insert_action_group("win", Some(&group));
+    heard
+}
+
+fn key(key: &str, repeat: bool) -> Input {
+    Input::View(page_view::Output::Message(
+        lectern_core::reader::protocol::Message::Key {
+            visit: 1,
+            key: key.to_owned(),
+            ctrl: false,
+            alt: false,
+            shift: false,
+            meta: false,
+            repeat,
+        },
+    ))
+}
+
+#[gtk::test]
+fn the_keys_that_the_page_gives_back_do_what_they_did_in_the_column() {
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    let heard = listening(&bench);
+
+    for letter in ["j", "k", "l", "a", "t"] {
+        bench.tester.send_input(key(letter, false));
+    }
+    bench.tester.send_input(key("Delete", false));
+    bench.tester.send_input(key("q", false));
+    bench.settle();
+    let names: Vec<_> = heard.borrow().clone();
+    assert_eq!(
+        names,
+        [
+            crate::actions::catalog::Id::NextItem,
+            crate::actions::catalog::Id::PreviousItem,
+            crate::actions::catalog::Id::Favorite,
+            crate::actions::catalog::Id::Archive,
+            crate::actions::catalog::Id::EditTags,
+            crate::actions::catalog::Id::Delete,
+        ]
+        .map(|id| id.def().name),
+        "a key with no action does nothing"
+    );
+
+    // A held key does not archive, like, or delete a second time; J goes on.
+    heard.borrow_mut().clear();
+    for letter in ["l", "l", "j", "j"] {
+        bench.tester.send_input(key(letter, true));
+    }
+    bench.settle();
+    let names: Vec<_> = heard.borrow().clone();
+    assert_eq!(
+        names,
+        [
+            crate::actions::catalog::Id::NextItem,
+            crate::actions::catalog::Id::NextItem
+        ]
+        .map(|id| id.def().name),
+        "the one-press actions are not repeated"
+    );
+}
+
+#[gtk::test]
+fn the_space_at_the_end_of_the_article_finishes_it_once() {
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+
+    read_synthetically(&bench, 1.0);
+    bench.settle();
+    // The page could not turn: it gave the key back.
+    bench.tester.send_input(key(" ", false));
+    bench.wait_for("the article to be finished", |_| {
+        stored(&bench, one)
+            .item
+            .progress
+            .is_some_and(|progress| progress.percentage >= 1.0)
+    });
+    let finished = stored(&bench, one).item.progress.expect("a place");
+    // A second press is the same press for the session: nothing more is told.
+    bench.tester.send_input(key(" ", false));
+    bench.settle();
+    run_for(Duration::from_millis(200));
+    assert_eq!(
+        stored(&bench, one)
+            .item
+            .progress
+            .expect("a place")
+            .timestamp,
+        finished.timestamp,
+        "told once"
+    );
+}
+
+// --- The place that comes back -----------------------------------------------------------
+
+#[gtk::test]
+fn an_article_opens_at_the_place_where_the_person_left_it() {
+    let (bench, [one, two, _]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    read_synthetically(&bench, 0.6);
+    bench.settle();
+    // Leaving for another article keeps the place of this one.
+    bench.open(open_id(two));
+    bench.wait_for("the place to be stored", |_| {
+        stored(&bench, one).item.progress.is_some()
+    });
+    bench.wait_for("the other article", |reader| {
+        reader.shown() == Some(two) && reader.place().is_some_and(|place| place < 0.1)
+    });
+
+    bench.open(open_id(one));
+    bench.wait_for("the place to come back", |reader| {
+        reader.shown() == Some(one)
+            && reader
+                .place()
+                .is_some_and(|place| (place - 0.6).abs() < 0.05)
+    });
+}
+
+/// The place that the phone got to, in the library: another device read.
+fn the_phone_got_to(bench: &Bench, item: ItemId, place: f64) {
+    let core = bench.fixture.core();
+    bench
+        .fixture
+        .run(core.record_progress(
+            item,
+            lectern_core::facade::input::Fraction::new(place).expect("a share"),
+            lectern_core::facade::input::Fraction::new(place).expect("a share"),
+        ))
+        .expect("stored");
+    bench.changed(item);
+}
+
+#[gtk::test]
+fn an_article_nobody_touched_goes_by_itself_to_the_place_the_phone_got_to() {
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+
+    the_phone_got_to(&bench, one, 0.7);
+    bench.wait_for("the page to go", |reader| {
+        reader
+            .place()
+            .is_some_and(|place| (place - 0.7).abs() < 0.05)
+    });
+    assert!(bench.tester.model().banner.is_none(), "nobody to ask");
+}
+
+#[gtk::test]
+fn an_article_that_is_being_read_is_not_pulled_and_the_band_offers_the_place() {
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    read_synthetically(&bench, 0.2);
     bench.settle();
 
-    assert!((bench.place() - 0.3).abs() < 0.0015, "{}", bench.place());
+    the_phone_got_to(&bench, one, 0.7);
+    bench.wait_for("the band", |reader| reader.banner.is_some());
+    bench.settle();
+    assert!(bench.banner().reveals_child());
+    assert!(bench
+        .texts()
+        .contains(&"You read further on another device.".to_owned()));
+    assert!(
+        bench
+            .tester
+            .model()
+            .place()
+            .is_some_and(|place| place < 0.3),
+        "the page did not move"
+    );
+
+    // Go There takes the page to it, and the band goes.
+    bench.tester.send_input(Input::GoThere);
+    bench.wait_for("the page to go", |reader| {
+        reader
+            .place()
+            .is_some_and(|place| (place - 0.7).abs() < 0.05)
+    });
+    assert!(bench.tester.model().banner.is_none());
+}
+
+#[gtk::test]
+fn a_place_behind_the_person_is_nothing() {
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    read_synthetically(&bench, 0.6);
+    bench.settle();
+
+    the_phone_got_to(&bench, one, 0.3);
+    bench.settle();
+    run_for(Duration::from_millis(200));
+    assert!(bench.tester.model().banner.is_none());
+}
+
+#[gtk::test]
+fn a_key_typed_with_the_keyboard_in_the_page_does_its_action_once() {
+    use gtk::gdk::{Key, ModifierType};
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    let heard = listening(&bench);
+    bench.tester.model().view_handle().focus();
+    wait_until("the keyboard to be in the page", || {
+        bench.tester.process_events();
+        GtkWindowExt::focus(&bench.window)
+            .is_some_and(|focus| focus.is_ancestor(bench.tester.widget()))
+    });
+
+    crate::testing::display::press(Key::l, ModifierType::empty());
+    let waited = std::time::Instant::now();
+    while heard.borrow().is_empty() && waited.elapsed() < Duration::from_secs(8) {
+        run_for(Duration::from_millis(50));
+        bench.tester.process_events();
+    }
+    run_for(Duration::from_millis(400));
+    bench.tester.process_events();
+    eprintln!("TRACE {:?}", bench.tester.model().debug_state());
+    assert_eq!(
+        heard.borrow().clone(),
+        [crate::actions::catalog::Id::Favorite.def().name.to_owned()],
+        "the key did its action, once"
+    );
+}
+
+#[gtk::test]
+fn tab_leaves_the_page_and_a_letter_works_again_when_the_keyboard_comes_back() {
+    use gtk::gdk::{Key, ModifierType};
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    let heard = listening(&bench);
+    let web = bench.tester.model().view_web().expect("the page");
+    // Nothing inside the view is a stop for the keyboard but the view itself.
+    let mut child = web.first_child();
+    while let Some(widget) = child {
+        assert!(!widget.is_focusable(), "{widget:?} takes the keyboard");
+        child = widget.next_sibling();
+    }
+
+    bench.tester.model().view_handle().focus();
+    wait_until("the keyboard to be in the page", || {
+        bench.tester.process_events();
+        GtkWindowExt::focus(&bench.window).as_ref() == Some(web.upcast_ref())
+    });
+    // Tab goes on: the keyboard is not kept in the page.
+    for _ in 0..3 {
+        crate::testing::display::press(Key::Tab, ModifierType::empty());
+    }
+    let focus = GtkWindowExt::focus(&bench.window);
+    assert!(
+        focus.as_ref() != Some(web.upcast_ref())
+            && !focus.is_some_and(|it| it.is::<gtk::TextView>()),
+        "the keyboard left the page"
+    );
+
+    // And back in the page, a letter is the page's again.
+    bench.tester.model().view_handle().focus();
+    wait_until("the keyboard to be in the page again", || {
+        bench.tester.process_events();
+        GtkWindowExt::focus(&bench.window).as_ref() == Some(web.upcast_ref())
+    });
+    crate::testing::display::press(Key::t, ModifierType::empty());
+    wait_until("T to open the tags", || {
+        bench.tester.process_events();
+        heard.borrow().iter().any(|name| name == "edit-tags")
+    });
+}
+
+#[gtk::test]
+fn the_page_asked_for_again_opens_at_the_saved_place_until_the_person_moves() {
+    let (bench, [one, ..]) = three_long_articles();
+    // A place that was saved before.
+    let core = bench.fixture.core();
+    bench
+        .fixture
+        .run(core.record_progress(
+            one,
+            lectern_core::facade::input::Fraction::new(0.6).expect("a share"),
+            lectern_core::facade::input::Fraction::new(0.6).expect("a share"),
+        ))
+        .expect("stored");
+    bench.open(open_id(one));
+    bench.wait_for("the page to come back to the place", |reader| {
+        reader
+            .place()
+            .is_some_and(|place| (place - 0.6).abs() < 0.05)
+    });
+    // The first thing that the page said was its top, and that is not where it
+    // opens again if the pictures come now.
+    let message = lectern_core::reader::protocol::Message::Relocate {
+        visit: bench.tester.model().view_handle().visit(),
+        place: 0.0001,
+        seen: 0.0001,
+        page: None,
+        end_in_view: false,
+        moved: false,
+        columns: 1,
+    };
+    bench
+        .tester
+        .send_input(Input::View(page_view::Output::Message(message)));
+    bench.settle();
+    assert_eq!(bench.tester.model().reopen_place(), Some(0.6));
+
+    // Once the person moves, it is where the person is.
+    read_synthetically(&bench, 0.7);
+    bench.settle();
+    assert_eq!(bench.tester.model().reopen_place(), Some(0.7));
+}
+
+/// One long article on the real core, with a reader door in front that the test
+/// can make fail: its place is the library's, and the article is the core's.
+fn over_a_scripted_reader() -> (
+    Bench,
+    ItemId,
+    Arc<crate::testing::scripted_reader::ReaderScript>,
+) {
+    let fixture = Fixture::new();
+    let real = fixture.core();
+    let document = Document::new("one.md", long_markdown().as_bytes()).expect("a document");
+    let Ok(lectern_core::facade::answer::Saved::New { item, .. }) =
+        fixture.run(real.upload(document))
+    else {
+        panic!("the document was not saved");
+    };
+    let rows = fixture.run(real.rows(vec![item])).expect("the row");
+    let (core, library, reader) = fixture.scripted_reader();
+    library.world.lock().expect("a lock").extend(rows);
+    (Bench::over(fixture, core, library), item, reader)
+}
+
+#[gtk::test]
+fn a_save_that_failed_is_no_toast_and_the_place_is_written_again() {
+    let (bench, one, reader) = over_a_scripted_reader();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    reader
+        .on
+        .save_reading_place
+        .fail(FacadeError::Library(LibraryError::Sqlite { code: 13 }));
+
+    read_synthetically(&bench, 0.2);
+    wait_until("the save that fails", || {
+        bench.tester.process_events();
+        reader.on.save_reading_place.times() >= 1
+    });
+    assert_eq!(bench.notices.all(), [], "a failed save is no toast");
+    assert!(matches!(bench.tester.model().content, Content::Article(_)));
+
+    // The person reads on and nothing is said; the place that failed is written
+    // again (the session keeps it for its turn, `ReadingSession::failed`).
+    wait_until("the place that failed to be written again", || {
+        bench.tester.process_events();
+        reader.on.save_reading_place.times() >= 2
+    });
+    let (item, place) = reader.on.save_reading_place.last_asked().expect("a save");
+    assert_eq!(item, one);
+    assert!(
+        (place.place() - 0.2).abs() < 0.01,
+        "the place that failed: {place:?}"
+    );
+    assert_eq!(bench.notices.all(), []);
+}
+
+#[gtk::test]
+fn the_band_goes_when_the_person_reaches_the_place_it_offers() {
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    read_synthetically(&bench, 0.2);
+    bench.settle();
+    the_phone_got_to(&bench, one, 0.5);
+    bench.wait_for("the band", |reader| reader.banner.is_some());
+
+    read_synthetically(&bench, 0.3);
+    bench.settle();
+    assert!(bench.tester.model().banner.is_some(), "not yet there");
+
+    read_synthetically(&bench, 0.55);
+    bench.wait_for("the band to go", |reader| reader.banner.is_none());
+}
+
+#[gtk::test]
+fn closing_the_band_keeps_it_away_for_that_place_and_a_further_one_brings_it_back() {
+    let (bench, [one, ..]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    read_synthetically(&bench, 0.1);
+    bench.settle();
+    the_phone_got_to(&bench, one, 0.5);
+    bench.wait_for("the band", |reader| reader.banner.is_some());
+
+    bench.tester.send_input(Input::Dismiss);
+    bench.settle();
+    assert!(bench.tester.model().banner.is_none());
+
+    bench.changed(one);
+    bench.settle();
+    assert!(
+        bench.tester.model().banner.is_none(),
+        "not for the same place"
+    );
+
+    the_phone_got_to(&bench, one, 0.8);
+    bench.wait_for("the band again", |reader| reader.banner.is_some());
+}
+
+#[gtk::test]
+fn a_band_that_was_for_the_article_before_does_not_stay_for_the_next() {
+    let (bench, [one, two, _]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    read_synthetically(&bench, 0.1);
+    bench.settle();
+    the_phone_got_to(&bench, one, 0.7);
+    bench.wait_for("the band", |reader| reader.banner.is_some());
+
+    bench.open(open_id(two));
+    bench.wait_for("the second", |reader| reader.shown() == Some(two));
+    bench.wait_for_the_article();
+    assert!(bench.tester.model().banner.is_none(), "the band went away");
+
+    // And a page with no article has no band and has not been touched.
+    bench.tester.send_input(Input::Open(None));
+    bench.wait_for("nothing", |reader| reader.content == Content::Nothing);
+    assert!(bench.tester.model().banner.is_none());
+    assert!(!bench.tester.model().touched(), "nothing was touched");
+}
+
+// --- An article that nobody sees does not finish ----------------------------------------------
+
+/// One short article, which fits the page whole: the end is in view from the
+/// start, and five seconds of it finish the article.
+fn a_short_article() -> (Bench, ItemId) {
+    let fixture = Fixture::new();
+    let core = fixture.core();
+    let document = Document::new("short.md", b"A short text, of one screen.").expect("a document");
+    let Ok(lectern_core::facade::answer::Saved::New { item, .. }) =
+        fixture.run(core.upload(document))
+    else {
+        panic!("the document was not saved");
+    };
+    (Bench::over_real(fixture), item)
+}
+
+#[gtk::test]
+fn a_short_article_on_the_screen_is_counted_toward_finishing() {
+    let (bench, item) = a_short_article();
+    bench.open(open_id(item));
+    bench.wait_for_the_article();
+    bench.wait_for("the five seconds to be counted", Reader::counting);
+}
+
+#[gtk::test]
+fn an_article_that_is_opened_and_then_the_pane_goes_is_not_counted_and_the_count_goes_on_when_it_comes_back(
+) {
+    let (bench, item) = a_short_article();
+    bench.open(open_id(item));
+    bench.wait_for_the_article();
+    bench.wait_for("the count", Reader::counting);
+
+    // The narrow window goes back to the list: the pane is not on the screen.
+    bench.tester.widget().set_visible(false);
+    bench.wait_for("the count to stop", |reader| !reader.counting());
+    run_for(Duration::from_millis(300));
+    bench.tester.process_events();
+    assert!(!bench.tester.model().counting());
+    assert!(
+        stored(&bench, item).item.progress.is_none(),
+        "nothing was sent"
+    );
+
+    bench.tester.widget().set_visible(true);
+    bench.wait_for("the count to go on", Reader::counting);
+}
+
+#[gtk::test]
+fn an_article_that_is_opened_with_the_pane_hidden_is_not_counted() {
+    let (bench, item) = a_short_article();
+    bench.tester.widget().set_visible(false);
+    bench.settle();
+    bench.open(open_id(item));
+    bench.wait_for("the article to be opened", |reader| {
+        reader.shown() == Some(item)
+    });
+    run_for(Duration::from_millis(500));
+    bench.tester.process_events();
+    assert!(!bench.tester.model().counting(), "nobody sees it");
+    assert!(
+        stored(&bench, item).item.progress.is_none(),
+        "nothing was sent"
+    );
+
+    bench.tester.widget().set_visible(true);
+    bench.wait_for("the count to begin", Reader::counting);
+}
+
+#[gtk::test]
+fn an_article_in_a_window_that_is_behind_another_is_not_counted() {
+    let (bench, item) = a_short_article();
+    bench.open(open_id(item));
+    bench.wait_for_the_article();
+    bench.wait_for("the count", Reader::counting);
+
+    // Another window comes in front: this one is no longer the one in use.
+    let other = gtk::Window::builder()
+        .default_width(300)
+        .default_height(200)
+        .build();
+    other.present();
+    wait_until("the window to be put behind", || {
+        bench.tester.process_events();
+        !bench.window.is_active()
+    });
+    bench.wait_for("the count to stop", |reader| !reader.counting());
+    assert!(
+        stored(&bench, item).item.progress.is_none(),
+        "nothing was sent"
+    );
+
+    bench.window.present();
+    wait_until("the window to be in use again", || {
+        bench.tester.process_events();
+        bench.window.is_active()
+    });
+    bench.wait_for("the count to go on", Reader::counting);
+    other.close();
+}
+
+// --- The order of the style and the opening -------------------------------------------------
+
+#[gtk::test]
+fn the_style_is_sent_before_the_article_is_opened_each_time() {
+    use lectern_core::reader::settings::Background;
+    let (bench, [one, two, _]) = three_long_articles();
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+
+    // The setting changes and, in the same turn, the person goes to another
+    // article: the new style is on its way to the page before the second is.
+    let core = bench.fixture.core();
+    let task = lectern_core::facade::ReaderDoor::change_reader_settings(
+        &core,
+        Box::new(|settings| settings.background = Background::Sepia),
+    );
+    bench.fixture.run(task).expect("the settings");
+    bench
+        .tester
+        .send_input(Input::Core(Event::ReaderSettingsChanged));
+    bench.tester.send_input(Input::Open(Some(open_id(two))));
+    bench.tester.process_events();
+    bench.wait_for("the second article", |reader| {
+        reader.shown() == Some(two) && reader.place().is_some_and(|place| place < 0.5)
+    });
+
+    let order = bench.tester.model().order();
+    assert_eq!(
+        order,
+        ["style", "open", "style", "open"],
+        "the first style, the first article, the new style, the second article"
+    );
+}
+
+// --- The fonts ----------------------------------------------------------------------------
+
+#[gtk::test]
+fn the_page_asks_for_the_font_of_the_text_and_does_not_say_that_it_is_missing() {
+    let shipped = crate::testing::folder().join("shipped-fonts");
+    let (bench, [one, ..]) = three_long_articles();
+    if !shipped.exists() {
+        eprintln!("no fonts in _build/fonts: this test has nothing to prove here");
+        return;
+    }
+    bench.open(open_id(one));
+    bench.wait_for_the_article();
+    wait_until("the page to ask for Literata", || {
+        bench.tester.process_events();
+        crate::webview::testing::fonts_asked()
+            .iter()
+            .any(|address| address.contains("Literata"))
+    });
+    // The page checks its fonts itself, after it loads them: a family that it
+    // could not load is a message (`FontsMissing`), and without the files of
+    // `_build/fonts` that message arrives for Literata. With them, it does not.
+    run_for(Duration::from_millis(2000));
+    bench.tester.process_events();
+    let state = bench.tester.model().debug_state();
+    assert!(state.contains("Relocate"), "the page is alive: {state}");
+    assert!(
+        !state.contains("FontsMissing"),
+        "the font of the text was served and loaded: {state}"
+    );
+}
+
+// --- The states of the view ---------------------------------------------------------------
+
+#[gtk::test]
+fn a_view_that_cannot_start_says_so_in_the_column_with_a_way_to_try_again() {
+    let fixture = Fixture::new();
+    let core = fixture.core();
+    let document = Document::new("one.md", long_markdown().as_bytes()).expect("a document");
+    let Ok(lectern_core::facade::answer::Saved::New { item, .. }) =
+        fixture.run(core.upload(document))
+    else {
+        panic!("the document was not saved");
+    };
+    // The folder of the content filter cannot be made: it is under a file.
+    let blocker = crate::testing::folder().join("a-file-where-a-folder-should-be");
+    std::fs::write(&blocker, b"not a folder").expect("a file");
+    let (mut view, asked) = Bench::view_init(&core);
+    view.filter_folder = blocker.join("filter");
+    let (_, script) = fixture.scripted();
+    let bench = Bench::over_view(fixture, core, script, view, asked);
+
+    bench.open(open_id(item));
+    bench.wait_for("the reader to say that it could not start", |_| {
+        bench
+            .button("Try Again")
+            .is_some_and(|button| button.is_mapped())
+    });
+    assert!(
+        bench
+            .texts()
+            .contains(&"The Reader Did Not Start".to_owned()),
+        "{:?}",
+        bench.texts()
+    );
+    assert!(bench.tester.model().place().is_none(), "no page, no place");
+    // The column is whole: the person can go to another article, and nothing
+    // was written for this one.
+    bench.tester.send_input(Input::Open(None));
+    bench.settle();
+    assert!(stored(&bench, item).item.progress.is_none());
 }

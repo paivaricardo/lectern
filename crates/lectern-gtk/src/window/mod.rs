@@ -10,6 +10,7 @@
 
 pub mod browser;
 pub mod focus;
+pub mod frame;
 pub mod launch;
 pub mod layouts;
 pub mod main_menu;
@@ -22,7 +23,7 @@ use std::rc::Rc;
 
 use gettextrs::gettext;
 use lectern_core::facade::undo::{UndoKind, Undone};
-use lectern_core::facade::{Event, FacadeError};
+use lectern_core::facade::{Event, FacadeError, ReaderDoor};
 use relm4::gtk::gio;
 use relm4::{
     adw, gtk, main_application, Component, ComponentController, ComponentParts, ComponentSender,
@@ -34,8 +35,8 @@ use adw::prelude::*;
 use crate::actions::catalog::{self, Owner};
 use crate::actions::{self, catalog::Id};
 use crate::contract::{
-    view_of, AppCore, Area, Button, Layout, Notice, OpenItem, Page, Services, Toasts, UndoId, View,
-    Whereabouts,
+    view_of, AppCore, Area, Button, Layout, Notice, OpenItem, Page, RemovedFont, Services, Toasts,
+    UndoId, View, Whereabouts,
 };
 use crate::core::{ask, listen, words};
 use crate::folders::{self, Folders};
@@ -112,6 +113,8 @@ struct Showing {
     /// The notice of the sync that it tells, to go back to the queue if
     /// another toast takes its place.
     found: Option<Found>,
+    /// The font that its button brings back, which Ctrl+Z brings back too.
+    restore: Option<RemovedFont>,
 }
 
 /// What the window does in a section once the sections have shown it.
@@ -160,6 +163,8 @@ pub struct Window {
     page: Page,
     toasts: adw::ToastOverlay,
     showing: Option<Showing>,
+    /// Whether the core said that something can be undone.
+    undoable: bool,
     /// The notices that wait for a toast with an Undo, and the toasts shown.
     queue: Queue,
     /// Preferences is open, and the toasts are the dialog's.
@@ -226,6 +231,13 @@ pub enum Msg {
     /// Take an action back: the one named (the Undo button of its toast), or
     /// the last one (Ctrl+Z, `None`).
     Undo(Option<UndoId>),
+    /// Bring a font back, which its toast or Ctrl+Z asks.
+    RestoreFont(RemovedFont),
+    /// The core answered a restore of a font.
+    FontRestored(Result<(), FacadeError>),
+    /// Open the reading settings: the button of the toast of a font that is
+    /// gone.
+    ChooseFont,
     /// A toast went away, however it did (its time, its button, a click on its
     /// cross, another toast): the notices of the sync that waited may show.
     ToastEnded(u64),
@@ -328,6 +340,7 @@ impl SimpleComponent for Window {
             .launch(reader::Init {
                 area: init.area,
                 services: services.clone(),
+                view: None,
             })
             .forward(sender.input_sender(), Msg::Reader);
         let folders = Folders::builder()
@@ -346,6 +359,15 @@ impl SimpleComponent for Window {
 
         let layouts = Layouts::new();
         layouts.place(sections.widget(), list.widget(), reader.widget());
+        let reader_state = reader.model().state();
+        let frame = frame::Frame {
+            window: &root,
+            layouts: &layouts,
+            reader: reader.widget(),
+            state: &reader_state,
+        };
+        crate::fullscreen::attach_window(&frame);
+        crate::zen::attach_window(&frame);
         tell_the_list_when_the_pane_shows(&layouts.outer_split, &list);
         layouts.name_list(&sections::view_name(init.view));
         layouts.add_breakpoints(&root);
@@ -395,6 +417,7 @@ impl SimpleComponent for Window {
             layouts,
             toasts,
             showing: None,
+            undoable: false,
             queue: Queue::default(),
             in_preferences: false,
             errand: None,
@@ -441,6 +464,13 @@ impl SimpleComponent for Window {
             }
             Msg::PageChanged(page) => self.on_page_changed(page),
             Msg::ShowPage(page) => self.layouts.show_page(page),
+            // A font that was removed has its own pair of commands, and Ctrl+Z
+            // brings it back while its toast shows, as the toast does.
+            Msg::Undo(None) if self.showing.as_ref().is_some_and(|it| it.restore.is_some()) => {
+                if let Some(removed) = self.showing.as_ref().and_then(|it| it.restore.clone()) {
+                    sender.input(Msg::RestoreFont(removed));
+                }
+            }
             Msg::Undo(id) => {
                 if let Some(id) = id {
                     let task = self.core.undo(id);
@@ -449,6 +479,9 @@ impl SimpleComponent for Window {
                     let task = self.core.undo_last();
                     ask(&sender, async move { Msg::Undone(task.await) });
                 }
+            }
+            Msg::RestoreFont(_) | Msg::FontRestored(_) | Msg::ChooseFont => {
+                self.on_font(message, &sender);
             }
             Msg::ToastEnded(serial) => self.on_toast_ended(serial, &sender),
             Msg::Undone(Ok(Some(done))) => {
@@ -855,7 +888,10 @@ impl Window {
     /// Undo went away.
     fn on_core(&mut self, event: &Event, sender: &ComponentSender<Self>) {
         match event {
-            Event::Undo(last) => catalog::set_enabled(&self.root, Id::Undo, last.is_some()),
+            Event::Undo(last) => {
+                self.undoable = last.is_some();
+                self.sync_undo();
+            }
             // What the sync found that the person should know: in a toast,
             // in the words of `core::words`; the screens follow the rest by
             // their own events.
@@ -898,7 +934,8 @@ impl Window {
             // `UndoGone` may come before the answer of the command that made
             // the toast: ask again at each reload.
             Event::Reload => {
-                catalog::set_enabled(&self.root, Id::Undo, self.core.last_undo().is_some());
+                self.undoable = self.core.last_undo().is_some();
+                self.sync_undo();
                 if self
                     .showing
                     .as_ref()
@@ -925,6 +962,42 @@ impl Window {
         }
     }
 
+    /// The notices of the fonts: the button of a removal and the button of a
+    /// font that is missing.
+    fn on_font(&mut self, message: Msg, sender: &ComponentSender<Self>) {
+        match message {
+            Msg::RestoreFont(removed) => {
+                self.close_toast();
+                let task = self.core.restore_font(removed);
+                ask(sender, async move { Msg::FontRestored(task.await) });
+            }
+            Msg::FontRestored(Err(_)) => {
+                let text = crate::reading::font_actions::restore_failed();
+                self.show_notice(&Notice::plain(text), sender);
+            }
+            Msg::ChooseFont => {
+                // The action of the article column: it is off when no article
+                // is open, and nothing happens then.
+                let _ = gtk::prelude::WidgetExt::activate_action(
+                    &self.root,
+                    "win.reading-settings",
+                    None,
+                );
+            }
+            _ => {}
+        }
+    }
+
+    /// Undo is on when the core has something to take back, and also while
+    /// the notice of a removed font shows: Ctrl+Z brings the font back.
+    fn sync_undo(&self) {
+        let font = self
+            .showing
+            .as_ref()
+            .is_some_and(|showing| showing.restore.is_some());
+        catalog::set_enabled(&self.root, Id::Undo, font || self.undoable);
+    }
+
     /// Closes the toast on screen, wherever it is. One that went away by itself
     /// takes no harm.
     fn close_toast(&mut self) {
@@ -937,6 +1010,7 @@ impl Window {
                     ..found
                 });
             }
+            self.sync_undo();
         }
     }
 
@@ -1065,6 +1139,10 @@ impl Window {
 
     fn on_reader(&mut self, output: &reader::Output) {
         match output {
+            reader::Output::Actions(actions::Output::Enabled(Id::Undo, enabled)) => {
+                self.undoable = *enabled;
+                self.sync_undo();
+            }
             reader::Output::Actions(actions::Output::Enabled(id, enabled)) => {
                 catalog::set_enabled(&self.root, *id, *enabled);
             }
@@ -1208,9 +1286,10 @@ impl Window {
             disconnect: notice.disconnect.is_some(),
             in_preferences: self.in_preferences,
             found: None,
+            restore: None,
         };
         let input = sender.input_sender().clone();
-        match notice.button {
+        match notice.button.clone() {
             Some(Button::Undo(undo)) if self.core.can_undo(undo) => {
                 self.remember_whereabouts(undo);
                 toast.set_button_label(Some(&Id::Undo.label()));
@@ -1226,6 +1305,16 @@ impl Window {
             Some(Button::TryAgain) => {
                 toast.set_button_label(Some(&gettext("Try Again")));
                 toast.connect_button_clicked(move |_| input.emit(Msg::TryAgain));
+            }
+            Some(Button::RestoreFont(removed)) => {
+                toast.set_button_label(Some(&Id::Undo.label()));
+                showing.restore = Some(removed.clone());
+                toast
+                    .connect_button_clicked(move |_| input.emit(Msg::RestoreFont(removed.clone())));
+            }
+            Some(Button::ChooseFont) => {
+                toast.set_button_label(Some(&crate::reading::font_actions::choose_font_label()));
+                toast.connect_button_clicked(move |_| input.emit(Msg::ChooseFont));
             }
         }
         if let Some(undo) = notice.disconnect {
@@ -1243,6 +1332,7 @@ impl Window {
             self.say_the_toast(&notice.text);
         }
         self.showing = Some(showing);
+        self.sync_undo();
     }
 
     /// The toolkit tells a screen reader the title of a toast, and one with a
@@ -1262,6 +1352,7 @@ impl Window {
     fn on_toast_ended(&mut self, serial: u64, sender: &ComponentSender<Self>) {
         if self.showing.as_ref().is_some_and(|it| it.serial == serial) {
             self.showing = None;
+            self.sync_undo();
         }
         if self.showing.is_none() {
             if let Some(found) = self.queue.waiting.pop_front() {
@@ -1302,6 +1393,8 @@ mod crossing_tests;
 mod dialog_key_tests;
 #[cfg(test)]
 mod errand_tests;
+#[cfg(test)]
+mod font_notice_tests;
 #[cfg(test)]
 mod key_tests;
 #[cfg(test)]

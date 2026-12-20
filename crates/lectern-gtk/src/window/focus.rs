@@ -174,11 +174,44 @@ fn scroller_in(content: &gtk::Widget, with_status_pages: bool) -> Option<gtk::Sc
     None
 }
 
-/// Gives the focus to the article: its scrolled area. Whether it went.
+/// The view of the article that is on screen, under `content`: the secure page
+/// (or, when it stopped, its own page with the way to try again).
+fn view_of(content: &gtk::Widget) -> Option<gtk::Widget> {
+    if !content.is_visible() || !content.is_child_visible() {
+        return None;
+    }
+    if content.has_css_class(crate::webview::view::CSS_CLASS) {
+        return Some(content.clone());
+    }
+    let mut child = content.first_child();
+    while let Some(widget) = child {
+        if let Some(found) = view_of(&widget) {
+            return Some(found);
+        }
+        child = widget.next_sibling();
+    }
+    None
+}
+
+/// Gives the focus to the article: its page. Whether it went.
 pub fn into_the_article(pane: &adw::ToolbarView) -> bool {
-    pane.content()
-        .and_then(|content| scroller_of(&content))
-        .is_some_and(|scroller| scroller.grab_focus())
+    let Some(content) = pane.content() else {
+        return false;
+    };
+    match view_of(&content) {
+        // The page itself takes the keyboard, and not a widget inside it: a key
+        // that goes to the page is read by its script. The page of "The Reader
+        // Stopped" has a button, which `child_focus` finds.
+        Some(view) => match view
+            .downcast_ref::<gtk::Stack>()
+            .and_then(gtk::Stack::visible_child)
+        {
+            Some(child) if child.is::<webkit6::WebView>() => child.grab_focus(),
+            _ => view.child_focus(gtk::DirectionType::TabForward),
+        },
+        // A page of the column that scrolls and is not the view.
+        None => scroller_of(&content).is_some_and(|scroller| scroller.grab_focus()),
+    }
 }
 
 /// Gives the focus to what the reader shows when it has no article.

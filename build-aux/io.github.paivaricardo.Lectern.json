@@ -34,6 +34,135 @@
     },
     "modules": [
         {
+            "name": "lectern-fonts",
+            "buildsystem": "simple",
+            "build-commands": [
+                "install -Dm644 Literata-VF.ttf /app/share/lectern/fonts/Literata-VF.ttf",
+                "install -Dm644 Literata-Italic-VF.ttf /app/share/lectern/fonts/Literata-Italic-VF.ttf",
+                "install -Dm644 Literata-OFL.txt /app/share/licenses/io.github.paivaricardo.Lectern/fonts/Literata-OFL.txt",
+                "install -Dm644 SourceSerif4-VF.ttf /app/share/lectern/fonts/SourceSerif4-VF.ttf",
+                "install -Dm644 SourceSerif4-Italic-VF.ttf /app/share/lectern/fonts/SourceSerif4-Italic-VF.ttf",
+                "install -Dm644 SourceSerif4-OFL.txt /app/share/licenses/io.github.paivaricardo.Lectern/fonts/SourceSerif4-OFL.txt",
+                "install -Dm644 Newsreader-VF.ttf /app/share/lectern/fonts/Newsreader-VF.ttf",
+                "install -Dm644 Newsreader-Italic-VF.ttf /app/share/lectern/fonts/Newsreader-Italic-VF.ttf",
+                "install -Dm644 Newsreader-OFL.txt /app/share/licenses/io.github.paivaricardo.Lectern/fonts/Newsreader-OFL.txt",
+                "install -Dm644 archive-e3237b1303c5/Charis-7.000/Charis-Regular.ttf /app/share/lectern/fonts/Charis-Regular.ttf",
+                "install -Dm644 archive-e3237b1303c5/Charis-7.000/Charis-Italic.ttf /app/share/lectern/fonts/Charis-Italic.ttf",
+                "install -Dm644 archive-e3237b1303c5/Charis-7.000/Charis-SemiBold.ttf /app/share/lectern/fonts/Charis-SemiBold.ttf",
+                "install -Dm644 archive-e3237b1303c5/Charis-7.000/Charis-Bold.ttf /app/share/lectern/fonts/Charis-Bold.ttf",
+                "install -Dm644 archive-e3237b1303c5/Charis-7.000/Charis-BoldItalic.ttf /app/share/lectern/fonts/Charis-BoldItalic.ttf",
+                "install -Dm644 archive-e3237b1303c5/Charis-7.000/OFL.txt /app/share/licenses/io.github.paivaricardo.Lectern/fonts/Charis-OFL.txt",
+                "install -Dm644 AtkinsonHyperlegibleNext-VF.ttf /app/share/lectern/fonts/AtkinsonHyperlegibleNext-VF.ttf",
+                "install -Dm644 AtkinsonHyperlegibleNext-Italic-VF.ttf /app/share/lectern/fonts/AtkinsonHyperlegibleNext-Italic-VF.ttf",
+                "install -Dm644 AtkinsonHyperlegibleNext-OFL.txt /app/share/licenses/io.github.paivaricardo.Lectern/fonts/AtkinsonHyperlegibleNext-OFL.txt",
+                "install -Dm644 Lexend-VF.ttf /app/share/lectern/fonts/Lexend-VF.ttf",
+                "install -Dm644 Lexend-OFL.txt /app/share/licenses/io.github.paivaricardo.Lectern/fonts/Lexend-OFL.txt",
+                "install -Dm644 archive-9883fdd4a49d/InterVariable.ttf /app/share/lectern/fonts/Inter-VF.ttf",
+                "install -Dm644 archive-9883fdd4a49d/InterVariable-Italic.ttf /app/share/lectern/fonts/Inter-Italic-VF.ttf",
+                "install -Dm644 archive-9883fdd4a49d/LICENSE.txt /app/share/licenses/io.github.paivaricardo.Lectern/fonts/Inter-OFL.txt"
+            ],
+            "sources": [
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/googlefonts/literata/3.103/fonts/variable/Literata%5Bopsz,wght%5D.ttf",
+                    "sha256": "b41138c9373112f32abb589cc22e8674b06ed4048b0c513be922bdd26f274440",
+                    "dest-filename": "Literata-VF.ttf"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/googlefonts/literata/3.103/fonts/variable/Literata-Italic%5Bopsz,wght%5D.ttf",
+                    "sha256": "d483dfaeba9cbf4ce71d32a52ee65df82f7e35b15fff8d1011cdb242d1fcd465",
+                    "dest-filename": "Literata-Italic-VF.ttf"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/googlefonts/literata/3.103/OFL.txt",
+                    "sha256": "8742963604cd89dc81437811a850018fc03b2bfad686d7422c8235967c87614e",
+                    "dest-filename": "Literata-OFL.txt"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/VAR/SourceSerif4Variable-Roman.ttf",
+                    "sha256": "14d360ee1b76655da9276628b229e11671bc1f5d1083636144db6677d452cf55",
+                    "dest-filename": "SourceSerif4-VF.ttf"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/VAR/SourceSerif4Variable-Italic.ttf",
+                    "sha256": "6a059a64838978d54e8fab71ed86b0d82e948c0e12b2664d0c15166326dcff82",
+                    "dest-filename": "SourceSerif4-Italic-VF.ttf"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/LICENSE.md",
+                    "sha256": "75784a295293a8992f5a8d99210566e0064a012e6dab6731305e3787f15896c7",
+                    "dest-filename": "SourceSerif4-OFL.txt"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/productiontype/Newsreader/cfcb4f7af0e52c25e8df2a2431814c8e5fe2e155/fonts/variable/ttf/Newsreader%5Bopsz,wght%5D.ttf",
+                    "sha256": "8a08d13f8a6c0d51be379a60af84f945f65369a67e509ee3c3bdcc421254d7c1",
+                    "dest-filename": "Newsreader-VF.ttf"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/productiontype/Newsreader/cfcb4f7af0e52c25e8df2a2431814c8e5fe2e155/fonts/variable/ttf/Newsreader-Italic%5Bopsz,wght%5D.ttf",
+                    "sha256": "796668611f80b64d5adf182fde3b6f29ed83b4e7cbec7b96937e84ac01364792",
+                    "dest-filename": "Newsreader-Italic-VF.ttf"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/productiontype/Newsreader/cfcb4f7af0e52c25e8df2a2431814c8e5fe2e155/OFL.txt",
+                    "sha256": "fdfad38143ec470553cae82a1e45320bdd1b9ec70415d37bd0171051d8a4ded8",
+                    "dest-filename": "Newsreader-OFL.txt"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/silnrsi/font-charis/releases/download/v7.000/Charis-7.000.zip",
+                    "sha256": "e3237b1303c5d31af8f59b1d1914886c5e873b77c71390e4742fb3bc1c187666",
+                    "dest": "archive-e3237b1303c5",
+                    "strip-components": 0
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/fonts/variable/AtkinsonHyperlegibleNext%5Bwght%5D.ttf",
+                    "sha256": "5a455d1cfa099b601ab70751bb9673e8fe1854dc4500c80e1a220d0d75e31745",
+                    "dest-filename": "AtkinsonHyperlegibleNext-VF.ttf"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/fonts/variable/AtkinsonHyperlegibleNext-Italic%5Bwght%5D.ttf",
+                    "sha256": "ce9cffed32742ad2d9238c561a93220385e5934cdc02b8eb4097a50efa957dc6",
+                    "dest-filename": "AtkinsonHyperlegibleNext-Italic-VF.ttf"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/7925f50f649b3813257faf2f4c0b381011f434f1/OFL.txt",
+                    "sha256": "aca6a428580965d2297d1b718042dd427c2a9443ece3b0d02d758e161e0c4030",
+                    "dest-filename": "AtkinsonHyperlegibleNext-OFL.txt"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/googlefonts/lexend/7894f02b2e7eabc48595f1d4eff3b17b48c6e651/fonts/lexend/variable/Lexend%5BHEXP,wght%5D.ttf",
+                    "sha256": "e59ed08278bad676e9ee6a4c1761b118775d7ed21e9e87fc3d5fec9721579743",
+                    "dest-filename": "Lexend-VF.ttf"
+                },
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/googlefonts/lexend/7894f02b2e7eabc48595f1d4eff3b17b48c6e651/OFL.txt",
+                    "sha256": "5da8505887d0fa7fe963445fd58852707fda34adfeb65af25c99d152bab285bd",
+                    "dest-filename": "Lexend-OFL.txt"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+                    "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+                    "dest": "archive-9883fdd4a49d",
+                    "strip-components": 0
+                }
+            ]
+        },
+        {
             "name": "lectern",
             "buildsystem": "meson",
             "run-tests": true,

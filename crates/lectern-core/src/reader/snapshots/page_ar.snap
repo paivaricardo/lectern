@@ -1,0 +1,54 @@
+---
+source: crates/lectern-core/src/reader/page/tests.rs
+expression: html
+---
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>جدول الأحكام</title>
+</head>
+<body>
+<article class="reader">
+<header class="reader-head">
+<p class="reader-source" dir="auto"><span class="reader-tile tile-4" aria-hidden="true">م</span>المكتبة</p>
+<h1 class="reader-title" dir="auto">جدول الأحكام</h1>
+<div class="reader-byline">
+<span class="author" dir="auto">سلمى</span>
+<span class="dim" dir="auto">١٢ مارس ٢٠٢٦</span>
+<span class="dim" dir="auto">٣ دقائق</span>
+<span class="chips"><span class="chip" dir="auto">قراءة</span></span>
+</div>
+</header>
+<div class="reader-body">
+<h2 id="h-جدول-الأحكام">جدول الأحكام</h2>
+<p>يبدأ هذا النص من اليمين إلى اليسار، وفيه كلمات مثل <strong>الكتاب</strong> و <em>القلم</em> ورابط إلى <a href="https://example.org/ar" rel="noopener noreferrer" data-external>الموقع</a>
+وكلمة إنجليزية بين الجمل: Lectern 4.2 وهي <em>بديل</em> لقارئ قديم.<sup class="footnote-ref"><a href="#fn-1" id="fnref-1" role="doc-noteref">1</a></sup></p>
+<h2 id="h-القياسات">القياسات</h2>
+<p>المعادلة <math display="inline"><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></math> في وسط الجملة، ثم معادلة وحدها:</p>
+<div class="math-block"><math display="block"><mi>x</mi><mo>=</mo><mfrac><mrow><mi>−</mi><mi>b</mi><mo>±</mo><msqrt><mrow><msup><mi>b</mi><mn>2</mn></msup><mo>−</mo><mn>4</mn><mi>a</mi><mi>c</mi></mrow></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math></div>
+<div class="table-wrap" tabindex="0"><table>
+<thead><tr><th scope="col">الاسم</th><th scope="col" align="right">القيمة</th></tr></thead>
+<tbody>
+<tr><td>أ</td><td align="right">10</td></tr>
+<tr><td>ب</td><td align="right">25</td></tr>
+</tbody></table></div>
+<blockquote>
+<p>القراءة تبدأ من النهاية.</p>
+</blockquote>
+<ol>
+<li>الأول</li>
+<li>الثاني</li>
+</ol>
+<pre tabindex="0" dir="ltr"><code class="language-js"><span class="hl-keyword">const</span> <span class="hl-variable">مجموع</span> <span class="hl-operator">=</span> <span class="hl-punctuation">(</span><span class="hl-variable">a</span><span class="hl-punctuation">,</span> <span class="hl-variable">b</span><span class="hl-punctuation">)</span> <span class="hl-keyword">=&gt;</span> <span class="hl-variable">a</span> <span class="hl-operator">+</span> <span class="hl-variable">b</span><span class="hl-punctuation">;</span> <span class="hl-comment">// يجمع
+</span></code></pre>
+</div>
+<section class="footnotes" role="doc-endnotes">
+<ol>
+<li id="fn-1"><p>الحاشية تبقى مع النص. <a class="footnote-backref" href="#fnref-1" role="doc-backlink">↩</a></p>
+</li>
+</ol>
+</section>
+</article>
+</body>
+</html>

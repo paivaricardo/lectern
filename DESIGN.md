@@ -83,8 +83,8 @@ blue, pink and purple, translucent, in the fills that
   weight 600, lighter than `.heading`.
 - **Reading:** Literata by default, 18 px, line height 1.6, 65 characters (555 px), 1 em
   between paragraphs, left aligned and hyphenated in the article's language. The title
-  is 2.2 em at weight 650. Six faces ship, all under the OFL: Literata, Source Serif 4,
-  Newsreader, Charis, Inter and Atkinson Hyperlegible Next.
+  is 2.2 em at weight 650. Seven faces ship, all under the OFL: Literata, Source Serif 4,
+  Newsreader, Charis, Atkinson Hyperlegible Next, Lexend and Inter.
 - On dark pages the weight drops from 400 to 370. `font-size-adjust: 0.5` keeps the same
   apparent size in every face. Old-style figures in the text, lining ones in tables.
 

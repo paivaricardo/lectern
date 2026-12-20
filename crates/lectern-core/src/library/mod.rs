@@ -16,12 +16,13 @@ pub mod content;
 pub mod folders;
 pub mod images;
 pub mod items;
+pub mod place;
 pub mod schema;
 pub mod search;
 pub mod settings;
 pub mod tags;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 pub mod types;
 
 /// Why the library failed. No variant holds a value of the database (a URL,

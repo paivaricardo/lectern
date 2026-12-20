@@ -1,0 +1,36 @@
+{
+  "why": "One span of a note.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "link",
+    "visit": 3,
+    "target": {
+      "kind": "footnote",
+      "href": "#fn1",
+      "note": [
+        {
+          "text": "a"
+        }
+      ]
+    }
+  },
+  "fill": [
+    {
+      "path": [
+        "target",
+        "note",
+        0,
+        "text"
+      ],
+      "with": "ã",
+      "length": "limit+1"
+    }
+  ],
+  "limit": "max_span_chars",
+  "refused": {
+    "error": "field",
+    "field": "note",
+    "problem": "too-long"
+  }
+}

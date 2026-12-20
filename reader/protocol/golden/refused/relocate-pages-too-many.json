@@ -1,0 +1,23 @@
+{
+  "why": "Pages stop at the limit.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "relocate",
+    "visit": 3,
+    "place": 0.1,
+    "seen": 0.2,
+    "end_in_view": false,
+    "columns": 1,
+    "page": {
+      "page": 1,
+      "pages": 100001
+    }
+  },
+  "limit": "max_pages",
+  "refused": {
+    "error": "field",
+    "field": "pages",
+    "problem": "out-of-range"
+  }
+}

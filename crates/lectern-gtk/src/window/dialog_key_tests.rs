@@ -118,3 +118,180 @@ fn the_letters_typed_in_about_do_not_reach_the_article() {
         shell.send_input(Msg::Action(Id::About));
     });
 }
+
+/// The shortcuts of the typed keys, as the window has them: what each does
+/// when its key reaches the window and the controller of the bubble phase
+/// offers it.
+fn the_typed_shortcuts_of(window: &adw::ApplicationWindow) -> Vec<gtk::Shortcut> {
+    let controller = window
+        .observe_controllers()
+        .iter::<gtk::glib::Object>()
+        .flatten()
+        .filter_map(|controller| controller.downcast::<gtk::ShortcutController>().ok())
+        .find(|controller| controller.name().as_deref() == Some(catalog::TYPED_KEYS))
+        .expect("the controller of the typed keys");
+    let shortcuts: Vec<gtk::Shortcut> = (0..controller.n_items())
+        .filter_map(|at| controller.item(at).and_downcast::<gtk::Shortcut>())
+        .collect();
+    assert!(shortcuts.len() >= 7, "j, k, a, l, t, Delete and Ctrl+Z");
+    shortcuts
+}
+
+/// Offers every typed key to the window, with a dialog over it and the focus
+/// nowhere, and the actions of the window alive: not one of them reaches the
+/// article.
+///
+/// What the guard decides is the answer of the controller of the typed keys to
+/// a key that it is offered in that state, and that is what is asked here, key
+/// by key, with no display between. (The key that a person types does not get
+/// there by itself in a test: with a widget of the dialog in focus the key
+/// stops in the dialog, and the dialog gives the focus back to itself at
+/// once; the test of the keys below makes the window meet them with the focus
+/// nowhere.)
+fn typed_keys_offered_with_the_focus_nowhere_do_not_reach_the_article(
+    open_what_covers_the_window: impl FnOnce(&ComponentTester<Window>),
+) {
+    let (shell, window, fired) = with_an_article_open();
+    let shortcuts = the_typed_shortcuts_of(&window);
+    // Before the dialog: the focus nowhere is a state in which the keys do act
+    // on the article, or the proof below sees nothing.
+    GtkWindowExt::set_focus(&window, None::<&gtk::Widget>);
+    for shortcut in &shortcuts {
+        let action = shortcut.action().expect("an action");
+        action.activate(gtk::ShortcutActionFlags::empty(), &window, None);
+    }
+    shell.process_events();
+    assert!(
+        !fired.borrow().is_empty(),
+        "with no dialog the typed keys act on the article: {:?}",
+        fired.borrow()
+    );
+    fired.borrow_mut().clear();
+
+    open_what_covers_the_window(&shell);
+    wait_until("the dialog", || {
+        shell.process_events();
+        window
+            .visible_dialog()
+            .is_some_and(|dialog| dialog.is_mapped())
+    });
+    wait_for_frames(&window, 2);
+    // The actions are enabled as they were before the dialog came (the window
+    // takes them away a moment after it): the guard of the key is what keeps
+    // the key from them, whatever the actions say.
+    for def in catalog::ALL {
+        if let Some(action) = window
+            .lookup_action(def.name)
+            .and_downcast::<gtk::gio::SimpleAction>()
+        {
+            action.set_enabled(true);
+        }
+    }
+    for shortcut in &shortcuts {
+        GtkWindowExt::set_focus(&window, None::<&gtk::Widget>);
+        assert!(
+            GtkWindowExt::focus(&window).is_none(),
+            "the focus is nowhere"
+        );
+        let action = shortcut.action().expect("an action");
+        let taken = action.activate(gtk::ShortcutActionFlags::empty(), &window, None);
+        assert!(!taken, "the key is left to the dialog");
+    }
+    shell.process_events();
+    assert_eq!(*fired.borrow(), [], "with nothing in focus");
+}
+
+#[gtk::test]
+fn a_letter_offered_with_nothing_in_focus_and_preferences_open_does_not_reach_the_article() {
+    typed_keys_offered_with_the_focus_nowhere_do_not_reach_the_article(|shell| {
+        shell.send_input(Msg::Action(Id::Preferences));
+    });
+}
+
+#[gtk::test]
+fn a_letter_offered_with_nothing_in_focus_and_about_open_does_not_reach_the_article() {
+    typed_keys_offered_with_the_focus_nowhere_do_not_reach_the_article(|shell| {
+        shell.send_input(Msg::Action(Id::About));
+    });
+}
+
+/// Every key that the list and the article take as typed, as the catalog says.
+fn the_typed_keys_of_the_catalog() -> Vec<(Key, ModifierType)> {
+    let mut keys = Vec::new();
+    for def in catalog::ALL {
+        for accel in def.id.accels() {
+            if catalog::delivery_of(accel) != catalog::Delivery::Typed {
+                continue;
+            }
+            let (key, state) = gtk::accelerator_parse(*accel).expect("an accelerator");
+            keys.push((key, state));
+        }
+    }
+    keys
+}
+
+/// Each typed key of the catalog is written to the display with a dialog over
+/// the window, and the dialog takes it in its widget in focus: a key that goes
+/// to a widget in a dialog stops there and never meets the controller of the
+/// window (this test used to pass without the guard for that reason). The
+/// focus that a person's keyboard has when the key reaches the window and
+/// nothing has it is made here: a controller on the dialog, in the capture
+/// phase, takes the focus away and hands the key to the window, as the display
+/// does for a key that comes when the focus is nowhere.
+#[gtk::test]
+fn a_key_that_reaches_the_window_with_nothing_in_focus_and_preferences_open_does_not_reach_the_article(
+) {
+    let (shell, window, fired) = with_an_article_open();
+    shell.send_input(Msg::Action(Id::Preferences));
+    wait_until("the dialog", || {
+        shell.process_events();
+        window
+            .visible_dialog()
+            .is_some_and(|dialog| dialog.is_mapped())
+    });
+    wait_for_frames(&window, 2);
+    // The actions are enabled as they were before the dialog came: the guard
+    // of the key is what keeps the key from them, whatever the actions say.
+    for def in catalog::ALL {
+        if let Some(action) = window
+            .lookup_action(def.name)
+            .and_downcast::<gtk::gio::SimpleAction>()
+        {
+            action.set_enabled(true);
+        }
+    }
+    let (sent, taken) = (
+        Rc::new(std::cell::Cell::new(0)),
+        Rc::new(std::cell::Cell::new(0)),
+    );
+    let controller = gtk::EventControllerKey::new();
+    controller.set_propagation_phase(gtk::PropagationPhase::Capture);
+    {
+        let (window, sent, taken) = (window.clone(), Rc::clone(&sent), Rc::clone(&taken));
+        controller.connect_key_pressed(move |controller, _, _, _| {
+            GtkWindowExt::set_focus(&window, None::<&gtk::Widget>);
+            sent.set(sent.get() + 1);
+            if controller.forward(&window) {
+                taken.set(taken.get() + 1);
+            }
+            gtk::glib::Propagation::Stop
+        });
+    }
+    let dialog = window.visible_dialog().expect("the dialog");
+    dialog.add_controller(controller.clone());
+    let keys = the_typed_keys_of_the_catalog();
+    assert!(
+        keys.contains(&(Key::j, NONE))
+            && keys.contains(&(Key::Delete, NONE))
+            && keys.contains(&(Key::z, CTRL)),
+        "the letters, Delete and Ctrl+Z: {keys:?}"
+    );
+    for (key, state) in &keys {
+        press(*key, *state);
+    }
+    shell.process_events();
+    dialog.remove_controller(&controller);
+    assert_eq!(sent.get(), keys.len(), "every key went to the window");
+    assert_eq!(taken.get(), 0, "the window took none of them");
+    assert_eq!(*fired.borrow(), [], "with nothing in focus");
+}

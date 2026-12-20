@@ -1,0 +1,16 @@
+{
+  "why": "An `open` with visit 0.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "open",
+    "visit": 0,
+    "address": "lectern://reader/article/1",
+    "dir": "ltr"
+  },
+  "refused": {
+    "error": "field",
+    "field": "visit",
+    "problem": "out-of-range"
+  }
+}

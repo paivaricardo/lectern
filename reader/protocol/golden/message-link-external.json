@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "type": "link",
+  "visit": 3,
+  "target": {
+    "kind": "external",
+    "href": "https://example.org/reading-stand"
+  },
+  "rect": {
+    "x": 120,
+    "y": 402,
+    "width": 96,
+    "height": 21
+  }
+}

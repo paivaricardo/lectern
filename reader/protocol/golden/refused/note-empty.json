@@ -1,0 +1,19 @@
+{
+  "why": "A note has a span.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "link",
+    "visit": 3,
+    "target": {
+      "kind": "footnote",
+      "href": "#fn1",
+      "note": []
+    }
+  },
+  "refused": {
+    "error": "field",
+    "field": "note",
+    "problem": "invalid"
+  }
+}

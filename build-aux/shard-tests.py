@@ -20,7 +20,10 @@ cannot pass: what ran is compared with the list.
 
 A shard whose display dies starts another display and goes on with the tests
 that had not reported. The test that was running when it died gets a second
-try; if it brings the display down again it is a failed test.
+try; if it brings the display down again it is a failed test. One end of the
+display is not held against the test so soon: the `append_node_ops` assertion
+is a bug of gtk4-broadwayd, which a menu or a popover meets now and then on a
+busy machine (some 20 of 100 runs), and the test gets a few tries more.
 
 A test that does not end in TEST_LIMIT seconds is stopped, and fails with its
 name: without it, one endless loop held the whole suite and said nothing.
@@ -47,6 +50,11 @@ DISPLAY_DIED = 75
 TRIES_OF_A_TEST = 2
 # How many displays a shard may lose before it gives up on the tests left.
 DISPLAYS_OF_A_SHARD = 6
+# What gtk4-broadwayd says when it stops on its own bug, whatever the test does,
+# and how many times one test may meet it, and one shard, before it counts.
+GTK_BUG = "append_node_ops: assertion failed: (!reused_node->consumed)"
+TRIES_WITH_THE_BUG = 6
+DISPLAYS_WITH_THE_BUG = 40
 # How many seconds a test may take. The longest takes some ten on a free machine.
 TEST_LIMIT = float(os.environ.get("LECTERN_TEST_LIMIT", "180"))
 # A test that takes longer than this, in seconds, is named in the output.
@@ -113,6 +121,28 @@ def display_is_alive():
     return state not in ("Z", "X")
 
 
+def run_test(binary, name, rest):
+    """One run of one test in a process of its own: what the process did, or the
+    text it had printed when it did not end in TEST_LIMIT seconds."""
+    try:
+        return subprocess.run(
+            [binary, "--exact", name] + rest,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, errors="replace", check=False, timeout=TEST_LIMIT,
+        )
+    except subprocess.TimeoutExpired as stopped:
+        return said(stopped.stdout)
+
+
+def result_line(name, output):
+    """The line that says how the test ended. A test that should panic is reported
+    as `test NAME - should panic ... ok`; the line printed here is the plain one,
+    which is what the shard reads."""
+    return re.search(
+        r"^test %s(?: - should panic)? \.\.\. (ok|FAILED|ignored)\b" % re.escape(name), output, re.MULTILINE
+    )
+
+
 def worker(binary, rest):
     """Runs on the display: the tests named on stdin, each in a process of its own."""
     names = [line for line in sys.stdin.read().splitlines() if line]
@@ -122,24 +152,29 @@ def worker(binary, rest):
             print("shard-tests: the display died before %s" % name, flush=True)
             sys.exit(DISPLAY_DIED)
         started = time.time()
-        try:
-            done = subprocess.run(
-                [binary, "--exact", name] + rest,
-                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, errors="replace", check=False, timeout=TEST_LIMIT,
-            )
-        except subprocess.TimeoutExpired as stopped:
-            fail(name, "it did not end in %g seconds" % TEST_LIMIT, said(stopped.stdout))
+        stopped = run_test(binary, name, rest)
+        if isinstance(stopped, str):
+            fail(name, "it did not end in %g seconds" % TEST_LIMIT, stopped)
             continue
+        done = stopped
         took = time.time() - started
         if took > SLOW_TEST:
             print("shard-tests: %s took %.0f s" % (name, took), flush=True)
         output = done.stdout
-        # A test that should panic is reported as `test NAME - should panic ... ok`;
-        # the line printed here is the plain one, which is what the shard reads.
-        reported = re.search(
-            r"^test %s(?: - should panic)? \.\.\. (ok|FAILED|ignored)\b" % re.escape(name), output, re.MULTILINE
-        )
+        reported = result_line(name, output)
+        if done.returncode == 0 and not reported:
+            # A process that ends with status 0 did not fail. Its line may be
+            # lost, though: the toolkit writes to the same pipe, and a message
+            # of Fontconfig in the middle of "test NAME ... ok" breaks it in two.
+            # The test runs once more, alone, and its second run is its result.
+            print("shard-tests: the line of %s was lost; it runs again" % name, flush=True)
+            stopped = run_test(binary, name, rest)
+            if isinstance(stopped, str):
+                fail(name, "it did not end in %g seconds, the second time" % TEST_LIMIT, stopped)
+                continue
+            done = stopped
+            output = done.stdout
+            reported = result_line(name, output)
         if done.returncode == 0 and reported and reported.group(1) != "FAILED":
             print("test %s ... %s" % (name, reported.group(1)), flush=True)
             if show_all:
@@ -191,8 +226,8 @@ def run_shard(index, binary, names, rest):
     started = time.time()
     results, output = {}, ""
     todo = list(names)
-    tries = {}
-    displays = 0
+    tries, tries_with_the_bug = {}, {}
+    displays = displays_with_the_bug = 0
     while todo:
         code, text = run_worker(index, binary, todo, rest)
         output += text
@@ -210,17 +245,23 @@ def run_shard(index, binary, names, rest):
                 for name in todo
             ) + "\n"
             break
-        displays += 1
+        the_bug = GTK_BUG in text
+        if the_bug:
+            displays_with_the_bug += 1
+            output += "shard-tests: that was a bug of gtk4-broadwayd, and not of the test\n"
+        else:
+            displays += 1
         culprit = DIED_WHILE.findall(text)
         culprit = culprit[-1] if culprit else None
         if culprit in todo:
-            tries[culprit] = tries.get(culprit, 0) + 1
-            if tries[culprit] >= TRIES_OF_A_TEST:
+            counted, limit = (tries_with_the_bug, TRIES_WITH_THE_BUG) if the_bug else (tries, TRIES_OF_A_TEST)
+            counted[culprit] = counted.get(culprit, 0) + 1
+            if counted[culprit] >= limit:
                 results[culprit] = "FAILED"
                 output += "test %s ... FAILED\n---- %s: it brought the display down %d times ----\n" % (
-                    culprit, culprit, tries[culprit])
+                    culprit, culprit, counted[culprit])
                 todo.remove(culprit)
-        if displays >= DISPLAYS_OF_A_SHARD:
+        if displays >= DISPLAYS_OF_A_SHARD or displays_with_the_bug >= DISPLAYS_WITH_THE_BUG:
             for name in todo:
                 results[name] = "FAILED"
                 output += "test %s ... FAILED\n---- %s: the display kept dying, and it did not run ----\n" % (name, name)

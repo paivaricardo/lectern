@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 08:48-0300\n"
+"POT-Creation-Date: 2026-12-20 17:22-0300\n"
 "PO-Revision-Date: 2026-12-11 00:37-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -21,12 +21,12 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
-#: crates/lectern-gtk/src/main.rs:196 crates/lectern-gtk/src/modals/about.rs:56
+#: crates/lectern-gtk/src/main.rs:211 crates/lectern-gtk/src/modals/about.rs:56
 #: crates/lectern-gtk/src/modals/about.rs:130
-#: crates/lectern-gtk/src/reader/mod.rs:380
-#: crates/lectern-gtk/src/reader/mod.rs:698
+#: crates/lectern-gtk/src/reader/mod.rs:517
+#: crates/lectern-gtk/src/reader/mod.rs:819
 #: crates/lectern-gtk/src/window/launch.rs:262
-#: crates/lectern-gtk/src/window/mod.rs:286
+#: crates/lectern-gtk/src/window/mod.rs:298
 msgid "Lectern"
 msgstr "Lectern"
 
@@ -180,7 +180,7 @@ msgid "Discover"
 msgstr "Descobrir"
 
 #: crates/lectern-gtk/src/actions/catalog.rs:221
-#: crates/lectern-gtk/src/list/mod.rs:679
+#: crates/lectern-gtk/src/list/mod.rs:695
 msgid "To Read"
 msgstr "Para ler"
 
@@ -214,6 +214,8 @@ msgid "In the list"
 msgstr "Na lista"
 
 #: crates/lectern-gtk/src/actions/catalog.rs:257
+#: crates/lectern-gtk/src/reading/popover.rs:395
+#: crates/lectern-gtk/src/reading/popover.rs:397
 msgid "Back"
 msgstr "Voltar"
 
@@ -325,29 +327,112 @@ msgstr "Menu de contexto"
 msgid "Of the folder, the site or the text in focus"
 msgstr "Da pasta, do site ou do texto em foco"
 
-#: crates/lectern-gtk/src/actions/mod.rs:437
+#: crates/lectern-gtk/src/actions/mod.rs:438
 msgid "This article has no web address"
 msgstr "Este artigo não tem endereço na web"
 
-#: crates/lectern-gtk/src/actions/mod.rs:446
+#: crates/lectern-gtk/src/actions/mod.rs:447
 msgid "Link copied"
 msgstr "Endereço copiado"
 
-#: crates/lectern-gtk/src/actions/mod.rs:467
+#: crates/lectern-gtk/src/actions/mod.rs:468
 #: crates/lectern-gtk/src/folders/words.rs:26
 msgid "Article archived"
 msgstr "Artigo arquivado"
 
-#: crates/lectern-gtk/src/actions/mod.rs:468
+#: crates/lectern-gtk/src/actions/mod.rs:469
 #: crates/lectern-gtk/src/folders/words.rs:25
 msgid "Article moved to Inbox"
 msgstr "Artigo movido para a Caixa de entrada"
 
-#: crates/lectern-gtk/src/actions/mod.rs:469
+#: crates/lectern-gtk/src/actions/mod.rs:470
 msgid "Article deleted"
 msgstr "Artigo excluído"
 
+#: crates/lectern-gtk/src/actions/reader.rs:136
+msgid "Next Page"
+msgstr "Próxima página"
+
+#: crates/lectern-gtk/src/actions/reader.rs:143
+msgid "Previous Page"
+msgstr "Página anterior"
+
+#: crates/lectern-gtk/src/actions/reader.rs:150
+msgid "Next Screen or Page"
+msgstr "Próxima tela ou página"
+
+#: crates/lectern-gtk/src/actions/reader.rs:157
+msgid "Previous Screen or Page"
+msgstr "Tela ou página anterior"
+
+#: crates/lectern-gtk/src/actions/reader.rs:164
+msgid "Start of the Article"
+msgstr "Início do artigo"
+
+#: crates/lectern-gtk/src/actions/reader.rs:171
+msgid "End of the Article"
+msgstr "Fim do artigo"
+
+#: crates/lectern-gtk/src/actions/reader.rs:178
+msgid "Find in Article"
+msgstr "Buscar no artigo"
+
+#: crates/lectern-gtk/src/actions/reader.rs:185
+msgid "Next Match"
+msgstr "Próxima ocorrência"
+
+#: crates/lectern-gtk/src/actions/reader.rs:192
+msgid "Previous Match"
+msgstr "Ocorrência anterior"
+
+#: crates/lectern-gtk/src/actions/reader.rs:199
+#: crates/lectern-gtk/src/reading/popover.rs:499
+msgid "Reading Settings"
+msgstr "Ajustes de leitura"
+
+#: crates/lectern-gtk/src/actions/reader.rs:206
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:446
+msgid "Larger Text"
+msgstr "Texto maior"
+
+#: crates/lectern-gtk/src/actions/reader.rs:213
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:446
+msgid "Smaller Text"
+msgstr "Texto menor"
+
+#: crates/lectern-gtk/src/actions/reader.rs:220
+msgid "Reset Text Size"
+msgstr "Voltar ao tamanho padrão"
+
+#: crates/lectern-gtk/src/actions/reader.rs:227
+msgid "Caret Browsing"
+msgstr "Navegação com cursor"
+
+#: crates/lectern-gtk/src/actions/reader.rs:234
+msgid "Fullscreen"
+msgstr "Tela cheia"
+
+#: crates/lectern-gtk/src/actions/reader.rs:241
+msgid "Zen Mode"
+msgstr "Modo Zen"
+
+#: crates/lectern-gtk/src/actions/reader.rs:248
+msgid "Look Up"
+msgstr "Consultar"
+
+#: crates/lectern-gtk/src/actions/reader.rs:255
+msgid "Search the Web"
+msgstr "Buscar na web"
+
+#: crates/lectern-gtk/src/actions/reader.rs:262
+msgid "Copy Quote"
+msgstr "Copiar citação"
+
+#. What the reader could not do has no sentence of its own yet: the
+#. reading screen words its own failures (TAR-090 and the tasks of
+#. wave 2), and until it does, this one is the nearest.
 #: crates/lectern-gtk/src/article/bridge.rs:591
+#: crates/lectern-gtk/src/core/words.rs:60
 msgid "The text could not be shown."
 msgstr "Não foi possível mostrar o texto."
 
@@ -397,7 +482,7 @@ msgstr "O Lectern está fechando."
 
 #. / What the window of an app that could not start says when another Lectern has
 #. / the library open, shows no window and does not answer.
-#: crates/lectern-gtk/src/core/words.rs:63
+#: crates/lectern-gtk/src/core/words.rs:67
 msgid ""
 "Lectern is already running and is not answering. Log out, log in and try "
 "again."
@@ -405,82 +490,82 @@ msgstr ""
 "O Lectern já está aberto e não responde. Encerre a sessão, entre de novo e "
 "tente outra vez."
 
-#: crates/lectern-gtk/src/core/words.rs:71
+#: crates/lectern-gtk/src/core/words.rs:75
 msgid "Instapaper did not accept this token"
 msgstr "O Instapaper não aceitou este token"
 
-#: crates/lectern-gtk/src/core/words.rs:72
+#: crates/lectern-gtk/src/core/words.rs:76
 msgid "You’re offline"
 msgstr "Você está sem conexão"
 
-#: crates/lectern-gtk/src/core/words.rs:74
+#: crates/lectern-gtk/src/core/words.rs:78
 msgid "Instapaper is not answering"
 msgstr "O Instapaper não está respondendo"
 
 #. The network is there and Instapaper is not: the banner says nothing.
-#: crates/lectern-gtk/src/core/words.rs:89
-#: crates/lectern-gtk/src/core/words.rs:263
+#: crates/lectern-gtk/src/core/words.rs:93
+#: crates/lectern-gtk/src/core/words.rs:267
 msgid "Lectern could not reach Instapaper."
 msgstr "O Lectern não conseguiu falar com o Instapaper."
 
-#: crates/lectern-gtk/src/core/words.rs:98
+#: crates/lectern-gtk/src/core/words.rs:102
 msgid "Syncing stopped because of a problem in Lectern. Try again later."
 msgstr ""
 "A sincronização parou por um problema no Lectern. Tente de novo mais tarde."
 
-#: crates/lectern-gtk/src/core/words.rs:128
+#: crates/lectern-gtk/src/core/words.rs:132
 msgid "That can no longer be undone"
 msgstr "Isso não pode mais ser desfeito"
 
-#: crates/lectern-gtk/src/core/words.rs:131
+#: crates/lectern-gtk/src/core/words.rs:135
 msgid "This article is already in Lectern"
 msgstr "Este artigo já está no Lectern"
 
-#: crates/lectern-gtk/src/core/words.rs:134
+#: crates/lectern-gtk/src/core/words.rs:138
 msgid "Article restored, but only in Lectern"
 msgstr "Artigo restaurado, mas só no Lectern"
 
-#: crates/lectern-gtk/src/core/words.rs:137
+#: crates/lectern-gtk/src/core/words.rs:141
 msgid "Article saved again on Instapaper, without its highlights"
 msgstr "Artigo salvo de novo no Instapaper, sem os grifos"
 
-#: crates/lectern-gtk/src/core/words.rs:140
+#: crates/lectern-gtk/src/core/words.rs:144
 msgid "Article kept, since it may have been on Instapaper before"
 msgstr "Artigo mantido, porque talvez já estivesse no Instapaper"
 
-#: crates/lectern-gtk/src/core/words.rs:143
+#: crates/lectern-gtk/src/core/words.rs:147
 msgid "The article changed since then, so it stays as it is"
 msgstr "O artigo mudou depois disso e fica como está"
 
-#: crates/lectern-gtk/src/core/words.rs:147
+#: crates/lectern-gtk/src/core/words.rs:151
 msgid "This folder is already in Lectern"
 msgstr "Esta pasta já está no Lectern"
 
-#: crates/lectern-gtk/src/core/words.rs:150
+#: crates/lectern-gtk/src/core/words.rs:154
 msgid "Folder restored, but only in Lectern"
 msgstr "Pasta restaurada, mas só no Lectern"
 
-#: crates/lectern-gtk/src/core/words.rs:153
+#: crates/lectern-gtk/src/core/words.rs:157
 msgid "The folder changed since then, so it stays as it is"
 msgstr "A pasta mudou depois disso e fica como está"
 
-#: crates/lectern-gtk/src/core/words.rs:157
+#: crates/lectern-gtk/src/core/words.rs:161
 msgid "The tag changed since then, so it stays as it is"
 msgstr "A etiqueta mudou depois disso e fica como está"
 
-#: crates/lectern-gtk/src/core/words.rs:183
+#: crates/lectern-gtk/src/core/words.rs:187
 msgid "Instapaper did not take an article, and it stays only in Lectern."
 msgstr "O Instapaper não aceitou um artigo, e ele fica só no Lectern."
 
-#: crates/lectern-gtk/src/core/words.rs:187
+#: crates/lectern-gtk/src/core/words.rs:191
 msgid "Instapaper did not take a folder, and it stays only in Lectern."
 msgstr "O Instapaper não aceitou uma pasta, e ela fica só no Lectern."
 
-#: crates/lectern-gtk/src/core/words.rs:190
+#: crates/lectern-gtk/src/core/words.rs:194
 msgid "Instapaper did not take a tag, and it stays only in Lectern."
 msgstr "O Instapaper não aceitou uma etiqueta, e ela fica só no Lectern."
 
-#: crates/lectern-gtk/src/core/words.rs:198
+#: crates/lectern-gtk/src/core/words.rs:202
 msgid ""
 "A change that was waiting could not be read, so it was not sent. Lectern "
 "shows what Instapaper has."
@@ -488,147 +573,147 @@ msgstr ""
 "Uma alteração que estava na fila não pôde ser lida e não foi enviada. O "
 "Lectern mostra o que o Instapaper tem."
 
-#: crates/lectern-gtk/src/core/words.rs:206
+#: crates/lectern-gtk/src/core/words.rs:210
 msgid "Instapaper does not accept it."
 msgstr "O Instapaper não aceita isso."
 
-#: crates/lectern-gtk/src/core/words.rs:207
+#: crates/lectern-gtk/src/core/words.rs:211
 msgid "It is no longer on Instapaper."
 msgstr "Isso não está mais no Instapaper."
 
-#: crates/lectern-gtk/src/core/words.rs:208
+#: crates/lectern-gtk/src/core/words.rs:212
 msgid "Uploading needs an Instapaper Premium account."
 msgstr "Enviar arquivos exige uma conta Instapaper Premium."
 
-#: crates/lectern-gtk/src/core/words.rs:209
+#: crates/lectern-gtk/src/core/words.rs:213
 msgid "Only plain text and Markdown files can be uploaded."
 msgstr "Só é possível enviar arquivos de texto simples e Markdown."
 
-#: crates/lectern-gtk/src/core/words.rs:210
+#: crates/lectern-gtk/src/core/words.rs:214
 msgid "The file is too large."
 msgstr "O arquivo é grande demais."
 
-#: crates/lectern-gtk/src/core/words.rs:211
+#: crates/lectern-gtk/src/core/words.rs:215
 msgid "It failed ten times, while the rest went through."
 msgstr "Falhou dez vezes, enquanto o resto foi aceito."
 
-#: crates/lectern-gtk/src/core/words.rs:218
+#: crates/lectern-gtk/src/core/words.rs:222
 msgid "Instapaper did not take a saved article."
 msgstr "O Instapaper não aceitou um artigo salvo."
 
-#: crates/lectern-gtk/src/core/words.rs:219
+#: crates/lectern-gtk/src/core/words.rs:223
 msgid "Instapaper did not take an uploaded file."
 msgstr "O Instapaper não aceitou um arquivo enviado."
 
-#: crates/lectern-gtk/src/core/words.rs:220
+#: crates/lectern-gtk/src/core/words.rs:224
 msgid "Instapaper did not take a move."
 msgstr "O Instapaper não aceitou uma movimentação."
 
-#: crates/lectern-gtk/src/core/words.rs:221
+#: crates/lectern-gtk/src/core/words.rs:225
 msgid "Instapaper did not take a favorite."
 msgstr "O Instapaper não aceitou um favorito."
 
-#: crates/lectern-gtk/src/core/words.rs:222
+#: crates/lectern-gtk/src/core/words.rs:226
 msgid "Instapaper did not take your reading progress."
 msgstr "O Instapaper não aceitou o seu progresso de leitura."
 
-#: crates/lectern-gtk/src/core/words.rs:224
+#: crates/lectern-gtk/src/core/words.rs:228
 msgid "Instapaper did not take a change of tags."
 msgstr "O Instapaper não aceitou uma alteração de etiquetas."
 
-#: crates/lectern-gtk/src/core/words.rs:226
+#: crates/lectern-gtk/src/core/words.rs:230
 msgid "Instapaper did not take a deletion."
 msgstr "O Instapaper não aceitou uma exclusão."
 
-#: crates/lectern-gtk/src/core/words.rs:228
+#: crates/lectern-gtk/src/core/words.rs:232
 msgid "Instapaper did not take a change of folders."
 msgstr "O Instapaper não aceitou uma alteração de pastas."
 
-#: crates/lectern-gtk/src/core/words.rs:235
+#: crates/lectern-gtk/src/core/words.rs:239
 msgid "That article is no longer in your library."
 msgstr "Esse artigo não está mais na sua biblioteca."
 
-#: crates/lectern-gtk/src/core/words.rs:236
+#: crates/lectern-gtk/src/core/words.rs:240
 msgid "It is already in your library."
 msgstr "Ele já está na sua biblioteca."
 
-#: crates/lectern-gtk/src/core/words.rs:238
+#: crates/lectern-gtk/src/core/words.rs:242
 msgid ""
 "An article from Instapaper cannot go in a folder that is only in Lectern."
 msgstr ""
 "Um artigo do Instapaper não pode ir para uma pasta que existe só no Lectern."
 
-#: crates/lectern-gtk/src/core/words.rs:241
+#: crates/lectern-gtk/src/core/words.rs:245
 msgid "A folder that comes from Instapaper can only be renamed there."
 msgstr "Uma pasta que vem do Instapaper só pode ser renomeada lá."
 
-#: crates/lectern-gtk/src/core/words.rs:243
+#: crates/lectern-gtk/src/core/words.rs:247
 msgid "Lectern could not read or write your library."
 msgstr "O Lectern não conseguiu ler nem gravar a sua biblioteca."
 
-#: crates/lectern-gtk/src/core/words.rs:250
+#: crates/lectern-gtk/src/core/words.rs:254
 msgid "Instapaper needs a new token. Connect your account again."
 msgstr "O Instapaper precisa de um novo token. Conecte a sua conta de novo."
 
-#: crates/lectern-gtk/src/core/words.rs:253
+#: crates/lectern-gtk/src/core/words.rs:257
 msgid "Instapaper asked Lectern to slow down. Try again in a few minutes."
 msgstr ""
 "O Instapaper pediu ao Lectern que desacelere. Tente de novo em alguns "
 "minutos."
 
-#: crates/lectern-gtk/src/core/words.rs:255
+#: crates/lectern-gtk/src/core/words.rs:259
 msgid "That needs an Instapaper Premium account."
 msgstr "Isso exige uma conta Instapaper Premium."
 
-#: crates/lectern-gtk/src/core/words.rs:256
+#: crates/lectern-gtk/src/core/words.rs:260
 msgid "Instapaper has no room left for that."
 msgstr "O Instapaper não tem mais espaço para isso."
 
-#: crates/lectern-gtk/src/core/words.rs:257
+#: crates/lectern-gtk/src/core/words.rs:261
 msgid "Instapaper does not allow that."
 msgstr "O Instapaper não permite isso."
 
-#: crates/lectern-gtk/src/core/words.rs:258
+#: crates/lectern-gtk/src/core/words.rs:262
 msgid "That file is too large to send."
 msgstr "Esse arquivo é grande demais para ser enviado."
 
-#: crates/lectern-gtk/src/core/words.rs:259
+#: crates/lectern-gtk/src/core/words.rs:263
 msgid "Instapaper does not take that kind of file."
 msgstr "O Instapaper não aceita esse tipo de arquivo."
 
-#: crates/lectern-gtk/src/core/words.rs:261
+#: crates/lectern-gtk/src/core/words.rs:265
 msgid "Instapaper could not get the text of that article."
 msgstr "O Instapaper não conseguiu obter o texto desse artigo."
 
-#: crates/lectern-gtk/src/core/words.rs:264
+#: crates/lectern-gtk/src/core/words.rs:268
 msgid "Instapaper did not answer as expected. Try again later."
 msgstr "O Instapaper não respondeu como esperado. Tente de novo mais tarde."
 
-#: crates/lectern-gtk/src/core/words.rs:270
+#: crates/lectern-gtk/src/core/words.rs:274
 msgid "That is not a web address."
 msgstr "Isso não é um endereço da web."
 
-#: crates/lectern-gtk/src/core/words.rs:272
+#: crates/lectern-gtk/src/core/words.rs:276
 msgid "Lectern found no article on that page."
 msgstr "O Lectern não encontrou um artigo nessa página."
 
-#: crates/lectern-gtk/src/core/words.rs:274
+#: crates/lectern-gtk/src/core/words.rs:278
 msgid "Lectern could not download that page."
 msgstr "O Lectern não conseguiu baixar essa página."
 
-#: crates/lectern-gtk/src/core/words.rs:280
+#: crates/lectern-gtk/src/core/words.rs:284
 msgid "The keyring is locked. Unlock it and try again."
 msgstr "O chaveiro está bloqueado. Desbloqueie-o e tente de novo."
 
-#: crates/lectern-gtk/src/core/words.rs:281
+#: crates/lectern-gtk/src/core/words.rs:285
 msgid "Lectern was not allowed to use the keyring."
 msgstr "O Lectern não teve permissão para usar o chaveiro."
 
-#: crates/lectern-gtk/src/core/words.rs:282
+#: crates/lectern-gtk/src/core/words.rs:286
 msgid "There is no keyring to keep the account in."
 msgstr "Não há chaveiro para guardar a conta."
 
-#: crates/lectern-gtk/src/core/words.rs:283
+#: crates/lectern-gtk/src/core/words.rs:287
 msgid "The keyring did not answer."
 msgstr "O chaveiro não respondeu."
 
@@ -716,56 +801,57 @@ msgstr "john peter sa"
 msgid "Based on Cauldron by"
 msgstr "Baseado no Cauldron de"
 
-#: crates/lectern-gtk/src/list/finding.rs:212
-#: crates/lectern-gtk/src/list/finding.rs:397
+#: crates/lectern-gtk/src/list/finding.rs:218
+#: crates/lectern-gtk/src/list/finding.rs:403
 msgid "Search Results"
 msgstr "Resultados"
 
-#: crates/lectern-gtk/src/list/finding.rs:261
-#: crates/lectern-gtk/src/list/mod.rs:682
+#: crates/lectern-gtk/src/list/finding.rs:267
+#: crates/lectern-gtk/src/list/mod.rs:698
 #, rust-format
 msgid "{} article"
 msgid_plural "{} articles"
 msgstr[0] "{} artigo"
 msgstr[1] "{} artigos"
 
-#: crates/lectern-gtk/src/list/finding.rs:366
+#: crates/lectern-gtk/src/list/finding.rs:372
 msgid "Try a different search."
 msgstr "Tente uma busca diferente."
 
-#: crates/lectern-gtk/src/list/finding.rs:368
+#: crates/lectern-gtk/src/list/finding.rs:374
 msgid "Try a different search, or look in all of To Read from Inbox."
 msgstr ""
 "Tente uma busca diferente, ou procure em todo o Para ler, a partir da Caixa "
 "de entrada."
 
-#: crates/lectern-gtk/src/list/finding.rs:372
+#: crates/lectern-gtk/src/list/finding.rs:378
 msgid "No Results Found"
 msgstr "Nenhum resultado"
 
-#: crates/lectern-gtk/src/list/finding.rs:406
+#: crates/lectern-gtk/src/list/finding.rs:412
 msgid "Search To Read"
 msgstr "Buscar em Para ler"
 
-#: crates/lectern-gtk/src/list/finding.rs:408
+#: crates/lectern-gtk/src/list/finding.rs:414
 #, rust-format
 msgid "Search {}"
 msgstr "Buscar em {}"
 
-#: crates/lectern-gtk/src/list/finding.rs:647
+#: crates/lectern-gtk/src/list/finding.rs:655
 msgid "No results"
 msgstr "Nenhum resultado"
 
-#: crates/lectern-gtk/src/list/finding.rs:648
+#: crates/lectern-gtk/src/list/finding.rs:656
 #, rust-format
 msgid "{} result"
 msgid_plural "{} results"
 msgstr[0] "{} resultado"
 msgstr[1] "{} resultados"
 
-#: crates/lectern-gtk/src/list/mod.rs:426
+#: crates/lectern-gtk/src/list/mod.rs:436
 #: crates/lectern-gtk/src/reader/states.rs:61
-#: crates/lectern-gtk/src/window/mod.rs:1227
+#: crates/lectern-gtk/src/webview/view.rs:1011
+#: crates/lectern-gtk/src/window/mod.rs:1306
 msgid "Try Again"
 msgstr "Tentar novamente"
 
@@ -1129,6 +1215,261 @@ msgstr "A cota de textos do Instapaper acabou."
 msgid "Not synced yet"
 msgstr "Ainda não sincronizado"
 
+#: crates/lectern-gtk/src/preferences/custom_fonts.rs:40
+#: crates/lectern-gtk/src/preferences/custom_fonts.rs:68
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:480
+msgid "Custom Fonts"
+msgstr "Fontes personalizadas"
+
+#: crates/lectern-gtk/src/preferences/custom_fonts.rs:42
+#: crates/lectern-gtk/src/reading/fonts_page.rs:72
+msgid "Choose an Installed Font…"
+msgstr "Escolher uma fonte instalada…"
+
+#: crates/lectern-gtk/src/preferences/custom_fonts.rs:45
+#: crates/lectern-gtk/src/reading/fonts_page.rs:73
+msgid "Import a Font File…"
+msgstr "Importar um arquivo de fonte…"
+
+#: crates/lectern-gtk/src/preferences/custom_fonts.rs:55
+msgid ""
+"These fonts join the list in Reading. Lectern copies the files you import, "
+"so the originals can move."
+msgstr ""
+"Estas fontes entram na lista de Leitura. O Lectern copia os arquivos "
+"importados, então os originais podem mudar de lugar."
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:91
+#: crates/lectern-gtk/src/reading/popover.rs:307
+msgid "System Background"
+msgstr "Fundo do sistema"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:92
+#: crates/lectern-gtk/src/reading/popover.rs:308
+msgid "Light Background"
+msgstr "Fundo claro"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:93
+#: crates/lectern-gtk/src/reading/popover.rs:309
+msgid "Sepia Background"
+msgstr "Fundo sépia"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:94
+#: crates/lectern-gtk/src/reading/popover.rs:310
+msgid "Dark Background"
+msgstr "Fundo escuro"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:95
+#: crates/lectern-gtk/src/reading/popover.rs:311
+msgid "Black Background"
+msgstr "Fundo preto"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:112
+#: crates/lectern-gtk/src/reading/popover.rs:317
+msgid "Scrolled"
+msgstr "Rolagem"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:113
+#: crates/lectern-gtk/src/reading/popover.rs:318
+msgid "Paged"
+msgstr "Páginas"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:114
+#: crates/lectern-gtk/src/reading/popover.rs:319
+msgid "Two Columns"
+msgstr "Duas colunas"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:423
+msgid "Reading"
+msgstr "Leitura"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:440
+msgid "Appearance"
+msgstr "Aparência"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:445
+msgid "Size"
+msgstr "Tamanho"
+
+#. / The Font row: the name of the font of the text in its own face.
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:460
+#: crates/lectern-gtk/src/reading/popover.rs:801
+#: crates/lectern-gtk/src/reading/fonts_page.rs:30
+msgid "Font"
+msgstr "Fonte"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:470
+#: crates/lectern-gtk/src/reading/layout_pages.rs:475
+#: crates/lectern-gtk/src/reading/popover.rs:547
+msgid "Advanced"
+msgstr "Avançado"
+
+#. The rows of the fonts open the pages of the fonts: `fonts` is whether
+#. they are in the build (`popover::FONT_ROW`).
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:473
+#: crates/lectern-gtk/src/reading/layout_pages.rs:414
+#: crates/lectern-gtk/src/reading/fonts_page.rs:31
+msgid "Heading Font"
+msgstr "Fonte dos títulos"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:478
+#: crates/lectern-gtk/src/reading/layout_pages.rs:415
+#: crates/lectern-gtk/src/reading/fonts_page.rs:32
+msgid "Code Font"
+msgstr "Fonte do código"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:680
+#: crates/lectern-gtk/src/reading/layout_pages.rs:436
+#: crates/lectern-gtk/src/reading/font_actions.rs:302
+msgid "Same as Text"
+msgstr "Igual à do texto"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:697
+#: crates/lectern-gtk/src/reading/layout_pages.rs:445
+#: crates/lectern-gtk/src/reading/font_actions.rs:311
+msgid "System Monospace"
+msgstr "Monoespaçada do sistema"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:732
+#: crates/lectern-gtk/src/reading/layout_pages.rs:207
+#: crates/lectern-gtk/src/reading/popover.rs:546
+msgid "Text Layout"
+msgstr "Disposição do texto"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:738
+#, rust-format
+msgid "Decrease {}"
+msgstr "Diminuir {}"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:739
+#, rust-format
+msgid "Increase {}"
+msgstr "Aumentar {}"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:747
+#: crates/lectern-gtk/src/reading/layout_pages.rs:82
+msgid "Line Height"
+msgstr "Altura da linha"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:751
+#: crates/lectern-gtk/src/reading/layout_pages.rs:89
+msgid "Paragraph Spacing"
+msgstr "Espaço entre parágrafos"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:755
+#: crates/lectern-gtk/src/reading/layout_pages.rs:96
+msgid "Word Spacing"
+msgstr "Espaço entre palavras"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:759
+#: crates/lectern-gtk/src/reading/layout_pages.rs:103
+msgid "Letter Spacing"
+msgstr "Espaço entre letras"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:763
+#: crates/lectern-gtk/src/reading/layout_pages.rs:110
+msgid "Column Width"
+msgstr "Largura da coluna"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:766
+#: crates/lectern-gtk/src/reading/layout_pages.rs:117
+msgid "Margins"
+msgstr "Margens"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:779
+#: crates/lectern-gtk/src/reading/layout_pages.rs:184
+msgid "Justify"
+msgstr "Justificar"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:781
+#: crates/lectern-gtk/src/reading/layout_pages.rs:190
+msgid "Hyphenate"
+msgstr "Hifenizar"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:783
+msgid ""
+"Breaks long words at the end of a line, when the dictionary of the language "
+"is installed."
+msgstr ""
+"Divide palavras longas no fim da linha, quando o dicionário do idioma está "
+"instalado."
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:812
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:821
+#: crates/lectern-gtk/src/reading/popover.rs:595
+msgid "Background"
+msgstr "Fundo"
+
+#: crates/lectern-gtk/src/preferences/reading/mod.rs:893
+msgid "Layout"
+msgstr "Disposição"
+
+#: crates/lectern-gtk/src/preferences/reading/shape.rs:79
+#: crates/lectern-gtk/src/reading/layout_pages.rs:128
+msgid "Indent"
+msgstr "Recuo"
+
+#: crates/lectern-gtk/src/preferences/reading/shape.rs:119
+#, rust-format
+msgid "{} character"
+msgid_plural "{} characters"
+msgstr[0] "{} caractere"
+msgstr[1] "{} caracteres"
+
+#: crates/lectern-gtk/src/preferences/reading/shape.rs:129
+#, rust-format
+msgid "{} px"
+msgstr "{} px"
+
+#: crates/lectern-gtk/src/preferences/reading/shape.rs:186
+#: crates/lectern-gtk/src/reading/layout_pages.rs:146
+msgid "Normal"
+msgstr "Normal"
+
+#: crates/lectern-gtk/src/preferences/reading/shape.rs:263
+#: crates/lectern-gtk/src/reading/popover.rs:247
+#: crates/lectern-gtk/src/reading/font_actions.rs:334
+msgid "System Font"
+msgstr "Fonte do sistema"
+
+#: crates/lectern-gtk/src/preferences/reading/shape.rs:287
+msgid "None added"
+msgstr "Nenhuma adicionada"
+
+#: crates/lectern-gtk/src/preferences/web_search.rs:75
+#: crates/lectern-gtk/src/reading/font_actions.rs:343
+msgid "Custom"
+msgstr "Personalizado"
+
+#: crates/lectern-gtk/src/preferences/web_search.rs:114
+msgid "Where Search the Web sends the text you select."
+msgstr "Para onde Pesquisar na web envia o texto selecionado."
+
+#: crates/lectern-gtk/src/preferences/web_search.rs:127
+#, rust-format
+msgid "In the address, {} stands for that text."
+msgstr "No endereço, {} representa esse texto."
+
+#. / The sentence of the error, with `{}` where `%s` goes.
+#: crates/lectern-gtk/src/preferences/web_search.rs:144
+#, rust-format
+msgid ""
+"Use a web address that starts with http:// or https:// and has {} in it."
+msgstr ""
+"Use um endereço da web que comece com http:// ou https:// e contenha {}."
+
+#: crates/lectern-gtk/src/preferences/web_search.rs:224
+msgid "Web Search"
+msgstr "Pesquisa na web"
+
+#: crates/lectern-gtk/src/preferences/web_search.rs:236
+msgid "Search Engine"
+msgstr "Mecanismo de pesquisa"
+
+#: crates/lectern-gtk/src/preferences/web_search.rs:242
+msgid "Search Address"
+msgstr "Endereço de pesquisa"
+
 #: crates/lectern-gtk/src/reader/head.rs:70
 msgid "The site may have shown only part of this article."
 msgstr "O site pode ter mostrado só parte deste artigo."
@@ -1152,16 +1493,16 @@ msgctxt "reader, reading time left"
 msgid "{} min left"
 msgstr "mais {} min"
 
-#: crates/lectern-gtk/src/reader/mod.rs:586
+#: crates/lectern-gtk/src/reader/mod.rs:773
 msgid "You read further on another device."
 msgstr "Você leu mais adiante em outro dispositivo."
 
-#: crates/lectern-gtk/src/reader/mod.rs:592
+#: crates/lectern-gtk/src/reader/mod.rs:779
 msgid "Go There"
 msgstr "Ir para lá"
 
-#: crates/lectern-gtk/src/reader/mod.rs:605
-#: crates/lectern-gtk/src/reader/mod.rs:608
+#: crates/lectern-gtk/src/reader/mod.rs:792
+#: crates/lectern-gtk/src/reader/mod.rs:795
 msgid "Close"
 msgstr "Fechar"
 
@@ -1220,6 +1561,304 @@ msgstr "Não foi possível abrir o artigo"
 #: crates/lectern-gtk/src/reader/states.rs:163
 msgid "Downloading the article…"
 msgstr "Baixando o artigo…"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:83
+msgid "Decrease Line Height"
+msgstr "Diminuir a altura da linha"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:84
+msgid "Increase Line Height"
+msgstr "Aumentar a altura da linha"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:90
+msgid "Decrease Paragraph Spacing"
+msgstr "Diminuir o espaço entre parágrafos"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:91
+msgid "Increase Paragraph Spacing"
+msgstr "Aumentar o espaço entre parágrafos"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:97
+msgid "Decrease Word Spacing"
+msgstr "Diminuir o espaço entre palavras"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:98
+msgid "Increase Word Spacing"
+msgstr "Aumentar o espaço entre palavras"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:104
+msgid "Decrease Letter Spacing"
+msgstr "Diminuir o espaço entre letras"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:105
+msgid "Increase Letter Spacing"
+msgstr "Aumentar o espaço entre letras"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:111
+msgid "Decrease Column Width"
+msgstr "Diminuir a largura da coluna"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:112
+msgid "Increase Column Width"
+msgstr "Aumentar a largura da coluna"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:118
+msgid "Decrease Margins"
+msgstr "Diminuir as margens"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:119
+msgid "Increase Margins"
+msgstr "Aumentar as margens"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:160
+#, rust-format
+msgid "{count} character"
+msgid_plural "{count} characters"
+msgstr[0] "{count} caractere"
+msgstr[1] "{count} caracteres"
+
+#. / "24 px".
+#: crates/lectern-gtk/src/reading/layout_pages.rs:166
+#, rust-format
+msgid "{count} px"
+msgstr "{count} px"
+
+#: crates/lectern-gtk/src/reading/layout_pages.rs:197
+msgid "Reset to Defaults"
+msgstr "Restaurar os padrões"
+
+#: crates/lectern-gtk/src/reading/popover.rs:296
+msgid "System"
+msgstr "Sistema"
+
+#: crates/lectern-gtk/src/reading/popover.rs:297
+msgid "Light"
+msgstr "Claro"
+
+#: crates/lectern-gtk/src/reading/popover.rs:298
+msgid "Sepia"
+msgstr "Sépia"
+
+#: crates/lectern-gtk/src/reading/popover.rs:299
+msgid "Dark"
+msgstr "Escuro"
+
+#: crates/lectern-gtk/src/reading/popover.rs:300
+msgid "Black"
+msgstr "Preto"
+
+#: crates/lectern-gtk/src/reading/popover.rs:730
+msgid "Text Size"
+msgstr "Tamanho do texto"
+
+#: crates/lectern-gtk/src/reading/popover.rs:832
+msgid "Page Layout"
+msgstr "Disposição da página"
+
+#: crates/lectern-gtk/src/reading/popover.rs:854
+msgid "Two Columns needs a wider window."
+msgstr "Duas colunas pedem uma janela mais larga."
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:214
+msgid "Made for long reading on screens"
+msgstr "Feita para leituras longas em telas"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:215
+msgid "A sturdy text serif with optical sizes"
+msgstr "Serifada firme, com desenho próprio para cada tamanho"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:216
+msgid "An editorial serif, made for news"
+msgstr "Serifada editorial, feita para notícias"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:217
+msgid "A wide, robust book face"
+msgstr "Letra de livro, larga e robusta"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:218
+msgid "Distinct letters, made for low vision"
+msgstr "Letras bem distintas, feitas para baixa visão"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:219
+msgid "A neutral sans made for screens"
+msgstr "Sem serifa neutra, feita para telas"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:220
+msgid "Letter shapes made to be read with ease"
+msgstr "Formas de letra feitas para ler com facilidade"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:242
+msgid "Not installed on this computer"
+msgstr "Não instalada neste computador"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:245
+msgid "From your system"
+msgstr "Do seu sistema"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:246
+msgid "Installed on this computer"
+msgstr "Instalada neste computador"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:252
+msgid "Missing file"
+msgstr "Arquivo ausente"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:253
+#, rust-format
+msgid "Missing file, {}"
+msgstr "Arquivo ausente, {}"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:256
+msgid "From a file"
+msgstr "De um arquivo"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:257
+#, rust-format
+msgid "From a file, {}"
+msgstr "De um arquivo, {}"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:304
+msgid "Follows the text font"
+msgstr "Segue a fonte do texto"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:313
+#: crates/lectern-gtk/src/reading/font_actions.rs:336
+#, rust-format
+msgid "{}, from your settings"
+msgstr "{}, das suas configurações"
+
+#. / The words of the button that removes a font, and its name for the screen
+#. / reader: "Remove Noto Serif".
+#: crates/lectern-gtk/src/reading/font_actions.rs:394
+#, rust-format
+msgid "Remove {}"
+msgstr "Remover {}"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:989
+msgid "Choose an Installed Font"
+msgstr "Escolher uma fonte instalada"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:1008
+msgid "Font Files"
+msgstr "Arquivos de fonte"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:1022
+msgid "Import a Font File"
+msgstr "Importar um arquivo de fonte"
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:1068
+msgid ""
+"That file is not a font Lectern can use. Choose a TTF, OTF or WOFF2 file."
+msgstr ""
+"Esse arquivo não é uma fonte que o Lectern possa usar. Escolha um arquivo "
+"TTF, OTF ou WOFF2."
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:1070
+msgid "That font file is too large to import."
+msgstr "Esse arquivo de fonte é grande demais para importar."
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:1071
+#: crates/lectern-gtk/src/reading/font_actions.rs:1082
+msgid "That font is already in the list."
+msgstr "Essa fonte já está na lista."
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:1073
+msgid "The file could not be copied. Check the file and the room on the disk."
+msgstr ""
+"Não foi possível copiar o arquivo. Verifique o arquivo e o espaço no disco."
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:1075
+msgid "Lectern could not import the font."
+msgstr "O Lectern não conseguiu importar a fonte."
+
+#: crates/lectern-gtk/src/reading/font_actions.rs:1083
+msgid "Lectern could not add the font."
+msgstr "O Lectern não conseguiu adicionar a fonte."
+
+#. / What a choice that the core refused says.
+#: crates/lectern-gtk/src/reading/font_actions.rs:1089
+msgid "Lectern could not change the font."
+msgstr "O Lectern não conseguiu trocar a fonte."
+
+#. / What a removal that did not go through says.
+#: crates/lectern-gtk/src/reading/font_actions.rs:1094
+msgid "Lectern could not remove the font."
+msgstr "O Lectern não conseguiu remover a fonte."
+
+#. / What Undo of a removal that did not go through says.
+#: crates/lectern-gtk/src/reading/font_actions.rs:1099
+msgid "Lectern could not bring the font back."
+msgstr "O Lectern não conseguiu trazer a fonte de volta."
+
+#. / What a list says when it could not read the fonts.
+#: crates/lectern-gtk/src/reading/font_actions.rs:1104
+msgid "The fonts could not be read."
+msgstr "Não foi possível ler as fontes."
+
+#. / The toast of a removed font: it names the font, so that Undo is never about
+#. / another one.
+#: crates/lectern-gtk/src/reading/font_actions.rs:1117
+#, rust-format
+msgid "“{}” removed"
+msgstr "“{}” removida"
+
+#. / The toast of a font that is in the settings and is gone: the reader shows
+#. / Literata and says so (`reader.md`, "Reading settings").
+#: crates/lectern-gtk/src/reading/font_actions.rs:1123
+#, rust-format
+msgid "“{}” is missing; showing Literata"
+msgstr "“{}” está ausente; mostrando Literata"
+
+#. / The label of the button of the toast of a missing font.
+#: crates/lectern-gtk/src/reading/font_actions.rs:1128
+msgid "Choose Font…"
+msgstr "Escolher fonte…"
+
+#: crates/lectern-gtk/src/webview/view.rs:585
+msgid "The Reader Did Not Start"
+msgstr "O leitor não iniciou"
+
+#: crates/lectern-gtk/src/webview/view.rs:587
+msgid ""
+"A protection that keeps articles from reaching the internet could not be set "
+"up, so no article was opened."
+msgstr ""
+"Uma proteção que impede os artigos de acessar a internet não pôde ser "
+"ativada, por isso nenhum artigo foi aberto."
+
+#: crates/lectern-gtk/src/webview/view.rs:591
+#: crates/lectern-gtk/src/webview/view.rs:604
+msgid "The Reader Stopped"
+msgstr "O leitor parou"
+
+#: crates/lectern-gtk/src/webview/view.rs:593
+msgid ""
+"The page that shows the article stopped working again, so it was not shown."
+msgstr ""
+"A página que mostra o artigo parou de funcionar de novo, por isso ele não "
+"foi mostrado."
+
+#: crates/lectern-gtk/src/webview/view.rs:598
+msgid "The Reader Could Not Start"
+msgstr "O leitor não conseguiu iniciar"
+
+#: crates/lectern-gtk/src/webview/view.rs:600
+msgid ""
+"A part of the page that shows articles did not load. Try again, and if it "
+"goes on, restart the app."
+msgstr ""
+"Uma parte da página que mostra os artigos não carregou. Tente de novo e, se "
+"continuar assim, reinicie o aplicativo."
+
+#: crates/lectern-gtk/src/webview/view.rs:606
+msgid ""
+"The page that shows the article sent too many messages, so it was ended."
+msgstr ""
+"A página que mostra o artigo enviou mensagens demais, por isso foi encerrada."
+
+#: crates/lectern-gtk/src/webview/view.rs:870
+msgid "Article"
+msgstr "Artigo"
 
 #: crates/lectern-gtk/src/save/mod.rs:144
 #: crates/lectern-gtk/src/save/mod.rs:376
@@ -1529,7 +2168,7 @@ msgstr "Seções"
 msgid "Style"
 msgstr "Estilo"
 
-#: crates/lectern-gtk/src/window/mod.rs:1223
+#: crates/lectern-gtk/src/window/mod.rs:1302
 msgid "Show"
 msgstr "Mostrar"
 
@@ -1594,9 +2233,6 @@ msgstr "Estilo escuro"
 #~ msgid "Main window"
 #~ msgstr "Janela principal"
 
-#~ msgid "Dark mode"
-#~ msgstr "Modo escuro"
-
 #~ msgid "Filtered view"
 #~ msgstr "Visualização filtrada"
 
@@ -1608,9 +2244,6 @@ msgstr "Estilo escuro"
 
 #~ msgid "That is not ready yet."
 #~ msgstr "Isso ainda não está pronto."
-
-#~ msgid "Reading Settings"
-#~ msgstr "Ajustes de leitura"
 
 #~ msgid "Export Annotations…"
 #~ msgstr "Exportar anotações…"

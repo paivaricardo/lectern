@@ -75,6 +75,10 @@ pub mod resources;
 #[cfg(test)]
 pub mod scripted;
 #[cfg(test)]
+pub mod scripted_reader;
+#[cfg(test)]
+mod scripted_reader_tests;
+#[cfg(test)]
 mod scripted_tests;
 pub mod widget_inspection;
 #[cfg(test)]

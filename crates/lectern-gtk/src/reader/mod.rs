@@ -7,17 +7,25 @@
 //! text that the bridge draws. In a narrow window the item's actions are in a
 //! bar at the bottom.
 //!
-//! Stage 4 replaces the bridge with the definitive reader; this pane, its
-//! header and its messages stay.
+//! The text is the portable reader of Stage 4 (TAR-101): the secure
+//! [`ReaderView`] of `webview::`, filled once, in the place where the old
+//! bridge was. The old bridge, the sheet that held the head and the sums that
+//! gave the head back (`head`, `sheet`, `place`) stay in the tree with no use:
+//! TAR-102 removes them all at once.
 //!
-//! - [`head`]: the site, the title and the byline, which scroll with the text.
-//! - [`sheet`]: where the head goes, in the bridge's scrolled area, and what
-//!   that costs (the bridge counts it as text).
-//! - [`place`]: the sums that give the head back, so that the place that goes
-//!   to the core and to Instapaper is the text's.
+//! - [`head`], [`sheet`] and [`place`]: the old head of the article, its sheet and the
+//!   sums of the old bridge. Nothing uses them any more (TAR-102 removes them);
+//!   the head is part of the page now, written by the core.
+//! - [`article`]: what the new page does: the style, the opening, the progress,
+//!   the keys.
 //! - [`phone`]: what to do when another device reads further.
 //! - [`line`]: the words under the title.
 //! - [`states`]: the pages that have no article to draw.
+//! - [`column`]: what the column lends to the modules of Stage 4 that hang
+//!   from it, which it calls with an `attach` each (the selection bar, Look
+//!   Up, the find bar, the reading settings, the progress line, the page-turn
+//!   buttons, fullscreen and Zen mode). They add their own widgets and never
+//!   edit this file.
 //!
 //! # Opening
 //!
@@ -29,29 +37,42 @@
 //!
 //! # Progress
 //!
-//! The bridge says where the person is, and the reader writes it to the core.
-//! A failure to write interrupts nothing: it is a line in the log, with no
-//! title in it, and the next write tries again. The core's own change events
-//! tell what another device did; see [`phone`].
+//! The page says where the person is (`relocate`), and the core's
+//! `ReadingSession` decides what is saved and when (`article.rs`). A failure to
+//! write interrupts nothing: it is a line in the log, with no title in it. The
+//! core's own change events tell what another device did; see [`phone`].
 
+mod article;
+mod column;
+#[allow(dead_code, reason = "the old head of the article: TAR-102 removes it")]
 mod head;
 mod line;
 mod phone;
+#[allow(dead_code, reason = "the sums of the old bridge: TAR-102 removes them")]
 mod place;
+mod progress;
+#[allow(dead_code, reason = "the sheet of the old bridge: TAR-102 removes it")]
 mod sheet;
+pub mod state;
 mod states;
+mod turn_buttons;
+
+pub use column::Column;
+use state::State;
 
 use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gettextrs::gettext;
 use lectern_core::facade::events::{Articles, Came};
-use lectern_core::facade::input::Fraction;
 use lectern_core::facade::row::{ArticleText, Row};
 use lectern_core::facade::state::Network;
 use lectern_core::facade::{Event, FacadeError};
 use lectern_core::library::types::Content as Text;
 use lectern_core::library::LibraryError;
+use lectern_core::reader::page::Page;
+use lectern_core::reader::progress::ReadingPlace;
 use relm4::{
     adw, gtk, Component, ComponentController, ComponentParts, ComponentSender, Controller,
     SimpleComponent,
@@ -62,14 +83,13 @@ use gtk::prelude::*;
 use crate::actions::catalog::Id;
 use crate::actions::more::{self, MoreActions};
 use crate::actions::{self, ItemActions};
-use crate::article::bridge::{self, Bridge};
 use crate::contract::{Area, ItemId, Layout, OpenItem, Services};
 use crate::core::latest::{Latest, Ticket};
 use crate::core::{ask, listen, words};
 use crate::status::announce;
+use crate::webview::view::{self as page_view, ReaderView, ViewHandle};
 
-use phone::{Phone, Verdict};
-use sheet::Sheet;
+use phone::Phone;
 use states::{Press, States};
 
 /// How long opening an article may take before the page says that it is
@@ -80,12 +100,24 @@ const PATIENCE: Duration = Duration::from_millis(300);
 /// screen reader is told its title: J and K through ten articles name the last.
 const ANNOUNCE_AFTER: Duration = Duration::from_millis(700);
 
-/// How many articles' sheets are remembered.
-const SHEETS_KEPT: usize = 8;
-
 thread_local! {
     static WAIT: Cell<Duration> = const { Cell::new(PATIENCE) };
-    static ANNOUNCE: Cell<Duration> = const { Cell::new(ANNOUNCE_AFTER) };
+}
+
+/// An announcement that is due.
+#[cfg(test)]
+type Due = Box<dyn FnOnce()>;
+
+#[cfg(test)]
+thread_local! {
+    /// The announcements that are due, when a test holds them: they wait here
+    /// for the test to let them come, once the articles have changed places,
+    /// and not for a time that a slow machine can overrun.
+    static DUE: std::cell::RefCell<Option<Vec<Due>>> = const { std::cell::RefCell::new(None) };
+
+    /// How long the last announcement that was asked for was told to wait,
+    /// whether a test holds the announcements or not.
+    static ANNOUNCED_AFTER: Cell<Option<Duration>> = const { Cell::new(None) };
 }
 
 /// The reader pane.
@@ -109,46 +141,60 @@ pub struct Reader {
     /// Whether the network is there: the page of an article that is not here
     /// yet asks again when it comes back.
     online: bool,
-    /// The article that the bridge holds (and the head is for).
+    /// The article that the page holds.
     shown: Option<ItemId>,
-    /// The sizes of the sheet of the last articles that left, newest last. The
-    /// bridge says the position of an article as it goes, and the sheet is
-    /// another one by the time the reader hears it.
-    sheets: Vec<(ItemId, place::Sheet)>,
     phone: Phone,
     /// The place that the band on top of the text offers.
     banner: Option<f64>,
-    /// The positions that could not be written, to try again: the last one of
-    /// each article. A deleted article refuses the place it was left at, and
-    /// Undo brings it back.
-    unsaved: Vec<Saved>,
-    /// The positions that the core is writing now.
-    writing: Vec<Saved>,
-    /// The serial of the last write sent, and of the last that the core
-    /// acknowledged for each of the last articles.
-    sent: u64,
-    acknowledged: Vec<(ItemId, u64)>,
+    /// What the page said, for the tests that wait in vain.
+    #[cfg(test)]
+    trace: Vec<String>,
+    /// The commands that went to the page, in order, by name.
+    #[cfg(test)]
+    order: Vec<&'static str>,
+    /// The style the page has, and what asked for it last.
+    style: article::Style,
+    /// Only the last settings that were read are sent.
+    styled: Latest,
+    /// The progress of the article on the page, with its session.
+    reading: Option<article::Reading>,
+    /// How many articles were opened, to tell an answer of the article that
+    /// left from one of the article that is here.
+    openings: u64,
     /// The announcement of the article on the page: one that is replaced before
     /// it is due (J, J, J) is never made.
     heard: Latest,
     /// What that announcement says.
     words: String,
-    sheet: Option<Sheet>,
     /// The body of the page, which keeps the keyboard while one page changes
     /// for another.
     body: gtk::Overlay,
     actions: Controller<ItemActions>,
     more: Controller<MoreActions>,
-    bridge: Controller<Bridge>,
+    /// The page of the article: made once, it never loads again, whatever the
+    /// window does.
+    view: Controller<ReaderView>,
+    /// The fonts of the reading settings, to say once that the one that the person
+    /// chose is gone.
+    fonts: Option<Rc<crate::reading::font_actions::Fonts>>,
+    /// What the modules of Stage 4 hear of the article that is open: this
+    /// pane keeps it up to date after every message.
+    state: Rc<State>,
 }
 
 /// What it takes to start it.
-#[derive(Debug)]
 pub struct Init {
     /// The area, for the icon of the quiet empty state.
     pub area: Area,
     pub services: Services,
+    /// What the page needs when it is not the app's own: the tests give their
+    /// resolver and their folder. `None` is the core's door and a folder of the
+    /// instance's own.
+    pub view: Option<ViewInit>,
 }
+
+/// What a test gives the page (see [`Init::view`]).
+pub type ViewInit = page_view::Init;
 
 /// What the page shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -178,21 +224,11 @@ struct Opening {
     text: Option<Result<ArticleText, FacadeError>>,
     /// The patience ran out: the page says that it is downloading.
     waited: bool,
-    /// The place that this window wrote for the article, when the core may have
-    /// answered the row before it.
-    written: Option<f64>,
-}
-
-/// A position that was written, or that was to be.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Saved {
-    item: ItemId,
-    place: Fraction,
-    seen: Fraction,
-    /// The order in which the writes were sent: their answers come in any
-    /// order, and a failure of an old one is no reason to write it again over a
-    /// newer one.
-    serial: u64,
+    /// The page of the article and the place it was left at, asked for when
+    /// the text is here.
+    page: Option<Result<lectern_core::reader::page::Page, FacadeError>>,
+    stored: Option<Result<Option<ReadingPlace>, FacadeError>>,
+    asked_page: bool,
 }
 
 /// What it is told.
@@ -220,8 +256,8 @@ pub enum Input {
     /// An action of the More Actions menu: it stays in the header when the
     /// window is narrow.
     More(more::Input),
-    /// The bridge spoke (the reader's own wiring).
-    Bridge(bridge::Output),
+    /// The page spoke (the reader's own wiring).
+    View(page_view::Output),
     // What follows is the reader's own wiring: nobody outside sends it.
     /// The core's row of the article being opened.
     Row(Ticket, Box<Result<Row, FacadeError>>),
@@ -233,11 +269,6 @@ pub enum Input {
     Core(Event),
     /// The row, asked for again after a change.
     Refreshed(Ticket, ItemId, Box<Result<Row, FacadeError>>),
-    /// The person did something to the article: scrolled, pressed a key,
-    /// clicked.
-    Touched,
-    /// The text moved.
-    Scrolled,
     /// Go There, on the band.
     GoThere,
     /// Close, on the band.
@@ -248,8 +279,36 @@ pub enum Input {
     Redownloaded(ItemId, Result<(), FacadeError>),
     /// Try Again, on the page of a text that could not be read.
     TryAgain,
-    /// The core's answer to a position that was written.
-    Recorded(Saved, Result<(), FacadeError>),
+    /// The page of the article, and where the person was in it (the reader's
+    /// own wiring).
+    Page(
+        Ticket,
+        Box<Result<lectern_core::reader::page::Page, FacadeError>>,
+    ),
+    /// The page asked for again after the pictures came: for the opening.
+    PageAgain(
+        u64,
+        Box<Result<lectern_core::reader::page::Page, FacadeError>>,
+    ),
+    Stored(Ticket, Box<Result<Option<ReadingPlace>, FacadeError>>),
+    /// What the core says of the settings: the style to send.
+    Styled(Ticket, Box<article::Asked>),
+    /// The colours of the system changed: the style again.
+    Restyle,
+    /// What the core said of a save of the progress of an opening.
+    Saved(article::Saved),
+    /// The place that the library holds for an opening, read after an answer.
+    Kept(
+        u64,
+        article::Why,
+        Box<Result<Option<ReadingPlace>, FacadeError>>,
+    ),
+    /// The clock of the session of an opening ran to what it waited for.
+    Tick(u64),
+    /// The window is the one in use, or is not.
+    Active(bool),
+    /// A module set the words of the place in the state: the subtitle follows.
+    Said,
     /// The list says whether it is empty: the quiet page then says less.
     ListEmpty(bool),
     /// The article has been on the page for long enough to be named to the
@@ -261,7 +320,8 @@ pub enum Input {
 #[derive(Debug)]
 pub enum Output {
     /// A link of the text was pressed: the actions open it in the browser,
-    /// after the check of the address.
+    /// after the check of the address. The view opens a link of the page itself
+    /// now, once: nobody makes this any more (TAR-102 removes it).
     Link(String),
     /// The actions screen spoke.
     Actions(actions::Output),
@@ -269,6 +329,14 @@ pub enum Output {
     /// window names the reader's page with it, so that the Back button of the
     /// narrow arrangement and a screen reader say which article it is.
     Titled(String),
+}
+
+impl Reader {
+    /// What the modules of Stage 4 hear of the article that is open: the
+    /// window lends it to the ones that hang from it (`window::frame::Frame`).
+    pub(crate) fn state(&self) -> Rc<State> {
+        Rc::clone(&self.state)
+    }
 }
 
 #[cfg(test)]
@@ -282,14 +350,14 @@ impl Reader {
 /// What the tests of the window ask of the page.
 #[cfg(test)]
 impl Reader {
-    /// The article that the bridge holds.
+    /// The article that the page holds.
     pub(crate) fn shown(&self) -> Option<ItemId> {
         self.shown
     }
 
-    /// Where the view is, as a share of the text.
+    /// Where the view is, as a share of the text, as the page last said it.
     pub(crate) fn place(&self) -> Option<f64> {
-        self.sheet.as_ref().and_then(Sheet::place)
+        self.reading.as_ref().and_then(article::Reading::at)
     }
 
     /// Whether the person has touched the article since it opened.
@@ -297,24 +365,95 @@ impl Reader {
         self.phone.is_touched()
     }
 
-    /// The scrolled area of the text.
-    pub(crate) fn scroller(&self) -> gtk::ScrolledWindow {
-        self.bridge.widget().clone()
-    }
-
     /// Whether the item buttons are on show.
     pub(crate) fn buttons_show(&self) -> bool {
         self.actions.widget().is_visible()
     }
 
-    /// The person scrolls to the share `fraction` of the text.
-    pub(crate) fn read_to(&self, fraction: f64) {
-        let Some(sheet) = self.sheet.as_ref().and_then(Sheet::measure) else {
-            return;
-        };
-        let adjustment = self.scroller().vadjustment();
-        let end = adjustment.upper() - adjustment.page_size();
-        adjustment.set_value((sheet.in_sheet(fraction) * sheet.upper).min(end));
+    /// Where the page would open if it were asked for again now.
+    pub(crate) fn reopen_place(&self) -> Option<f64> {
+        self.reading
+            .as_ref()
+            .and_then(article::Reading::reopen_place)
+    }
+
+    /// Whether the session of the open article has something to wait for on the
+    /// clock: a finish that is being counted, or a place that waits its turn.
+    /// Not while the clock is stopped (nobody sees the article).
+    pub(crate) fn counting(&self) -> bool {
+        self.reading
+            .as_ref()
+            .is_some_and(|reading| reading.session().deadline().is_some())
+    }
+
+    /// The `WebView` of the page, for the tests that ask the page something.
+    pub(crate) fn view_web(&self) -> Option<webkit6::WebView> {
+        self.view.model().web_view()
+    }
+
+    /// What the reader holds, for a test that waits in vain.
+    pub(crate) fn debug_state(&self) -> String {
+        format!(
+            "content {}, opening {}, style known {}, reading {}, shown {:?}",
+            match &self.content {
+                Content::Failed(sentence) => format!("Failed({sentence})"),
+                other => format!("{:?}", std::mem::discriminant(other)),
+            },
+            self.opening.as_ref().map_or_else(
+                || "none".to_owned(),
+                |o| format!(
+                    "row {} text {} page {} stored {} asked {}",
+                    o.row.is_some(),
+                    o.text.is_some(),
+                    o.page.is_some(),
+                    o.stored.is_some(),
+                    o.asked_page
+                )
+            ),
+            self.style.known(),
+            self.reading.is_some(),
+            self.shown
+        ) + &format!(", trace {:?}", self.trace)
+    }
+
+    /// The commands that went to the page, in order, by name.
+    pub(crate) fn order(&self) -> Vec<String> {
+        self.order.iter().map(|word| (*word).to_owned()).collect()
+    }
+
+    /// The size of the text that the page was told, in pixels as the sheet writes it.
+    pub(crate) fn font_size(&self) -> Option<String> {
+        self.style.font_size()
+    }
+
+    /// What the page was told of its style.
+    pub(crate) fn style_attrs(&self) -> Option<lectern_core::reader::style::PageAttrs> {
+        self.style.attrs()
+    }
+
+    /// The person reads down to `place`: what the page says after a gesture.
+    pub(crate) fn read_message(visit: u64, place: f64) -> Input {
+        Input::View(page_view::Output::Message(
+            lectern_core::reader::protocol::Message::Relocate {
+                visit,
+                place,
+                seen: place,
+                page: None,
+                end_in_view: place >= 0.99,
+                moved: true,
+                columns: 1,
+            },
+        ))
+    }
+
+    /// The person reads down to `place` in the article that is on the page now.
+    pub(crate) fn reads_to(&self, place: f64) -> Input {
+        Self::read_message(self.view_handle().visit(), place)
+    }
+
+    /// The page of the article, as the window holds it.
+    pub(crate) fn view_handle(&self) -> ViewHandle {
+        self.view.model().handle()
     }
 }
 
@@ -359,14 +498,12 @@ impl SimpleComponent for Reader {
                 services: init.services.clone(),
             })
             .detach();
-        let bridge = Bridge::builder()
-            .launch(bridge::Init {
-                services: init.services.clone(),
-            })
-            .forward(sender.input_sender(), Input::Bridge);
-        let scroller = bridge.widget().clone();
-        let sheet = Sheet::around(&scroller);
-        watch_the_person(&scroller, &sender);
+        let view = ReaderView::builder()
+            .launch(
+                init.view
+                    .unwrap_or_else(|| article::own_view(&init.services.core)),
+            )
+            .forward(sender.input_sender(), Input::View);
 
         let states = States::new({
             let input = sender.input_sender().clone();
@@ -399,15 +536,20 @@ impl SimpleComponent for Reader {
         // tests, and its way into the article, know the content as an overlay.
         let body = gtk::Overlay::new();
         body.set_child(Some(&states.page));
-        body.add_overlay(bridge.widget());
+        body.add_overlay(view.widget());
+        view.widget().set_visible(false);
         root.add_top_bar(&header);
         root.add_top_bar(&banner);
         root.set_content(Some(&body));
         root.add_bottom_bar(&bottom);
         root.set_reveal_bottom_bars(false);
 
+        // The modules of Stage 4 hang from the column, each by its own hook.
+        let state = hang_the_modules(&root, &header, &bar, &body, &init.services, &sender);
+        state.set_view(Some(view.model().handle()));
+
         let online = init.services.core.status().network == Network::Online;
-        let model = Self {
+        let mut model = Self {
             area: init.area,
             item: None,
             content: Content::Nothing,
@@ -420,21 +562,26 @@ impl SimpleComponent for Reader {
             row: None,
             online,
             shown: None,
-            sheets: Vec::new(),
             phone: Phone::default(),
             banner: None,
-            unsaved: Vec::new(),
-            writing: Vec::new(),
-            sent: 0,
-            acknowledged: Vec::new(),
+            #[cfg(test)]
+            trace: Vec::new(),
+            #[cfg(test)]
+            order: Vec::new(),
+            style: article::Style::default(),
+            styled: Latest::default(),
+            reading: None,
+            openings: 0,
             heard: Latest::default(),
             words: String::new(),
-            sheet,
             body,
             actions,
             more,
-            bridge,
+            view,
+            fonts: None,
+            state,
         };
+        model.start(&sender);
         let widgets = Widgets {
             root: root.clone(),
             title,
@@ -449,8 +596,10 @@ impl SimpleComponent for Reader {
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         let page = std::mem::discriminant(&self.content);
         self.handle(message, &sender);
+        self.state.set_article(self.item);
+        self.state.set_layout(self.layout);
         if std::mem::discriminant(&self.content) != page {
-            park(&self.body);
+            park(&self.body, self.state.view());
         }
     }
 
@@ -460,10 +609,9 @@ impl SimpleComponent for Reader {
         widgets
             .states
             .show(&self.content, self.area, self.list_is_empty);
-        widgets
-            .states
-            .page
-            .set_visible(!matches!(self.content, Content::Article(_)));
+        let article = matches!(self.content, Content::Article(_));
+        widgets.states.page.set_visible(!article);
+        self.view.widget().set_visible(article);
         // The band goes with the keyboard in it (Go There, Close): it goes to the
         // article, or the toolkit would give it to a label of the text, where
         // the arrows do not scroll.
@@ -490,7 +638,7 @@ impl SimpleComponent for Reader {
             if let Some(parent) = actions.parent().and_downcast::<gtk::Box>() {
                 parent.remove(actions);
             }
-            home.append(actions);
+            home.prepend(actions);
         }
         actions.set_homogeneous(narrow);
         actions.set_hexpand(narrow);
@@ -498,6 +646,39 @@ impl SimpleComponent for Reader {
         self.more.widget().set_visible(open);
         widgets.root.set_reveal_bottom_bars(narrow && open);
     }
+}
+
+/// Makes the state of the modules, hangs them from the column, and has the pane
+/// told when a module sets the words of the place.
+fn hang_the_modules(
+    root: &adw::ToolbarView,
+    header: &adw::HeaderBar,
+    bottom: &gtk::Box,
+    body: &gtk::Overlay,
+    services: &Services,
+    sender: &ComponentSender<Reader>,
+) -> Rc<State> {
+    let state = State::new();
+    column::hang(&Column {
+        root,
+        header,
+        bottom,
+        body,
+        services,
+        state: &state,
+    });
+    // The words of the place are the subtitle's: the page is told when they
+    // change, and not of what it sets itself.
+    let seen = std::cell::RefCell::new(None::<String>);
+    let input = sender.input_sender().clone();
+    state.subscribe(move |state| {
+        let place = state.data().place;
+        if *seen.borrow() != place {
+            seen.replace(place);
+            let _ = input.send(Input::Said);
+        }
+    });
+    state
 }
 
 /// The first scrolled area on screen under `widget`: where the keyboard goes
@@ -527,7 +708,7 @@ pub(crate) fn scroller_of(widget: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
 /// stays, and when the new page is on screen it goes to that page's scrolled
 /// area (the window gives it to the same one when it moves to the article).
 /// Where the person put it, in between, it stays.
-fn park(body: &gtk::Overlay) {
+fn park(body: &gtk::Overlay, view: Option<ViewHandle>) {
     let Some(root) = body.root() else {
         return;
     };
@@ -542,7 +723,7 @@ fn park(body: &gtk::Overlay) {
     // Tab, and the window's own way into the pane finds the scrolled area.
     body.set_focusable(true);
     root.set_focus(Some(body));
-    hand_over(body, HAND_OVER_TRIES);
+    hand_over(body, view, HAND_OVER_TRIES);
 }
 
 /// How many times, a fiftieth of a second apart, the new page is looked for
@@ -551,7 +732,7 @@ fn park(body: &gtk::Overlay) {
 const HAND_OVER_TRIES: u32 = 250;
 
 /// Gives the keyboard, from the body, to the scrolled area that is on screen.
-fn hand_over(body: &gtk::Overlay, tries: u32) {
+fn hand_over(body: &gtk::Overlay, view: Option<ViewHandle>, tries: u32) {
     let body = body.clone();
     gtk::glib::idle_add_local_full(gtk::glib::Priority::LOW, move || {
         // The window's own word, not `has_focus`: that one is false while the
@@ -565,12 +746,18 @@ fn hand_over(body: &gtk::Overlay, tries: u32) {
             body.set_focusable(false);
             return gtk::glib::ControlFlow::Break;
         }
+        // The page of the article, when it is on screen, takes the keyboard.
+        if let Some(view) = view.as_ref().filter(|view| view.widget().is_mapped()) {
+            view.focus();
+            body.set_focusable(false);
+            return gtk::glib::ControlFlow::Break;
+        }
         match scroller_of(body.upcast_ref()) {
             Some(scroller) if scroller.grab_focus() => body.set_focusable(false),
             _ if tries > 0 => {
-                let body = body.clone();
+                let (body, view) = (body.clone(), view.clone());
                 gtk::glib::timeout_add_local_once(Duration::from_millis(20), move || {
-                    hand_over(&body, tries - 1);
+                    hand_over(&body, view, tries - 1);
                 });
             }
             _ => {}
@@ -623,72 +810,6 @@ fn banner(sender: &ComponentSender<Reader>) -> gtk::Revealer {
         .build()
 }
 
-/// Tells the reader that the person touches the article: the wheel, the touch,
-/// a click or a key that moves through the text. What the reader itself does
-/// to the view is not this, and nothing here claims the event.
-fn watch_the_person(scroller: &gtk::ScrolledWindow, sender: &ComponentSender<Reader>) {
-    let scroll = gtk::EventControllerScroll::new(
-        gtk::EventControllerScrollFlags::BOTH_AXES | gtk::EventControllerScrollFlags::KINETIC,
-    );
-    scroll.set_propagation_phase(gtk::PropagationPhase::Capture);
-    scroll.connect_scroll({
-        let input = sender.input_sender().clone();
-        move |_, _, _| {
-            let _ = input.send(Input::Touched);
-            gtk::glib::Propagation::Proceed
-        }
-    });
-    scroller.add_controller(scroll);
-
-    let press = gtk::GestureClick::new();
-    press.set_button(0);
-    press.set_propagation_phase(gtk::PropagationPhase::Capture);
-    press.connect_pressed({
-        let input = sender.input_sender().clone();
-        move |_, _, _, _| {
-            let _ = input.send(Input::Touched);
-        }
-    });
-    scroller.add_controller(press);
-
-    let keys = gtk::EventControllerKey::new();
-    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-    keys.connect_key_pressed({
-        let input = sender.input_sender().clone();
-        move |_, key, _, _| {
-            use gtk::gdk::Key;
-            if matches!(
-                key,
-                Key::Up
-                    | Key::Down
-                    | Key::Page_Up
-                    | Key::Page_Down
-                    | Key::Home
-                    | Key::End
-                    | Key::space
-                    | Key::KP_Up
-                    | Key::KP_Down
-                    | Key::KP_Page_Up
-                    | Key::KP_Page_Down
-                    // From link to link: the view follows.
-                    | Key::Tab
-                    | Key::ISO_Left_Tab
-            ) {
-                let _ = input.send(Input::Touched);
-            }
-            gtk::glib::Propagation::Proceed
-        }
-    });
-    scroller.add_controller(keys);
-
-    scroller.vadjustment().connect_value_changed({
-        let input = sender.input_sender().clone();
-        move |_| {
-            let _ = input.send(Input::Scrolled);
-        }
-    });
-}
-
 impl Reader {
     // --- What the header says ---
 
@@ -699,9 +820,15 @@ impl Reader {
         }
     }
 
+    /// The words under the title: the place's, when a module has set them
+    /// ("Page 2 of 6"), else the reader's own.
     fn subtitle(&self) -> String {
         match (&self.item, &self.row) {
-            (Some(_), Some(row)) => line::under_the_title(row),
+            (Some(_), Some(row)) => self
+                .state
+                .data()
+                .place
+                .unwrap_or_else(|| line::under_the_title(row)),
             _ => String::new(),
         }
     }
@@ -749,13 +876,9 @@ impl Reader {
             row: None,
             text: None,
             waited: false,
-            written: self
-                .writing
-                .iter()
-                .rev()
-                .chain(&self.unsaved)
-                .find(|saved| saved.item == open.id)
-                .map(|saved| saved.place.get()),
+            page: None,
+            stored: None,
+            asked_page: false,
         });
         let core = &self.services.core;
         let (row, text) = (core.item(open.id), core.text(open.id));
@@ -786,17 +909,37 @@ impl Reader {
             return;
         };
         if opening.row.is_some() && opening.text.is_some() {
+            // A text that is here is shown by its page: it is asked for, with
+            // the place the person left it at, and the style must be known
+            // (it is sent before the first article).
+            let readable = matches!(opening.row, Some(Ok(_)))
+                && matches!(opening.text, Some(Ok(ArticleText::Ready(_))));
+            if readable {
+                if !opening.asked_page {
+                    self.ask_page(sender);
+                }
+                let Some(opening) = self.opening.as_ref() else {
+                    return;
+                };
+                if opening.page.is_none() || opening.stored.is_none() || !self.style.known() {
+                    return;
+                }
+            }
             if let Some(Opening {
                 row: Some(row),
                 text: Some(text),
-                written,
+                page,
+                stored,
                 ..
             }) = self.opening.take()
             {
-                self.arrived(row, text, written, sender);
+                self.arrived(row, text, page, stored, sender);
             }
             return;
         }
+        let Some(opening) = self.opening.as_mut() else {
+            return;
+        };
         if opening.waited {
             let row = opening
                 .row
@@ -820,7 +963,8 @@ impl Reader {
         &mut self,
         row: Result<Row, FacadeError>,
         text: Result<ArticleText, FacadeError>,
-        written: Option<f64>,
+        page: Option<Result<Page, FacadeError>>,
+        stored: Option<Result<Option<ReadingPlace>, FacadeError>>,
         sender: &ComponentSender<Self>,
     ) {
         let row = match row {
@@ -840,7 +984,20 @@ impl Reader {
             }
         };
         match text {
-            Ok(ArticleText::Ready(text)) => self.present(row, text, written, sender),
+            Ok(ArticleText::Ready(text)) => match page {
+                Some(Ok(page)) => {
+                    // A place that cannot be read is no reason not to read.
+                    let stored = stored.and_then(Result::ok).flatten();
+                    self.present(row, text, &page, stored, sender);
+                }
+                Some(Err(error)) => {
+                    tracing::warn!(?error, "the page of the article could not be made");
+                    #[cfg(test)]
+                    self.trace.push(format!("page error {error:?}"));
+                    self.settle(Content::Failed(words::sentence(&error)), Some(row));
+                }
+                None => {}
+            },
             Ok(ArticleText::NotDownloaded) => self.settle(Content::NotDownloaded, Some(row)),
             Ok(ArticleText::Unavailable) => self.settle(Content::Unavailable, Some(row)),
             Ok(ArticleText::Damaged) => self.settle(Content::Damaged, Some(row)),
@@ -849,49 +1006,41 @@ impl Reader {
         self.titled(sender);
     }
 
-    /// Shows the article: its head, and its text from the place it was left at,
-    /// which is the one that this window wrote if the row is older than it.
+    /// Shows the article: the page opens at the place the person left it at.
     fn present(
         &mut self,
         row: Row,
         text: Box<Text>,
-        written: Option<f64>,
+        page: &Page,
+        stored: Option<ReadingPlace>,
         sender: &ComponentSender<Self>,
     ) {
         let Some(open) = self.item else {
             return;
         };
-        self.retire();
-        let place = written.or(row.item.progress.map(|progress| progress.percentage));
+        self.leave();
         self.banner = None;
+        let place = stored.map(ReadingPlace::place);
         self.phone = Phone::opened_at(place.unwrap_or(0.0));
-        if let Some(sheet) = &self.sheet {
-            sheet.set_head(Some(&head::build(&row, &text)));
-            sheet.set_tail(text.paywalled.then(|| head::paywalled(&row)).as_ref());
-        }
         self.shown = Some(open.id);
-        self.bridge.emit(bridge::Input::Show {
-            item: open.id,
-            document: text.clone(),
-            place,
-        });
-        // The keyboard rests on the scrolled area: what it is called is the
-        // article, and not "scroll pane".
-        self.bridge
-            .widget()
-            .update_property(&[gtk::accessible::Property::Label(&words::title_of(
-                &row.item,
-            ))]);
+        self.warn_if_the_font_is_missing();
+        let header = article::header_of(&row, text.words);
+        let pictures = !text.images.is_empty();
+        self.begin(open.id, stored, page, header, pictures, sender);
         self.announce_soon(open.id, &row, sender);
         self.row = Some(row);
         self.content = Content::Article(text);
-        // The place that the page shows and the core does not have (an article
-        // that was deleted, and Undo brought back) is written now: the person
-        // may read no more of it.
-        if let Some(at) = self.unsaved.iter().position(|old| old.item == open.id) {
-            let old = self.unsaved.remove(at);
-            self.write(old, sender);
-        }
+    }
+
+    /// The notice of the font that is gone, once in a session for each font: the
+    /// reader shows Literata meanwhile.
+    fn warn_if_the_font_is_missing(&mut self) {
+        let services = &self.services;
+        let fonts = self
+            .fonts
+            .get_or_insert_with(|| crate::reading::font_actions::Fonts::of(services))
+            .clone();
+        relm4::spawn_local(async move { fonts.warn_if_missing().await });
     }
 
     /// With the keyboard inside the page (J and K in the article) nothing says
@@ -906,9 +1055,23 @@ impl Reader {
         }
         self.words = words::title_of(&row.item);
         let input = sender.input_sender().clone();
-        gtk::glib::timeout_add_local_once(ANNOUNCE.with(Cell::get), move || {
+        let due = move || {
             let _ = input.send(Input::Announce(ticket, item));
-        });
+        };
+        let delay = ANNOUNCE_AFTER;
+        #[cfg(test)]
+        ANNOUNCED_AFTER.set(Some(delay));
+        #[cfg(test)]
+        let Some(due) = DUE.with_borrow_mut(|held| match held {
+            Some(held) => {
+                held.push(Box::new(due));
+                None
+            }
+            None => Some(due),
+        }) else {
+            return;
+        };
+        gtk::glib::timeout_add_local_once(delay, due);
     }
 
     fn announced(&mut self, ticket: Ticket, item: ItemId) {
@@ -932,43 +1095,16 @@ impl Reader {
             })
     }
 
-    /// A page with no article to draw: what the bridge held is let go, and its
-    /// position, if the person had one, is said first.
+    /// A page with no article to draw: the page that was open is let go, and
+    /// its place, if the person had one, is saved first.
     fn settle(&mut self, content: Content, row: Option<Row>) {
-        self.retire();
+        self.leave();
         self.heard.cancel();
         self.banner = None;
         self.phone = Phone::default();
-        self.bridge.emit(bridge::Input::Clear);
         self.shown = None;
-        if let Some(sheet) = &self.sheet {
-            sheet.set_head(None);
-            sheet.set_tail(None);
-        }
         self.content = content;
         self.row = row;
-    }
-
-    /// The sizes of the sheet that is about to go, for the position that the
-    /// bridge says as it goes.
-    fn retire(&mut self) {
-        let Some((item, sheet)) = self.shown.zip(self.sheet.as_ref().and_then(Sheet::measure))
-        else {
-            return;
-        };
-        self.sheets.retain(|(known, _)| *known != item);
-        self.sheets.push((item, sheet));
-        if self.sheets.len() > SHEETS_KEPT {
-            self.sheets.remove(0);
-        }
-    }
-
-    /// The sheet that this article had when it was last on screen.
-    fn known(&self, item: ItemId) -> Option<place::Sheet> {
-        self.sheets
-            .iter()
-            .find(|(known, _)| *known == item)
-            .map(|(_, sheet)| *sheet)
     }
 
     /// The article was deleted: the page is empty again.
@@ -1020,6 +1156,10 @@ impl Reader {
     // --- What the core says ---
 
     fn on_event(&mut self, event: &Event, sender: &ComponentSender<Self>) {
+        // The settings, the fonts included: one event for each write.
+        if matches!(event, Event::ReaderSettingsChanged) {
+            self.restyle(sender);
+        }
         let Some(open) = self.item else {
             // Nothing is open; but the network still moves.
             if let Event::Status(status) = event {
@@ -1055,6 +1195,10 @@ impl Reader {
                     self.reopen(sender);
                 }
             }
+            Event::Downloaded {
+                item,
+                came: Came::Images,
+            } if *item == open.id => self.images_came(sender),
             Event::Status(status) => {
                 let online = status.network == Network::Online;
                 let back = online && !self.online;
@@ -1116,163 +1260,20 @@ impl Reader {
         }
     }
 
-    /// The core's row of the open article, as it is now: the head and the line
-    /// under the title follow, the text and the place stay, and a place that
-    /// another device got to is for [`Phone`] to judge.
+    /// The core's row of the open article, as it is now: the line under the
+    /// title follows, the text and the place stay, and a place that another
+    /// device got to is for [`Phone`] to judge (`article::Reading::kept`).
     fn on_row(&mut self, row: Row, sender: &ComponentSender<Self>) {
-        let place = row.item.progress.map(|progress| progress.percentage);
-        let head_changed = self
-            .row
-            .as_ref()
-            .is_none_or(|old| head_key(old) != head_key(&row));
         let title_changed = self
             .row
             .as_ref()
             .is_none_or(|old| old.item.title != row.item.title);
-        if let (Content::Article(text), true, Some(sheet)) =
-            (&self.content, head_changed, &self.sheet)
-        {
-            sheet.set_head(Some(&head::build(&row, text)));
-        }
         self.row = Some(row);
         if title_changed {
             self.titled(sender);
         }
-        if let (Some(place), Content::Article(_)) = (place, &self.content) {
-            let now = self.sheet.as_ref().and_then(Sheet::place);
-            match self.phone.heard(place, now) {
-                Verdict::Nothing => {}
-                Verdict::Go(place) => self.go_to(place),
-                Verdict::Offer(place) => self.banner = Some(place),
-            }
-        }
-    }
-
-    // --- Where the person is ---
-
-    /// The text moved: a band that offers a place that the person has now
-    /// reached has nothing left to offer.
-    fn scrolled(&mut self) {
-        if self.banner.is_none() {
-            return;
-        }
-        if let Some(now) = self.sheet.as_ref().and_then(Sheet::place) {
-            if self.phone.passed(now) {
-                self.banner = None;
-            }
-        }
-    }
-
-    /// Takes the view to `place`, a share of the text.
-    fn go_to(&mut self, place: f64) {
-        self.bridge.emit(bridge::Input::Go(place));
-        self.phone.went_to(place);
-    }
-
-    // --- Progress ---
-
-    /// The bridge says where the person is, as shares of the sheet: they go to
-    /// the core as shares of the text.
-    fn record(&mut self, item: ItemId, place: f64, seen: f64, sender: &ComponentSender<Self>) {
-        let measured = if self.shown == Some(item) {
-            self.sheet.as_ref().and_then(Sheet::measure)
-        } else {
-            self.known(item)
-        };
-        if measured.is_none() && self.shown != Some(item) && !(place >= 1.0 && seen >= 1.0) {
-            // An article that left and whose sheet nobody measured: its numbers
-            // are shares of a sheet that is gone, and read by another one they
-            // would be a place that it never had.
-            return;
-        }
-        let (place, seen) = place::in_text(measured, place, seen);
-        let (Some(place), Some(seen)) = (Fraction::new(place), Fraction::new(seen)) else {
-            return;
-        };
-        if self.shown == Some(item) {
-            self.phone.wrote(place.get());
-        }
-        if let Some(opening) = self
-            .opening
-            .as_mut()
-            .filter(|_| self.item.is_some_and(|open| open.id == item))
-        {
-            // Its row may have been read before this is written.
-            opening.written = Some(place.get());
-        }
-        // What could not be written before goes first, if it was for another
-        // article: for this one, what is written now says more.
-        for old in std::mem::take(&mut self.unsaved) {
-            if old.item != item {
-                self.write(old, sender);
-            }
-        }
-        self.sent += 1;
-        let serial = self.sent;
-        self.write(
-            Saved {
-                item,
-                place,
-                seen,
-                serial,
-            },
-            sender,
-        );
-    }
-
-    fn write(&mut self, saved: Saved, sender: &ComponentSender<Self>) {
-        self.writing.push(saved);
-        let task = self
-            .services
-            .core
-            .record_progress(saved.item, saved.place, saved.seen);
-        ask(sender, async move { Input::Recorded(saved, task.await) });
-    }
-
-    /// Progress is kept for later: a failure is no toast and no pause for the
-    /// person, only a line in the log (with no title in it) and the next try.
-    fn recorded(&mut self, saved: Saved, answer: Result<(), FacadeError>) {
-        if let Some(at) = self.writing.iter().position(|writing| *writing == saved) {
-            self.writing.remove(at);
-        }
-        // A newer write of the same article, answered or still on its way, says
-        // more than this one, whatever this one's answer is.
-        let superseded = self
-            .writing
-            .iter()
-            .any(|other| other.item == saved.item && other.serial > saved.serial)
-            || self
-                .acknowledged
-                .iter()
-                .any(|(item, serial)| *item == saved.item && *serial > saved.serial)
-            || self
-                .unsaved
-                .iter()
-                .any(|old| old.item == saved.item && old.serial > saved.serial);
-        match answer {
-            // What failed before stays to be tried: this write was of another
-            // article, or it is the retry of what `record` took out of `unsaved`.
-            Ok(()) => {
-                if !superseded {
-                    self.acknowledged.retain(|(item, _)| *item != saved.item);
-                    self.acknowledged.push((saved.item, saved.serial));
-                    if self.acknowledged.len() > SHEETS_KEPT {
-                        self.acknowledged.remove(0);
-                    }
-                }
-            }
-            Err(_) if superseded => {}
-            Err(error) => {
-                tracing::warn!(
-                    ?error,
-                    "could not save the reading progress; it will be tried again"
-                );
-                self.unsaved.retain(|old| old.item != saved.item);
-                self.unsaved.push(saved);
-                if self.unsaved.len() > SHEETS_KEPT {
-                    self.unsaved.remove(0);
-                }
-            }
+        if matches!(self.content, Content::Article(_)) {
+            self.read_kept(sender, article::Why::Changed);
         }
     }
 }
@@ -1292,15 +1293,29 @@ impl Reader {
                 }
             }
             Input::Layout(layout) => self.layout = layout,
-            Input::Action(_) => {}
+            Input::Action(_) | Input::Said => {}
             Input::Actions(message) => self.actions.emit(message),
             Input::More(message) => self.more.emit(message),
-            Input::Bridge(bridge::Output::Position { item, place, seen }) => {
-                self.record(item, place, seen, &sender);
+            Input::View(output) => self.on_view(output, &sender),
+            Input::Page(ticket, answer) => {
+                if let Some(opening) = self.opening.as_mut().filter(|o| o.ticket == ticket) {
+                    opening.page = Some(*answer);
+                    self.advance(&sender);
+                }
             }
-            Input::Bridge(bridge::Output::Link(address)) => {
-                let _ = sender.output(Output::Link(address));
+            Input::PageAgain(opening, answer) => self.page_again(opening, *answer),
+            Input::Stored(ticket, answer) => {
+                if let Some(opening) = self.opening.as_mut().filter(|o| o.ticket == ticket) {
+                    opening.stored = Some(*answer);
+                    self.advance(&sender);
+                }
             }
+            Input::Styled(ticket, asked) => self.styled(ticket, *asked, &sender),
+            Input::Restyle => self.restyle(&sender),
+            Input::Saved(saved) => self.saved(saved, &sender),
+            Input::Kept(opening, why, stored) => self.kept(opening, why, *stored, &sender),
+            Input::Tick(opening) => self.tick(opening, &sender),
+            Input::Active(active) => self.active(active, &sender),
             Input::Row(ticket, answer) => {
                 if let Some(opening) = self.opening.as_mut().filter(|o| o.ticket == ticket) {
                     opening.row = Some(*answer);
@@ -1323,8 +1338,6 @@ impl Reader {
             Input::Refreshed(ticket, item, answer) => {
                 self.refreshed(ticket, item, *answer, &sender);
             }
-            Input::Touched => self.phone.touch(),
-            Input::Scrolled => self.scrolled(),
             Input::GoThere => {
                 if let Some(place) = self.phone.offered() {
                     self.banner = None;
@@ -1338,28 +1351,15 @@ impl Reader {
             Input::DownloadAgain => self.download_again(&sender),
             Input::Redownloaded(item, answer) => self.redownloaded(item, answer, &sender),
             Input::TryAgain => self.reopen(&sender),
-            Input::Recorded(saved, answer) => self.recorded(saved, answer),
             Input::ListEmpty(empty) => self.list_is_empty = empty,
             Input::Announce(ticket, item) => self.announced(ticket, item),
         }
     }
 }
 
-/// What of an article the head and the line under the title show: a change of
-/// the place or of what was seen is not one of them.
-fn head_key(row: &Row) -> impl PartialEq + '_ {
-    (
-        &row.item.title,
-        &row.item.description,
-        &row.item.author,
-        &row.item.domain,
-        &row.item.url,
-        &row.tags,
-        row.text,
-    )
-}
-
 #[cfg(test)]
 mod pictures;
+#[cfg(test)]
+mod state_tests;
 #[cfg(test)]
 mod tests;

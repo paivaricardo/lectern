@@ -239,38 +239,179 @@ fn write_line(path: &std::ffi::OsStr, text: &str) {
     file.write_all(text.as_bytes()).expect("write the key");
 }
 
-/// The file of the keys, once a window of the test has the keyboard.
-fn keys_for_a_window() -> std::ffi::OsString {
-    wait_until("a window to have the keyboard", || {
+/// Waits until a window of the test has the keyboard, for at most `patience`.
+fn wait_for_the_keyboard(patience: Duration) {
+    wait_until_for("a window to have the keyboard", patience, || {
         gtk::Window::list_toplevels()
             .into_iter()
             .filter_map(|widget| widget.downcast::<gtk::Window>().ok())
             .any(|window| window.is_active())
     });
+}
+
+/// The file of the keys, which only a test run by `make test` has.
+fn keys_file() -> std::ffi::OsString {
     std::env::var_os("LECTERN_KEYS_FILE").expect("no fake browser: run the test with `make test`")
+}
+
+/// Counts the presses and the releases of keys that the windows of the test
+/// hear, as controllers of the capture phase see them: one on every window,
+/// and one on the widget that has the focus and on every one above it. A key
+/// goes to a dialog that is open by a path that skips the window, and to a
+/// popover by the popover, so the window alone does not hear it (see `press`).
+/// The same key meets several of those controllers on its way, and it is
+/// counted once: the event is the same one in all of them.
+///
+/// A key that was written to the file of the keys has gone through the fake
+/// browser and the display before a window hears it, and a machine that is
+/// busy makes that late: what a test waits for is the count, not a time.
+pub(super) struct Ears {
+    pub(super) presses: Rc<Cell<u32>>,
+    pub(super) releases: Rc<Cell<u32>>,
+    /// The last press and the last release that were counted, held so that the
+    /// next event cannot take the place in memory of one that is gone.
+    last: Rc<RefCell<[Option<gtk::gdk::Event>; 2]>>,
+    patience: Duration,
+    attached: Vec<(gtk::Widget, gtk::EventControllerKey)>,
+}
+
+impl Ears {
+    pub(super) fn on_the_windows(patience: Duration) -> Self {
+        let mut ears = Self {
+            presses: Rc::new(Cell::new(0)),
+            releases: Rc::new(Cell::new(0)),
+            last: Rc::new(RefCell::new([None, None])),
+            patience,
+            attached: Vec::new(),
+        };
+        ears.listen();
+        ears
+    }
+
+    /// Puts ears on the widgets that do not have them yet: the windows, and
+    /// the widget in focus with every one above it. A dialog or a popover that
+    /// opens meanwhile hears the keys that come after it.
+    fn listen(&mut self) {
+        for window in gtk::Window::list_toplevels()
+            .into_iter()
+            .filter_map(|widget| widget.downcast::<gtk::Window>().ok())
+        {
+            let mut at = GtkWindowExt::focus(&window);
+            self.listen_to(window.upcast());
+            while let Some(widget) = at {
+                at = widget.parent();
+                self.listen_to(widget);
+            }
+        }
+    }
+
+    fn listen_to(&mut self, widget: gtk::Widget) {
+        if self.attached.iter().any(|(known, _)| *known == widget) {
+            return;
+        }
+        let controller = gtk::EventControllerKey::new();
+        controller.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let (heard, last) = (Rc::clone(&self.presses), Rc::clone(&self.last));
+        controller.connect_key_pressed(move |controller, _, _, _| {
+            count_once(&heard, &last, 0, controller);
+            gtk::glib::Propagation::Proceed
+        });
+        let (heard, last) = (Rc::clone(&self.releases), Rc::clone(&self.last));
+        controller.connect_key_released(move |controller, _, _, _| {
+            count_once(&heard, &last, 1, controller);
+        });
+        widget.add_controller(controller.clone());
+        self.attached.push((widget, controller));
+    }
+
+    /// Runs the main loop until the windows have heard `presses` presses and
+    /// `releases` releases since the ears were made.
+    pub(super) fn wait_for(&mut self, presses: u32, releases: u32) {
+        wait_until_for("the windows to hear the keys", self.patience, || {
+            self.listen();
+            self.presses.get() >= presses && self.releases.get() >= releases
+        });
+    }
+}
+
+/// Counts the event that `controller` is passing on, unless it is the one that
+/// was counted last in `slot` (0 for the presses, 1 for the releases).
+fn count_once(
+    heard: &Cell<u32>,
+    last: &RefCell<[Option<gtk::gdk::Event>; 2]>,
+    slot: usize,
+    controller: &gtk::EventControllerKey,
+) {
+    let event = gtk::prelude::EventControllerExt::current_event(controller);
+    let mut last = last.borrow_mut();
+    let again = matches!(
+        (&event, &last[slot]),
+        (Some(now), Some(before)) if now.as_ptr() == before.as_ptr()
+    );
+    if !again {
+        heard.set(heard.get() + 1);
+        last[slot] = event;
+    }
+}
+
+impl Drop for Ears {
+    fn drop(&mut self) {
+        for (widget, controller) in self.attached.drain(..) {
+            widget.remove_controller(&controller);
+        }
+    }
 }
 
 /// Holds a key down, as a person who leans on it does: the press, the repeats
 /// that a keyboard sends every 33 ms, with no release between them, and the
-/// release at the end.
+/// release at the end. It returns when the windows have heard all of them.
 pub fn hold(key: gtk::gdk::Key, state: gtk::gdk::ModifierType, repeats: u32) {
-    let path = keys_for_a_window();
+    hold_to(keys_file().as_os_str(), PATIENCE, key, state, repeats);
+}
+
+/// [`hold`] to the file `path` that a fake browser reads, waiting at most
+/// `patience` for each of the things it waits for: the proofs of `hold` give
+/// it a file that nobody reads, and a short patience.
+pub(super) fn hold_to(
+    path: &std::ffi::OsStr,
+    patience: Duration,
+    key: gtk::gdk::Key,
+    state: gtk::gdk::ModifierType,
+    repeats: u32,
+) {
+    wait_for_the_keyboard(patience);
+    let mut ears = Ears::on_the_windows(patience);
     let keyval: u32 = gtk::glib::translate::IntoGlib::into_glib(key);
     let line = |kind: &str| format!("{kind} {keyval} {}\n", state.bits());
-    write_line(&path, &line("d"));
+    write_line(path, &line("d"));
+    // The press has to be heard before the keyboard begins to repeat.
+    ears.wait_for(1, 0);
     run_for(Duration::from_millis(300));
     for _ in 0..repeats {
-        write_line(&path, &line("d"));
+        write_line(path, &line("d"));
         run_for(Duration::from_millis(33));
     }
-    write_line(&path, &line("u"));
+    ears.wait_for(1 + repeats, 0);
+    write_line(path, &line("u"));
+    ears.wait_for(1 + repeats, 1);
     run_for(Duration::from_millis(200));
 }
 
 /// Types keys that reach the window in one go, as when it was busy while the
 /// person typed them.
 pub fn press_together(keys: &[(gtk::gdk::Key, gtk::gdk::ModifierType)]) {
-    let path = keys_for_a_window();
+    press_together_to(keys_file().as_os_str(), PATIENCE, keys);
+}
+
+/// [`press_together`] to the file `path` that a fake browser reads: see
+/// [`hold_to`].
+pub(super) fn press_together_to(
+    path: &std::ffi::OsStr,
+    patience: Duration,
+    keys: &[(gtk::gdk::Key, gtk::gdk::ModifierType)],
+) {
+    wait_for_the_keyboard(patience);
+    let mut ears = Ears::on_the_windows(patience);
     let lines: Vec<String> = keys
         .iter()
         .map(|(key, state)| {
@@ -278,9 +419,11 @@ pub fn press_together(keys: &[(gtk::gdk::Key, gtk::gdk::ModifierType)]) {
             format!("{keyval} {}\n", state.bits())
         })
         .collect();
-    write_line(&path, &lines.concat());
+    write_line(path, &lines.concat());
     // The window is busy, and does not hear the keys one by one.
     std::thread::sleep(Duration::from_millis(100));
+    let heard = u32::try_from(keys.len()).unwrap_or(u32::MAX);
+    ears.wait_for(heard, heard);
     run_for(Duration::from_millis(200));
 }
 
@@ -312,17 +455,23 @@ pub fn settle_at_most(limit: Duration) -> bool {
     let context = gtk::glib::MainContext::default();
     let end = Instant::now() + limit;
     let mut quiet_since = Instant::now();
-    while quiet_since.elapsed() < Duration::from_millis(30) {
+    loop {
         if Instant::now() >= end {
             return false;
         }
         if context.iteration(false) {
             quiet_since = Instant::now();
+        } else if quiet_since.elapsed() >= Duration::from_millis(30) {
+            // Silence is a turn of the loop that found nothing, 30 ms after
+            // the last that found something: a process that stood still
+            // meanwhile (a machine busy with other tests) has not heard the
+            // timers that came due in that time, and does not take its own
+            // stillness for quiet.
+            return true;
         } else {
             std::thread::sleep(Duration::from_millis(2));
         }
     }
-    true
 }
 
 /// Runs the main loop for `duration`: for an animation, which needs time and
@@ -353,6 +502,97 @@ fn wait_until_for(what: &str, patience: Duration, mut condition: impl FnMut() ->
     let end = Instant::now() + patience;
     while !condition() {
         assert!(Instant::now() < end, "gave up waiting for {what}");
+        if !context.iteration(false) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+}
+
+/// The processor time that the calling thread has used so far, as the kernel
+/// counts it (`/proc/thread-self/schedstat`, in nanoseconds), or `None` when
+/// the kernel does not say.
+///
+/// A budget that a design promises ("opens in a tenth of a second") is a
+/// budget of work, and the work is the same on any machine: the wall clock of
+/// a test also counts the turns that the machine gave to other processes, and
+/// the frames that the headless display is slow to acknowledge.
+pub fn processor_time() -> Option<Duration> {
+    let text = std::fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    let nanoseconds = text.split_whitespace().next()?.parse::<u64>().ok()?;
+    Some(Duration::from_nanos(nanoseconds))
+}
+
+/// The processor time that every thread of the process has used so far, in
+/// the ticks of a hundredth of a second that `/proc/self/stat` counts, or
+/// `None` when the kernel does not say.
+pub fn process_time() -> Option<Duration> {
+    let text = std::fs::read_to_string("/proc/self/stat").ok()?;
+    // The name of the program is in parentheses and may hold spaces: what
+    // counts starts after the last one. User and system time are the 12th and
+    // 13th fields after it.
+    let rest = text.get(text.rfind(')')? + 1..)?;
+    let mut fields = rest.split_whitespace().skip(11);
+    let user: u64 = fields.next()?.parse().ok()?;
+    let system: u64 = fields.next()?.parse().ok()?;
+    Some(Duration::from_millis((user + system) * 10))
+}
+
+/// How much processor time a work that [`wait_while_it_works`] waits for may
+/// use: fifteen times what a quiet machine needs for the longest of them.
+pub const WORK_BUDGET: Duration = Duration::from_secs(120);
+
+/// How much processor time the process has to use, while a wait goes on, to
+/// be counted as working. The loop that waits uses some itself, a hundredth of
+/// what a work uses at the least: a bound of twenty milliseconds, as this had,
+/// was passed by that alone in a few seconds, and a work that had stopped was
+/// never seen to stop.
+const WORKING: Duration = Duration::from_secs(1);
+
+/// Runs the main loop until `condition` holds, for a work that is long on a
+/// slow machine and never stops being work: the build of a megabyte of text
+/// takes 8 seconds of processor time here, and the parse of five megabytes
+/// more, and a CI runner with a few slow cores that runs other tests at once
+/// gives each the half of one or less.
+///
+/// It does not wait for a time: it fails, saying `what`, when the process
+/// has not used a second of the processor for twenty seconds, which is a work
+/// that stopped, or when it has used `WORK_BUDGET` of it since the call
+/// without finishing, which is a work that does not end. A slow machine does
+/// neither: the work goes on and the processor time is the work's. Where the
+/// kernel does not count it, this is [`wait_until`].
+pub fn wait_while_it_works(what: &str, condition: impl FnMut() -> bool) {
+    wait_while_it_works_by(what, PATIENCE, WORK_BUDGET, process_time, condition);
+}
+
+/// [`wait_while_it_works`], with the patience and the budget that the caller
+/// chooses and the clock of the processor that the caller gives: the proofs of
+/// the rules give it a clock of their own, which a machine cannot make slow.
+pub(super) fn wait_while_it_works_by(
+    what: &str,
+    patience: Duration,
+    budget: Duration,
+    mut clock: impl FnMut() -> Option<Duration>,
+    mut condition: impl FnMut() -> bool,
+) {
+    let context = gtk::glib::MainContext::default();
+    let Some(started) = clock() else {
+        return wait_until_for(what, patience, condition);
+    };
+    let (mut seen, mut since) = (started, Instant::now());
+    while !condition() {
+        let now = clock().unwrap_or(seen);
+        if now >= seen + WORKING {
+            (seen, since) = (now, Instant::now());
+        }
+        assert!(
+            since.elapsed() < patience,
+            "gave up waiting for {what}: nothing was working"
+        );
+        assert!(
+            now.saturating_sub(started) < budget,
+            "gave up waiting for {what}: it used {:?} of the processor",
+            now.saturating_sub(started)
+        );
         if !context.iteration(false) {
             std::thread::sleep(Duration::from_millis(2));
         }

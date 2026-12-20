@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "type": "error",
+  "visit": 3,
+  "module": "selection",
+  "text": "TypeError: undefined is not an object"
+}

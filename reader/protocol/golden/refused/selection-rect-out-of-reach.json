@@ -1,0 +1,25 @@
+{
+  "why": "A rectangle outside the coordinates.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "selection",
+    "visit": 3,
+    "text": "a",
+    "rects": [
+      {
+        "x": 1000001,
+        "y": 2,
+        "width": 3,
+        "height": 4
+      }
+    ],
+    "collapsed": false
+  },
+  "limit": "max_coordinate",
+  "refused": {
+    "error": "field",
+    "field": "rects",
+    "problem": "out-of-range"
+  }
+}

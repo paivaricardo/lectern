@@ -1,0 +1,24 @@
+{
+  "why": "A collapsed selection holds nothing.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "selection",
+    "visit": 3,
+    "text": "a",
+    "rects": [
+      {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+      }
+    ],
+    "collapsed": true
+  },
+  "refused": {
+    "error": "field",
+    "field": "collapsed",
+    "problem": "invalid"
+  }
+}

@@ -14,6 +14,7 @@ pub use lectern_core::facade::input::Destination;
 pub use lectern_core::facade::undo::UndoId;
 pub use lectern_core::facade::AppCore;
 pub use lectern_core::library::types::{FolderId, ItemId, TagId, View};
+pub use lectern_core::reader::fonts::RemovedFont;
 
 /// Inbox, the main section of To Read: the one place that names it, so that
 /// a screen writes `INBOX` and not the core's variant.
@@ -87,6 +88,12 @@ pub enum Button {
     /// Try Again: the connection of the account, which Preferences asks for
     /// once more (`preferences::Input::TryAgain`).
     TryAgain,
+    /// Undo of a font that was removed: the window gives it back to the core
+    /// (`restore_font`) and so does Ctrl+Z while the toast shows. It carries
+    /// the font, so that it is never another one that comes back.
+    RestoreFont(RemovedFont),
+    /// Choose Font…: opens the reading settings, where the font is chosen.
+    ChooseFont,
 }
 
 impl Notice {
@@ -124,6 +131,26 @@ impl Notice {
         Self {
             text: text.into(),
             button: Some(Button::Show { item, view }),
+            disconnect: None,
+            stays: false,
+        }
+    }
+
+    /// The notice of a font that was removed, with Undo.
+    pub fn with_restore_font(text: impl Into<String>, removed: RemovedFont) -> Self {
+        Self {
+            text: text.into(),
+            button: Some(Button::RestoreFont(removed)),
+            disconnect: None,
+            stays: false,
+        }
+    }
+
+    /// The notice of a font that is gone, with a button to choose another.
+    pub fn with_choose_font(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            button: Some(Button::ChooseFont),
             disconnect: None,
             stays: false,
         }

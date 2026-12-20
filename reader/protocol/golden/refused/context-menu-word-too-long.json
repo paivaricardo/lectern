@@ -1,0 +1,28 @@
+{
+  "why": "The word under the pointer.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "context-menu",
+    "visit": 3,
+    "x": 1,
+    "y": 2,
+    "on_selection": false,
+    "word": "a"
+  },
+  "fill": [
+    {
+      "path": [
+        "word"
+      ],
+      "with": "ç",
+      "length": "limit+1"
+    }
+  ],
+  "limit": "max_word_chars",
+  "refused": {
+    "error": "field",
+    "field": "word",
+    "problem": "too-long"
+  }
+}

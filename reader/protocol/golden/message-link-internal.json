@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "type": "link",
+  "visit": 3,
+  "target": {
+    "kind": "internal",
+    "href": "#section-2"
+  }
+}

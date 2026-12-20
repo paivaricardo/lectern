@@ -283,6 +283,8 @@ impl Rows {
             self.list.view.grab_focus();
         }
         self.select_with(at, true, here);
+        // Whatever the list moved by itself a moment ago, this is the person's.
+        self.by_itself.set(false);
     }
 
     /// Whether the keyboard is somewhere that is not the pane of the list: its

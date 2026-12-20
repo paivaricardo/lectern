@@ -1,0 +1,11 @@
+{
+  "why": "A `type` that this end does not know.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "teleport"
+  },
+  "refused": {
+    "error": "unknown-type"
+  }
+}

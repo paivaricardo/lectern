@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Ricardo Paiva
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The generator of the language pack (DEC-071, TAR-087). A project of its own,
+# out of the workspace: it needs syntect's `yaml-load`, which brings `yaml-rust`
+# (RUSTSEC-2024-0320, unmaintained), and that must never reach the app's lock or
+# `cargo deny`. Run by hand; see README.md. Its syntect is the app's (5.3.0): the
+# pack is syntect's own dump format, so the two must move together.
+[package]
+name = "syntax-pack"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-or-later"
+
+[dependencies]
+syntect = { version = "=5.3.0", default-features = false, features = ["parsing", "default-syntaxes", "yaml-load", "regex-fancy"] }
+
+# Out of the workspace of the app.
+[workspace]

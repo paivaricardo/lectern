@@ -1,0 +1,11 @@
+{
+  "why": "A command of another version.",
+  "direction": "command",
+  "input": {
+    "v": 2,
+    "type": "find-clear"
+  },
+  "refused": {
+    "error": "version"
+  }
+}

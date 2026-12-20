@@ -192,6 +192,11 @@ fn date_of(row: &Row) -> String {
     )
 }
 
+/// The date the page shows with the head of the article.
+pub fn date_label(row: &Row) -> String {
+    date_of(row)
+}
+
 /// The letter on the tile of a site.
 pub fn initial_of(site: &str) -> String {
     site.chars()

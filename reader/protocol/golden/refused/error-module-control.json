@@ -1,0 +1,15 @@
+{
+  "why": "No control character in a module.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "error",
+    "text": "x",
+    "module": "a\nb"
+  },
+  "refused": {
+    "error": "field",
+    "field": "module",
+    "problem": "invalid"
+  }
+}

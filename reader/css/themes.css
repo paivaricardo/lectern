@@ -1,0 +1,147 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Ricardo Paiva
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/*
+ * The five backgrounds, and how their colours paint the page.
+ *
+ * The page carries two attributes on its root, written from the settings
+ * (`PageAttrs`): `data-bg`, the background as the person chose it (`system`,
+ * `light`, `sepia`, `dark` or `black`), and `data-theme`, `light` or `dark`:
+ * the one that the background gives, or the system's. `system` is Light in the
+ * light style and Dark in the dark one; `data-bg` wins over `data-theme` when
+ * both say something, and a page with neither is Light.
+ *
+ * The colours are the design's (`design/spec/reader.md`, "Backgrounds"), the
+ * contrast of each one with its page is in that table, and
+ * `tests/typography.test.js` measures them all again, with the colours of the
+ * code on the tint of the code block. `VARIABLES.md` names no colour, since the
+ * settings choose a background and not a colour: the properties below are
+ * defined here, for the sheets of the page, and used by `typography.css` and
+ * `content.css`. The shell may read `--reader-bg` to paint what is around the
+ * page.
+ *
+ * Pure black on white and pure white on black are avoided on purpose: both tire
+ * the eye. The secondary text is a fixed colour, never an opacity, which falls
+ * under 4.5:1 on Light and Sepia.
+ */
+
+:root {
+  /* Light, which is also what a page with no attribute gets. */
+  color-scheme: light;
+  --reader-bg: #ffffff;
+  --reader-fg: #29292e;
+  --reader-dim: #69696d;
+  /* The system's accent, which is blue by default, made for text on a light
+     page (libadwaita's formula) and for text on a dark one, below. */
+  --reader-link: #0461be;
+  --reader-selection: rgb(53 132 228 / 30%);
+  --reader-rule: color-mix(in srgb, var(--reader-fg) 13%, transparent);
+  --reader-rule-strong: color-mix(in srgb, var(--reader-fg) 45%, transparent);
+  --reader-rule-short: color-mix(in srgb, var(--reader-fg) 30%, transparent);
+  --reader-code-bg: color-mix(in srgb, var(--reader-fg) 6%, transparent);
+
+  /* The colours of the code, from the classes that `highlight` writes (the
+     closed list is in `content.css`): the palette of the mockup, each one at
+     4.5:1 or more on the tint above. On a light page they are the dark tones of
+     the GNOME palette and on a dark page the light ones. */
+  --reader-code-keyword: #813d9c;
+  --reader-code-function: #1a5fb4;
+  --reader-code-number: #9c4400;
+  --reader-code-string: #1a6a3a;
+  --reader-code-type: #0b6577;
+  --reader-code-attribute: #7d4e00;
+  --reader-code-inserted: #1a6a3a;
+  --reader-code-deleted: #a51d2d;
+  --reader-code-punctuation: color-mix(in srgb, var(--reader-fg) 35%, var(--reader-dim));
+  --reader-code-comment: color-mix(in srgb, var(--reader-fg) 20%, var(--reader-dim));
+}
+
+/*
+ * The dark ones: the system's dark style, and the two dark backgrounds. Black
+ * changes only the page, the text and the rule, below.
+ */
+:root[data-theme="dark"],
+:root[data-bg="dark"],
+:root[data-bg="black"] {
+  color-scheme: dark;
+  --reader-bg: #1d1d20;
+  --reader-fg: #e4e4e4;
+  --reader-dim: #a8a8a9;
+  --reader-link: #81d0ff;
+  --reader-code-keyword: #dc8add;
+  --reader-code-function: #99c1f1;
+  --reader-code-number: #ffbe6f;
+  --reader-code-string: #8ff0a4;
+  --reader-code-type: #7fdbd0;
+  --reader-code-attribute: #f9f06b;
+  --reader-code-inserted: #8ff0a4;
+  --reader-code-deleted: #ff938c;
+}
+
+/* The light ones, after the dark ones: a background that is chosen wins over
+   the theme, whatever the system says. */
+:root[data-bg="light"],
+:root[data-bg="sepia"] {
+  color-scheme: light;
+  --reader-link: #0461be;
+  --reader-code-keyword: #813d9c;
+  --reader-code-function: #1a5fb4;
+  --reader-code-number: #9c4400;
+  --reader-code-string: #1a6a3a;
+  --reader-code-type: #0b6577;
+  --reader-code-attribute: #7d4e00;
+  --reader-code-inserted: #1a6a3a;
+  --reader-code-deleted: #a51d2d;
+}
+
+:root[data-bg="light"] {
+  --reader-bg: #ffffff;
+  --reader-fg: #29292e;
+  --reader-dim: #69696d;
+}
+
+:root[data-bg="sepia"] {
+  --reader-bg: #f5edda;
+  --reader-fg: #3f3122;
+  --reader-dim: #726656;
+}
+
+:root[data-bg="black"] {
+  --reader-bg: #000000;
+  --reader-fg: #cccccc;
+  --reader-dim: #8f8f8f;
+  --reader-rule: rgb(255 255 255 / 14%);
+}
+
+/* --- What the colours paint --- */
+
+/* The paginator reads the background of the root to paint the part of its
+   view that the page does not fill. */
+html {
+  background: var(--reader-bg);
+  color: var(--reader-fg);
+  /* The thin bars of the boxes that scroll (a table, a block of code). */
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--reader-fg) 30%, transparent) transparent;
+}
+
+a {
+  color: var(--reader-link);
+}
+
+::selection {
+  background: var(--reader-selection);
+  color: inherit;
+}
+
+:focus {
+  outline: none;
+}
+/* The keyboard ring of a table or a block of code that takes the focus, drawn
+   inside the box and at half strength, as the app's own. */
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--reader-link) 50%, transparent);
+  outline-offset: -2px;
+}

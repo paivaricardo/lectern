@@ -58,6 +58,13 @@ const SYSTEM_ICONS: &[&str] = &[
     "adw-entry-edit-symbolic",
 ];
 
+/// The twins (design/spec/icons.md, rule 4): the Icon Library's copies of two
+/// of Adwaita's legacy icons, saved under the same names. GTK asks the system's
+/// theme first, so the file of the app shows only if Adwaita drops its own, and
+/// until then the theme finds Adwaita's: the test asks only that the name has an
+/// icon, from whichever of the two.
+const TWINS: &[&str] = &["web-browser-symbolic", "accessories-dictionary-symbolic"];
+
 /// The icon theme of the running app. As in `run`, the app has the resources
 /// and its base path, and GTK does the rest when the app starts.
 fn icon_theme(resource: &gio::Resource) -> gtk::IconTheme {
@@ -113,6 +120,12 @@ fn every_icon_of_the_resources_is_the_one_the_theme_finds() {
     let theme = icon_theme(&resource);
     for file in files {
         let name = file.strip_suffix(".svg").expect("an SVG file");
+        if TWINS.contains(&name) {
+            // Adwaita's own icon, or the twin if Adwaita has dropped it
+            let found = source(&theme, name).unwrap_or_default();
+            assert!(!found.is_empty(), "{name} has no icon at all");
+            continue;
+        }
         // GTK asks the system's theme first, which may have the same name
         assert_eq!(
             source(&theme, name),

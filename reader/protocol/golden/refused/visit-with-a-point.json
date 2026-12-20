@@ -1,0 +1,9 @@
+{
+  "why": "A visit is a whole number.",
+  "direction": "message",
+  "text": "{\"v\":1,\"type\":\"fonts-missing\",\"visit\":1.0,\"families\":[\"a\"]}",
+  "refused": {
+    "error": "malformed"
+  },
+  "core_only": "JSON.parse reads 1.0 as 1, so a page cannot tell it from a whole number."
+}

@@ -23,6 +23,8 @@
 //! - [`state`], [`notice`], [`row`], [`answer`], [`account`], [`undo`], [`input`],
 //!   [`paths`]: the values that go in and out.
 //! - [`order`]: how the commands keep the order they were called in.
+//! - [`ReaderDoor`]: what the reading screen asks besides [`Door`], which stays
+//!   as it is (TAR-088); `AppCore` implements it, and a screen imports the trait.
 //! - `testing` (with the `testing` feature): a core on a fake Instapaper, for
 //!   the tests of an interface.
 //!
@@ -64,6 +66,7 @@ mod door_impl;
 mod items;
 mod lifecycle;
 mod queries;
+mod reader;
 mod reading;
 mod saving;
 mod scheduler;
@@ -85,12 +88,14 @@ use std::io;
 use crate::content::ContentError;
 use crate::instapaper::ApiError;
 use crate::library::LibraryError;
+use crate::reader::ReaderError;
 use crate::secrets::SecretError;
 use crate::sync::SyncError;
 
 pub use self::app::{AppCore, Core};
 pub use self::door::Door;
 pub use self::events::{Event, Events};
+pub use self::reader::ReaderDoor;
 pub use self::task::{Attempt, Task};
 
 /// Why a command or a query of the facade failed. The interface turns each
@@ -136,6 +141,22 @@ pub enum FacadeError {
     Content(#[from] ContentError),
     #[error(transparent)]
     Secret(#[from] SecretError),
+    /// What only the reader has: an address that is not its own, an article
+    /// that cannot be made into a page, a file that is not a font, a part not
+    /// built yet. Its library and file errors arrive as `Library` and `Io`
+    /// (`From<ReaderError>` unwraps them, as `From<SyncError>` does).
+    #[error(transparent)]
+    Reader(ReaderError),
+}
+
+impl From<ReaderError> for FacadeError {
+    fn from(error: ReaderError) -> Self {
+        match error {
+            ReaderError::Library(error) => Self::Library(error),
+            ReaderError::Io(kind) => Self::Io(kind),
+            other => Self::Reader(other),
+        }
+    }
 }
 
 impl From<SyncError> for FacadeError {

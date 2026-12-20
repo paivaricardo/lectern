@@ -1,0 +1,122 @@
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>What a Page Is Made Of</title>
+</head>
+<body>
+<article>
+<div class="reader-source"><span class="reader-tile tile-1" aria-hidden="true">F</span><span>Field Notes</span></div>
+<h1 class="reader-title">What a Page Is Made Of</h1>
+<p class="reader-dek">Headings, tables, notes and code: the parts that a plain essay never shows.</p>
+<div class="reader-byline"><span class="author">Tomás Reyes</span><span class="dim">Today</span><span class="dim">6 min read</span><span class="chips"><span class="chip">design</span><span class="chip">history</span></span></div>
+<div class="reader-body">
+  <p>Most articles are paragraphs and a few headings. The rest is where a reader earns its keep: a table that is wider than the column, a note at the foot of the page, a command that must not be broken.<sup class="footnote-ref"><a href="#fn-1" id="fnref-1" data-footnote-ref>1</a></sup> Each needs a rule of its own.</p>
+  <h3>Figures in a table</h3>
+  <p>In the text, 1,204 and 87 sit among the words. In a table they stand in columns, all of one width and one height.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table>
+    <thead><tr><th>Edition</th><th align="right">Pages</th><th align="right">Copies</th><th align="right">Price</th><th>Paper</th><th>Binding</th><th>Where it was printed</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>First</td><td align="right">312</td><td align="right">1,500</td><td align="right">14.00</td><td>Laid, cream</td><td>Sewn</td><td>A shop near the harbor</td><td>The only one with the fold-out map</td></tr>
+      <tr><td>Second</td><td align="right">298</td><td align="right">4,000</td><td align="right">9.50</td><td>Wove, white</td><td>Glued</td><td>The same shop, new presses</td><td>Reset in a smaller size</td></tr>
+      <tr><td>Pocket</td><td align="right">411</td><td align="right">12,750</td><td align="right">3.25</td><td>Newsprint</td><td>Glued</td><td>Two cities over</td><td>Yellows within a year</td></tr>
+    </tbody>
+  </table></div>
+  <h4>A fourth-level heading</h4>
+  <ol>
+    <li>Measure the column in characters.</li>
+    <li>Give the table its own box:
+      <ul><li>it scrolls sideways;</li><li>the page does not.</li></ul>
+    </li>
+    <li>Keep the numbers on one line.</li>
+  </ol>
+  <h5>A fifth-level heading</h5>
+  <p>From here on, size no longer helps, so weight and color do the work.<sup class="footnote-ref"><a href="#fn-2" id="fnref-2" data-footnote-ref>2</a></sup></p>
+  <h6>A sixth-level heading</h6>
+  <p>Rare in articles, common in manuals.</p>
+  <h2>Code, long and wide</h2>
+  <p>Scrolled, a long line runs on under the edge. Paged, it wraps, and the block goes on in the next page.</p>
+<pre tabindex="0" aria-label="Code"><code><span class="hl-keyword">fn</span> <span class="hl-function">column_width</span><span class="hl-punctuation">(</span>face<span class="hl-punctuation">:</span> &amp;Face<span class="hl-punctuation">,</span> size<span class="hl-punctuation">:</span> f64<span class="hl-punctuation">,</span> characters<span class="hl-punctuation">:</span> u32<span class="hl-punctuation">,</span> spacing<span class="hl-punctuation">:</span> Spacing<span class="hl-punctuation">) -&gt;</span> f64 <span class="hl-punctuation">{</span>
+    <span class="hl-keyword">let</span> line <span class="hl-punctuation">=</span> <span class="hl-number">"Every reading room I have loved had one piece of furniture in common."</span><span class="hl-punctuation">;</span>
+    <span class="hl-keyword">let</span> average <span class="hl-punctuation">=</span> face<span class="hl-punctuation">.</span>measure<span class="hl-punctuation">(</span>line<span class="hl-punctuation">,</span> size<span class="hl-punctuation">,</span> spacing<span class="hl-punctuation">) /</span> line<span class="hl-punctuation">.</span>chars<span class="hl-punctuation">().</span>count<span class="hl-punctuation">()</span> <span class="hl-keyword">as</span> f64<span class="hl-punctuation">;</span>
+    average <span class="hl-punctuation">*</span> f64<span class="hl-punctuation">::</span>from<span class="hl-punctuation">(</span>characters<span class="hl-punctuation">)</span>
+<span class="hl-punctuation">}</span></code></pre>
+  <p>Inside a sentence, <code>column_width(&amp;face, 18.0, 65, spacing)</code> is smaller and tinted, with figures that line up.</p>
+  <hr>
+  <p>A short rule marks a change of scene.</p>
+  <section class="footnotes" data-footnotes><ol>
+    <li id="fn-1"><p>A command broken by a hyphen is a different command: <em>never</em> hyphenate code. <a href="#fnref-1" class="footnote-backref" data-footnote-backref aria-label="Back to reference 1">&#8617;&#xFE0E;</a></p></li>
+    <li id="fn-2"><p>The sixth level takes the secondary color, at 4.8:1 or better. <a href="#fnref-2" class="footnote-backref" data-footnote-backref aria-label="Back to reference 2">&#8617;&#xFE0E;</a></p></li>
+  </ol></section>
+
+<h2>Then a long stretch of plain text</h2>
+
+              <p>Every reading room I have loved had one piece of furniture in common. It was not the chair, nor the lamp, but the stand: a slanted board at the height of the chest, with a lip at the bottom to stop the book from sliding away. You stood at it, or pulled a stool close, and the text came up to meet you.</p>
+              <p>Monks copied manuscripts at desks like these, and preachers read from them in cold stone halls. Later the same shape turned up in libraries, where heavy atlases and dictionaries rested open for anyone who passed. The stand did one thing well. It held the page still, so that the reader could stop holding it.</p>
+              <h2>Holding still</h2>
+              <p>That small mercy matters more than it seems. A book in the hands asks for constant, tiny negotiations: a thumb to keep the page down, a wrist that tires, an elbow that looks for a table. None of it is hard, yet all of it competes with the sentence you are trying to follow. Take the work of holding away and something opens up. The eyes slow down. The mind follows.</p>
+              <blockquote><p>A good reading stand is a kind of silence you can put in a room.</p></blockquote>
+              <p>Screens have made us forget the lesson. We read on devices built for everything at once, where the page is never quite still: a banner slides in, a counter ticks, a sidebar offers ten other things to read. The text is there, but so is the room around it, and the room is loud.</p>
+              <figure>
+                <svg viewBox="0 0 640 300" role="img" aria-label="A reading stand with an open book beside a library window">
+                  <defs>
+                    <linearGradient id="fig-sky" x2="0" y2="1"><stop offset="0" stop-color="#99c1f1"/><stop offset="1" stop-color="#ffbe6f"/></linearGradient>
+                    <linearGradient id="fig-beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+                  </defs>
+                  <rect width="640" height="300" fill="#d9d2c7"/>
+                  <rect y="236" width="640" height="64" fill="#b9a68c"/>
+                  <path d="M70 214V118a75 75 0 0 1 150 0v96z" fill="url(#fig-sky)"/>
+                  <path d="M145 44v170M70 140h150" stroke="#d9d2c7" stroke-width="6"/>
+                  <path d="M70 214h150l250 86H250z" fill="url(#fig-beam)"/>
+                  <g>
+                    <rect x="512" y="70" width="104" height="8" fill="#865e3c"/>
+                    <rect x="512" y="150" width="104" height="8" fill="#865e3c"/>
+                    <rect x="520" y="30" width="12" height="40" fill="#1a5fb4"/><rect x="534" y="38" width="10" height="32" fill="#e5a50a"/><rect x="546" y="26" width="14" height="44" fill="#a51d2d"/><rect x="562" y="34" width="9" height="36" fill="#26a269"/><rect x="573" y="30" width="12" height="40" fill="#613583"/><rect x="590" y="40" width="22" height="30" fill="#5e5c64" transform="rotate(-12 600 70)"/>
+                    <rect x="520" y="112" width="10" height="38" fill="#c64600"/><rect x="532" y="106" width="14" height="44" fill="#3d3846"/><rect x="548" y="116" width="11" height="34" fill="#1c71d8"/><rect x="561" y="110" width="13" height="40" fill="#865e3c"/><rect x="576" y="118" width="10" height="32" fill="#2ec27e"/><rect x="588" y="108" width="12" height="42" fill="#c01c28"/>
+                  </g>
+                  <path d="M318 124l158-30 8 34-158 30z" fill="#865e3c"/>
+                  <path d="M334 120l68-13 4 23-68 13zM402 107l66-12 5 22-67 13z" fill="#fafafb"/>
+                  <path d="M402 107l4 23" stroke="#c0bfbc" stroke-width="2"/>
+                  <g stroke="#c0bfbc" stroke-width="2" stroke-linecap="round"><path d="M345 122l46-9M347 128l46-9M349 134l30-6M413 109l46-8M415 115l46-8M417 121l34-6"/></g>
+                  <path d="M326 158l158-30 2 8-158 30z" fill="#63452c"/>
+                  <path d="M360 152l40-7" stroke="#f5c211" stroke-width="4" stroke-linecap="round"/>
+                  <rect x="392" y="150" width="18" height="88" fill="#63452c"/>
+                  <rect x="358" y="234" width="86" height="10" rx="3" fill="#4a3424"/>
+                </svg>
+                <figcaption>A library stand with a book rest, and a ledge that keeps a pencil within reach.</figcaption>
+              </figure>
+              <h2>A lectern for the eyes</h2>
+              <p>The word <span>lectern</span> comes from <em>legere</em>, the Latin for reading, and the furniture earns its name. A lectern does not decorate the text or comment on it. It lifts the page to a comfortable angle, keeps it at a steady distance, and then disappears from your attention. If you notice the stand while you read, something is wrong with it.</p>
+              <p>A reading screen can make the same promise. It cannot change the weight of a book, but it can decide where the words sit, how long each line runs, how much air surrounds a paragraph and how bright the page is against the room. Those are furniture decisions, and like a good stand, they work best when nobody has to think about them.</p>
+              <h2>The length of a line</h2>
+              <p>Typographers have argued about line length for centuries, and they keep arriving at the same place. Somewhere between forty-five and seventy-five characters, the eye travels comfortably from the end of one line to the start of the next. Shorter, and the reading turns choppy, with the eyes jumping back every few words. Longer, and the return trip grows so wide that you land on the wrong line and read it twice.</p>
+              <p>Old books solved this with paper and ink. A screen has to solve it with arithmetic, because a window can be any width at all. The trick is to stop thinking in pixels and count characters instead, then let everything else follow from the size of the type:</p>
+<pre><code><span class="hl-keyword">article</span> <span class="hl-punctuation">{</span>
+  <span class="hl-function">font-size</span><span class="hl-punctuation">:</span> <span class="hl-number">1.125rem</span><span class="hl-punctuation">;</span>
+  <span class="hl-function">line-height</span><span class="hl-punctuation">:</span> <span class="hl-number">1.6</span><span class="hl-punctuation">;</span>
+  <span class="hl-function">max-width</span><span class="hl-punctuation">:</span> <span class="hl-number">66ch</span><span class="hl-punctuation">;</span>
+  <span class="hl-function">hyphens</span><span class="hl-punctuation">:</span> <span class="hl-number">auto</span><span class="hl-punctuation">;</span>
+<span class="hl-punctuation">}</span></code></pre>
+              <p>Four lines, and a whole tradition hides inside them. The line height gives each row of text its own lane. The width keeps the measure near the middle of the comfortable range. And <code>hyphens</code> evens out the right edge without stretching the spaces between words, which matters more than it seems once the column gets narrow.</p>
+              <h2>Margins are not empty</h2>
+              <p>Medieval scribes drew their margins with compasses before they wrote a single letter. The space was not left over; it was planned, because white space frames the text the way a mat frames a print. It gives the thumbs somewhere to rest, the notes somewhere to go, and the eye a quiet border that says: the reading happens here. <a href="#">The Forgotten Science of Margins</a> tells that story in full.</p>
+              <p>On a screen, generous margins do the same work. They keep the column from touching the edges of the window, and they tell you, without a word, that nothing else is competing for this space. A comfortable page asks for very little:</p>
+              <ul>
+                <li>type large enough to read without leaning in;</li>
+                <li>lines short enough to follow without losing your place;</li>
+                <li>space between paragraphs, or an indent, but never both;</li>
+                <li>a background that does not glare when the room is dark.</li>
+              </ul>
+              <h2>Light</h2>
+              <p>The last decision is the oldest one. Monks read by windows, and libraries were built around them. We read at midnight under a lamp, or in bed with the room dark, and a white screen at full brightness turns the page into a lamp pointed at the face. A sepia page softens the glare in a warm room. A black page lets the text float in the dark. Neither is more correct than the other; what matters is that the page can change with the room.</p>
+              <p>The answer is not to throw the screen away. It is to ask the screen to behave like good furniture. Hold the text still. Get out of the way. Make the type large enough and the line short enough that the eye does not have to hunt for the next sentence. Keep your notes close to the passage that prompted them, the way a ledge under the book rest once kept a pencil within reach.</p>
+              <p>None of this is new. Typesetters knew it, librarians knew it, carpenters knew it. A comfortable page is a set of old, patient decisions about margins, measure and light. When they are made well, nobody notices them, and that is the point. The reader notices only the reading.</p>
+            
+</div>
+</article>
+</body>
+</html>

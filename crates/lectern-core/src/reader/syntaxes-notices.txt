@@ -1,0 +1,80 @@
+Lectern colors the code of an article with the syntaxes below: the 75 that come
+with the syntect library, and nine more that Lectern adds. Each has its own
+license, in the file `<license>.txt` of this folder; the lines here are the
+copyright notices that those licenses ask to keep. This file is made from
+build-aux/syntax-pack/sources.tsv.
+
+== TypeScript ==
+From: https://github.com/sharkdp/bat, commit a1a7917e6bdceb8ba0563254b339935df914c9db, assets/syntaxes/02_Extra/TypeScript.sublime-syntax
+License: Apache-2.0 (Apache-2.0.txt)
+Copyright (c) 2018-2023 bat-developers (the conversion, MIT OR Apache-2.0)
+Note: converted by bat from Microsoft/TypeScript-Sublime-Plugin ba45efd058df5111837e30fb9598cfc8cbd51095, whose LICENSE is the unfilled Apache-2.0 template, with no holder line
+
+== TSX ==
+From: https://github.com/sharkdp/bat, commit a1a7917e6bdceb8ba0563254b339935df914c9db, assets/syntaxes/02_Extra/TypsecriptReact.sublime-syntax
+License: Apache-2.0 (Apache-2.0.txt)
+Copyright (c) 2018-2023 bat-developers (the conversion, MIT OR Apache-2.0)
+Note: as TypeScript; bat's file name has a typo
+
+== TOML ==
+From: https://github.com/jasonwilliams/sublime_toml_highlighting, commit f5a57e8bff694a4e6c52a491dae579aabc7427cf, TOML.sublime-syntax
+License: MIT (MIT.txt)
+Copyright (c) 2021 Jason Williams
+
+== Sass ==
+From: https://github.com/braver/SublimeSass, commit d3d94046409db6fbbc9d51dea52b589ecc9d3d48, Syntaxes/Sass.sublime-syntax
+License: MIT (MIT.txt)
+Copyright (c) 2018 Koen Lageveen
+Note: SCSS includes it by name
+
+== SCSS ==
+From: https://github.com/braver/SublimeSass, commit d3d94046409db6fbbc9d51dea52b589ecc9d3d48, Syntaxes/SCSS.sublime-syntax
+License: MIT (MIT.txt)
+Copyright (c) 2018 Koen Lageveen
+
+== Kotlin ==
+From: https://github.com/guille/sublime-kotlin, commit 8c44d40c94610bd2cbe8a9d6b9c33cf478e6cabb, Kotlin.sublime-syntax
+License: Unlicense (Unlicense.txt)
+Note: public domain dedication, no copyright line
+
+== Swift ==
+From: https://github.com/sharkdp/bat, commit a1a7917e6bdceb8ba0563254b339935df914c9db, assets/syntaxes/02_Extra/Swift.sublime-syntax
+License: MIT (MIT.txt)
+Copyright (c) 2014 Matthew Alexander <matt@queg.net>
+Copyright (c) 2018-2023 bat-developers (the conversion, MIT OR Apache-2.0)
+Note: converted by bat from quiqueg/Swift-Sublime-Package fef17119ceef28a3c4b8cf72268d6192b595365d
+
+== Dockerfile ==
+From: https://github.com/asbjornenge/Docker.tmbundle, commit 0f6b7bc87acf684f7b0790fd480731ffb4615b87, Syntaxes/Dockerfile.sublime-syntax
+License: MIT (MIT.txt)
+Copyright 2014 Asbjorn Enge
+
+== PowerShell ==
+From: https://github.com/sharkdp/bat, commit a1a7917e6bdceb8ba0563254b339935df914c9db, assets/syntaxes/02_Extra/PowerShell.sublime-syntax
+License: MIT (MIT.txt)
+Copyright (c) Microsoft Corporation
+Copyright (c) 2011 Guillermo López-Anglada (third-party code, MIT, in the Third Party Notices.txt of PowerShell/EditorSyntax 742f0b5d4b60f5930c0b47fcc1f646860521296e)
+Copyright (c) 2018-2023 bat-developers (the conversion, MIT OR Apache-2.0)
+Note: converted by bat from PowerShell/EditorSyntax 742f0b5d4b60f5930c0b47fcc1f646860521296e; one line is patched by the generator (main.rs)
+
+== syntect's own syntaxes ==
+From: https://github.com/sublimehq/Packages, commit fa6b8629c95041bf262d4c1dab95c456a0530122, LICENSE
+License: LicenseRef-sublimehq-Packages (LicenseRef-sublimehq-Packages.txt)
+Note: the 75 of syntect 5.3.0, except the three below; the license is the LICENSE of the repository (permissive, in LicenseRef-sublimehq-Packages.txt)
+
+== YAML ==
+From: https://github.com/sublimehq/Packages, commit fa6b8629c95041bf262d4c1dab95c456a0530122, YAML/YAML.sublime-syntax
+License: MIT (MIT.txt)
+Copyright (c) 2015 FichteFoll <fichtefoll2@googlemail.com>
+Note: its own license, in the header of the file
+
+== Rust ==
+From: https://github.com/sublimehq/Packages, commit fa6b8629c95041bf262d4c1dab95c456a0530122, Rust/Rust.sublime-syntax
+License: MIT (MIT.txt)
+Note: its own license, in Rust/LICENSE.txt, with no holder line
+
+== C# ==
+From: https://github.com/sublimehq/Packages, commit fa6b8629c95041bf262d4c1dab95c456a0530122, C#/C#.sublime-syntax
+License: MIT (MIT.txt)
+Copyright (c) 2016 Sublime Text HQ Pty, @gwenzek, Matthew Winter @wintermi, Adam Lickel @lickel
+Note: its own license, in the header of the file

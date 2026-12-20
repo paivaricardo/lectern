@@ -1,0 +1,18 @@
+{
+  "why": "No control character in an address.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "link",
+    "visit": 3,
+    "target": {
+      "kind": "external",
+      "href": "https://a.b/\n"
+    }
+  },
+  "refused": {
+    "error": "field",
+    "field": "href",
+    "problem": "invalid"
+  }
+}

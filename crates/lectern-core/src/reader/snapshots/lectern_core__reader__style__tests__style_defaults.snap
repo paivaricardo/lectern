@@ -1,0 +1,36 @@
+---
+source: crates/lectern-core/src/reader/style.rs
+expression: "format!(\"{:?}\\n\\n{}\", styles.attrs, styles.css)"
+---
+PageAttrs { layout: Scrolled, background: System, theme: Light, indent: false, margin: 24, column_width: 65 }
+
+@font-face {
+  font-family: "Literata";
+  src: url("lectern://fonts/Literata-VF.ttf") format("truetype");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("lectern://fonts/Literata-Italic-VF.ttf") format("truetype");
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+:root {
+  --reader-font-family: "Literata", "Noto Serif", Georgia, serif;
+  --reader-heading-font-family: var(--reader-font-family);
+  --reader-code-font-family: monospace;
+  --reader-font-size: 18px;
+  --reader-line-height: 1.6;
+  --reader-paragraph-spacing: 1;
+  --reader-word-spacing: 0em;
+  --reader-letter-spacing: 0em;
+  --reader-column-width: 65;
+  --reader-margin: 24px;
+  --reader-text-align: start;
+  --reader-hyphens: auto;
+  --reader-wrap: wrap;
+  --reader-weight: 400;
+}

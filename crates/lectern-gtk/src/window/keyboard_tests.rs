@@ -185,7 +185,8 @@ fn after_each_key_on_the_article_the_keyboard_is_on_a_row_or_in_the_article_at_e
             enter_the_first_article(&stage);
             do_it(&stage, what);
             // The article, or the page that says there is nothing to read
-            // (an article with no text): the scrolled area of the reader.
+            // (an article with no text): the scrolled area of the reader; the page of the
+            // article is the view.
             let reader = stage.reader();
             let focus = stage.focus();
             assert!(
@@ -197,7 +198,7 @@ fn after_each_key_on_the_article_the_keyboard_is_on_a_row_or_in_the_article_at_e
                             focus.is_mapped() && focus.is_ancestor(&stage.menu_button("view-more-symbolic"))
                         }))
                     || focus.as_ref().is_some_and(|focus| focus.is_mapped()
-                        && focus.is::<gtk::ScrolledWindow>()
+                        && (focus.is::<gtk::ScrolledWindow>() || focus.is::<webkit6::WebView>())
                         && focus.is_ancestor(&reader)),
                 "{width:?}, {what:?}: the keyboard is on {}; open: {:?}, rows: {:?}",
                 where_is_the_keyboard(&stage),

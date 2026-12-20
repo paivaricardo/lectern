@@ -1,0 +1,18 @@
+{
+  "why": "A coordinate.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "context-menu",
+    "visit": 3,
+    "x": -1000001,
+    "y": 2,
+    "on_selection": false
+  },
+  "limit": "max_coordinate",
+  "refused": {
+    "error": "field",
+    "field": "x",
+    "problem": "out-of-range"
+  }
+}

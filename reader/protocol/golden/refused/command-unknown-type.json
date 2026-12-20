@@ -1,0 +1,11 @@
+{
+  "why": "A `type` that the page does not know.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "teleport"
+  },
+  "refused": {
+    "error": "unknown-type"
+  }
+}

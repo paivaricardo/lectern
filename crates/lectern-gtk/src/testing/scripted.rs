@@ -42,7 +42,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use lectern_core::content::images::CachedImage;
 use lectern_core::facade::account::{Connection, Disconnected, Question, Unsynced};
 use lectern_core::facade::answer::{Saved, Search};
-use lectern_core::facade::events::Events;
+use lectern_core::facade::events::{Events, Hub};
 use lectern_core::facade::input::{Address, Destination, Document, Fraction, Name, SaveTo};
 use lectern_core::facade::list::Position;
 use lectern_core::facade::row::{ArticleText, FolderEntry, MoveChoices, Page, Row, Sidebar};
@@ -103,6 +103,10 @@ pub struct Script {
     pub moves_fail: Mutex<Option<FacadeError>>,
     /// The counter of the ids: one list for the whole door.
     ids: Mutex<UndoList>,
+    /// When it is set, `subscribe` gives the events of this hub and not the
+    /// core's: the reader's script says the events of both
+    /// (`scripted_reader`).
+    events: Mutex<Option<Arc<Hub>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -215,7 +219,7 @@ impl<A, T> Deref for Slot<A, T> {
 }
 
 impl<A: Clone, T: Send + 'static> Slot<A, T> {
-    fn new(runtime: &Handle) -> Self {
+    pub(super) fn new(runtime: &Handle) -> Self {
         Self {
             runtime: runtime.clone(),
             spy: Spy::default(),
@@ -612,7 +616,13 @@ impl Script {
             moved: Mutex::default(),
             moves_fail: Mutex::default(),
             ids: Mutex::default(),
+            events: Mutex::default(),
         }
+    }
+
+    /// From now on `subscribe` gives the events of `hub`.
+    pub(super) fn say_events_through(&self, hub: Arc<Hub>) {
+        *lock(&self.events) = Some(hub);
     }
 
     /// A new entry of the undo list, which `can_undo` says is there: the id
@@ -645,7 +655,23 @@ impl ScriptedDoor {
             inner,
             script: Arc::clone(&script),
         };
-        (AppCore::from_door(Arc::new(door)), script)
+        // The reader's door is the real one: the pages of the articles come from
+        // the library that the script stands in front of.
+        let reader: Arc<dyn lectern_core::facade::ReaderDoor> = Arc::new(door.inner.clone());
+        (AppCore::from_doors(Arc::new(door), reader), script)
+    }
+
+    /// The same, with the door as the object that `AppCore::from_doors` takes.
+    pub(super) fn shared_in_front_of(
+        inner: AppCore,
+        runtime: &Handle,
+    ) -> (Arc<dyn Door>, Arc<Script>) {
+        let script = Arc::new(Script::new(runtime));
+        let door = Self {
+            inner,
+            script: Arc::clone(&script),
+        };
+        (Arc::new(door), script)
     }
 
     fn undone(&self, id: UndoId, kind: UndoKind) -> Undone {
@@ -677,7 +703,10 @@ impl Door for ScriptedDoor {
 
     fn subscribe(&self) -> Events {
         self.script.on.subscribe.note(());
-        self.inner.subscribe()
+        match lock(&self.script.events).as_ref() {
+            Some(hub) => hub.subscribe(),
+            None => self.inner.subscribe(),
+        }
     }
 
     fn status(&self) -> Status {

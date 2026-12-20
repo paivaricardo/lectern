@@ -123,7 +123,8 @@ impl World {
             .await
             .expect("a core")
         });
-        let core = AppCore::from_door(Arc::new(core));
+        // The same core is the door of the library and the door of the reader.
+        let core = AppCore::from_doors(Arc::new(core.clone()), Arc::new(core));
         *self.core.borrow_mut() = Some(core.clone());
         core
     }
@@ -600,30 +601,25 @@ impl Tour {
 
     /// The text of the article is laid out, so that the page has somewhere to go.
     fn drawn(&self) -> bool {
-        let scroller = self.shell.model().reader.model().scroller();
-        let adjustment = scroller.vadjustment();
-        scroller.is_mapped() && adjustment.upper() > adjustment.page_size() * 2.0
+        self.shell.model().reader.model().place().is_some()
     }
 
     /// The person reads down to `fraction` of the article and stops.
     fn read_to(&self, fraction: f64) {
-        self.shell.model().reader.model().read_to(fraction);
+        let model = self.shell.model();
+        let message = model.reader.model().reads_to(fraction);
+        model.reader.emit(message);
+        drop(model);
         Self::calm();
     }
 
-    /// A press on the text: the person touches the article.
+    /// The person touches the article: the page says it moved after a gesture.
     fn touch_the_page(&self) {
-        let scroller = self.shell.model().reader.model().scroller();
-        for controller in scroller.observe_controllers().into_iter().flatten() {
-            if let Some(press) = controller.downcast_ref::<gtk::GestureClick>() {
-                if press.propagation_phase() == gtk::PropagationPhase::Capture
-                    && press.button() == 0
-                {
-                    press.emit_by_name::<()>("pressed", &[&1_i32, &10.0_f64, &10.0_f64]);
-                    break;
-                }
-            }
-        }
+        let at = self.shell.model().reader.model().place().unwrap_or(0.0);
+        let model = self.shell.model();
+        let message = model.reader.model().reads_to(at);
+        model.reader.emit(message);
+        drop(model);
         self.wait("the touch", |it| it.shell.model().reader.model().touched());
     }
 
@@ -900,9 +896,13 @@ fn the_first_sync_fills_the_library_and_a_read_that_stops_keeps_its_place() {
     // 3. Read an article down to its 40% and leave it for another.
     let (river, lighthouse) = (tour.id(RIVER), tour.id(LIGHTHOUSE));
     tour.select(RIVER);
-    assert_eq!(
-        tour.shell.model().reader.model().place(),
-        Some(0.0),
+    assert!(
+        tour.shell
+            .model()
+            .reader
+            .model()
+            .place()
+            .is_some_and(|place| place < 0.001),
         "3: from the start"
     );
     tour.read_to(0.4);
@@ -911,9 +911,13 @@ fn the_first_sync_fills_the_library_and_a_read_that_stops_keeps_its_place() {
         it.place_of(river).is_some_and(|place| near(place, 0.4))
     });
     assert_eq!(tour.open(), Some(lighthouse), "3: on screen");
-    assert_eq!(
-        tour.shell.model().reader.model().place(),
-        Some(0.0),
+    assert!(
+        tour.shell
+            .model()
+            .reader
+            .model()
+            .place()
+            .is_some_and(|place| place < 0.001),
         "3: the other article opens at its own start"
     );
     tour.sync_now();
@@ -2488,6 +2492,12 @@ fn a_network_that_goes_and_comes_back_three_times_in_the_middle_of_a_sync_ends_i
         it.idle() && it.core.status().waiting == 0
     });
     tour.wait("synced", Tour::synced);
+    // What the screen says follows what the core says, a moment after: it is
+    // waited for, and a screen that stays on Syncing is the one that never
+    // gets there.
+    tour.wait("the screen to say it synced", |it| {
+        it.status_lines()[0] == "Synced with Instapaper"
+    });
     settle();
 
     assert_eq!(

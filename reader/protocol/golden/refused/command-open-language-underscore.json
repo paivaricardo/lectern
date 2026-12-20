@@ -1,0 +1,17 @@
+{
+  "why": "A language tag has no `_`.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "open",
+    "visit": 3,
+    "address": "lectern://reader/article/1",
+    "dir": "ltr",
+    "language": "pt_BR"
+  },
+  "refused": {
+    "error": "field",
+    "field": "language",
+    "problem": "invalid"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "why": "Only http, https and mailto open.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "link",
+    "visit": 3,
+    "target": {
+      "kind": "external",
+      "href": "file:///etc/passwd"
+    }
+  },
+  "refused": {
+    "error": "field",
+    "field": "href",
+    "problem": "invalid"
+  }
+}

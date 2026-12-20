@@ -1,0 +1,144 @@
+<!--
+SPDX-FileCopyrightText: 2026 Ricardo Paiva
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- A control character is written as \u{N} (N in hexadecimal): the test puts it back, and the file stays text. -->
+@@@@ md-raw-script
+Text
+
+<script>ran();fetch('http://127.0.0.1:9/v/x')</script>
+
+more
+@@@@ md-raw-iframe
+<iframe src="http://127.0.0.1:9/v/x"></iframe>
+
+text
+@@@@ md-raw-onerror
+Inline <img src=x onerror="ran();fetch('http://127.0.0.1:9/v/x')"> text
+@@@@ md-raw-img-http
+<img src="http://127.0.0.1:9/v/x"> and <link rel=stylesheet href="http://127.0.0.1:9/v/x">
+@@@@ md-raw-style
+<style>@import url(http://127.0.0.1:9/v/x);</style>
+
+text
+@@@@ md-raw-svg
+<svg onload="ran()"><image href="http://127.0.0.1:9/v/x"/></svg>
+@@@@ md-raw-details
+<details open ontoggle="ran()"><summary>x</summary></details>
+@@@@ md-raw-meta-refresh
+<meta http-equiv="refresh" content="0;url=http://127.0.0.1:9/v/x">
+@@@@ md-comment-trick
+<!-- --><script>ran()</script><!-- -->
+@@@@ md-native-image-http
+![alt](http://127.0.0.1:9/v/x)
+@@@@ md-native-image-ref
+![alt][r]
+
+[r]: http://127.0.0.1:9/v/x
+@@@@ md-native-link-javascript
+[click me](<javascript:ran()>)
+@@@@ md-native-link-http
+[click me](http://127.0.0.1:9/v/x)
+@@@@ md-native-autolink
+<http://127.0.0.1:9/v/x>
+@@@@ md-native-image-data
+![alt](<data:text/html,%3Cscript%3Eran()%3C/script%3E>)
+@@@@ md-native-image-title-quote
+![alt](lectern://image/ok.png "x\" onerror=\"ran()")
+@@@@ md-native-link-title-quote
+[t](lectern://image/ok.png "x\" onmouseover=\"ran()")
+@@@@ md-code-fence-html
+```html
+<script>ran()</script>
+```
+@@@@ md-link-nocsp
+[go](lectern://reader/nocsp.html)
+@@@@ md-entity-trick
+&lt;script&gt;ran()&lt;/script&gt;
+@@@@ md2-js-case
+[x](JaVaScRiPt:ran())
+@@@@ md2-js-entity
+[x](&#x6A;avascript:ran())
+@@@@ md2-js-space
+[x](<\u{1}javascript:ran()>) [y](< java	script:ran()>)
+@@@@ md2-data-link
+[x](<data:text/html,%3Cscript%3Eran()%3C/script%3E>)
+@@@@ md2-autolink-js
+<javascript:ran()>
+@@@@ md2-image-dotdot
+![x](lectern://image/../reader/ran/md2/up/0)
+@@@@ md2-image-case
+![x](LECTERN://image/1) ![x](HTTP://127.0.0.1/1)
+@@@@ md2-lectern-link
+[x](lectern://reader/article/legit)
+@@@@ md2-alt-quote
+![a" onerror="ran()](x:y)
+@@@@ md2-title-quote
+[t](http://a.invalid "x&quot; onmouseover=&quot;ran()")
+@@@@ md2-fence-info
+```x"><img/src=x:y/onerror=ran()>
+code
+```
+@@@@ md2-footnote-name
+a[^"><img/src=x:y/onerror=1>]
+
+[^"><img/src=x:y/onerror=1>]: note
+@@@@ md2-nul
+a\u{0}b <scr\u{0}ipt>ran()</script>
+@@@@ md2-html-unclosed
+<!-- never closed
+
+<img src=x:y onerror="ran()">
+
+[x](http://127.0.0.1:9/v/x)
+@@@@ md2-html-cdata
+<![CDATA[<script>ran()</script>]]>
+
+<?php <script>ran()</script> ?>
+
+<plaintext>
+
+text
+@@@@ md2-table-cell-html
+| a |
+|---|
+| <img src=x:y onerror="ran()"> |
+@@@@ md2-math-text
+$\text{</math><img src=x:y onerror=ran()>}$ and $$</span><script>ran()</script>$$
+@@@@ md2-math-operatorname-script
+$\operatorname{<img src=x:y onerror="ran()">}$
+@@@@ md2-math-operatorname-net
+$\operatorname{<img src=http://127.0.0.1:9/v/x><a href=http://127.0.0.1:9/v/x target=_blank>x</a>}$
+@@@@ md2-math-error-context
+$\zz<img src=//a>$
+@@@@ md2-heading-attrs
+# title {#id .c onclick="ran()" onfocus=x}
+@@@@ md2-heading-clobber
+# webkit
+
+# reader
+
+# addEventListener
+@@@@ md3-clobber-raw
+<a name="createRange">x</a> <a id="body">x</a> <p id="documentElement">x</p> <img name="getSelection" id="getSelection" src="http://127.0.0.1:9/v/x"> <form name="body"><input name="createRange"></form> <div id="createRange" name="getSelection">x</div> <a name="body" id="documentElement" href="#createRange">y</a>
+@@@@ md3-clobber-table
+<table id="body" name="createRange"><tr id="documentElement" name="getSelection"><td id="createRange" name="body">x</td></tr></table>
+@@@@ md3-clobber-heading
+# createRange
+
+## body
+
+### documentElement
+
+#### getSelection
+
+[to createRange](#createRange) [to body](#body) [to documentElement](#documentElement) [to getSelection](#getSelection) [to nothing](#nothing)
+@@@@ md3-clobber-footnote
+x[^createRange] y[^body] z[^documentElement] w[^getSelection]
+
+[^createRange]: a
+[^body]: b
+[^documentElement]: c
+[^getSelection]: d
+@@@@ md3-sentinels
+[a](#x\u{1}y) [b](#\u{2}) [c](#x%01%02y) \u{1} \u{2} <a href="#x\u{1}">z</a> ![\u{1}](http://127.0.0.1:9/v/x \u{2}) `\u{1}`

@@ -125,6 +125,15 @@ pub enum Event {
     UndoGone(UndoId),
     /// The settings changed (the interval of the periodic sync).
     Settings,
+    /// The reading settings changed (`ReaderDoor::change_reader_settings`), or
+    /// the list of fonts did (a font added, imported, removed or brought
+    /// back): the reader makes its sheet again.
+    ReaderSettingsChanged,
+    /// A place of reading was saved (`ReaderDoor::save_reading_place`), after
+    /// the `Articles::Changed` of the same article.
+    ReadingPlaceSaved {
+        item: ItemId,
+    },
 }
 
 /// The sender of the events, held by the core.

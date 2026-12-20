@@ -49,7 +49,7 @@ impl Drop for Harness {
 }
 
 fn ago(seconds: i64) -> Timestamp {
-    Timestamp::now() - SignedDuration::from_secs(seconds)
+    wake::wall() - SignedDuration::from_secs(seconds)
 }
 
 /// A connected account, syncing, with a token that works, that last synced
@@ -592,11 +592,17 @@ fn a_screen_reader_is_told_of_the_token_once_and_of_nothing_else() {
 
 #[gtk::test]
 fn the_last_sync_keeps_true_with_no_event_and_the_timer_is_for_that_moment_only() {
-    // 58 seconds ago: "Just now" for two seconds more.
+    // 58 seconds ago: "Just now" for two seconds more. The time of day waits
+    // for the test: the two seconds that the window takes to open on a slow
+    // machine are not the two that the age has left.
+    wake::hold_the_clock();
     let bar = open(connected(Some(58)));
     assert_eq!(bar.labels().1.as_deref(), Some("Just now"));
     let wait = bar.tester.model().wake.due_in().expect("a timer is armed");
     assert!(wait <= Duration::from_secs(2), "{wait:?}");
+    // The two seconds go by for the time of day, and the timer, which still
+    // has its own, is what turns the minute.
+    wake::sleep(SignedDuration::from_secs(2));
 
     wait_until("the minute to turn", || {
         bar.labels().1.as_deref() == Some("1 minute ago")

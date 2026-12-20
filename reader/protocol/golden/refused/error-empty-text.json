@@ -1,0 +1,14 @@
+{
+  "why": "An error says something.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "error",
+    "text": ""
+  },
+  "refused": {
+    "error": "field",
+    "field": "text",
+    "problem": "invalid"
+  }
+}

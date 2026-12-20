@@ -1,0 +1,15 @@
+{
+  "why": "A wheel has its four numbers.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "wheel",
+    "x": 1,
+    "y": 2,
+    "dy": 3,
+    "notch": false
+  },
+  "refused": {
+    "error": "malformed"
+  }
+}

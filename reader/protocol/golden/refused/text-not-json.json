@@ -1,0 +1,8 @@
+{
+  "why": "Not JSON at all.",
+  "direction": "message",
+  "text": "not json",
+  "refused": {
+    "error": "malformed"
+  }
+}

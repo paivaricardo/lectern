@@ -1,0 +1,15 @@
+{
+  "why": "A visit as a string.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "fonts-missing",
+    "visit": "1",
+    "families": [
+      "a"
+    ]
+  },
+  "refused": {
+    "error": "malformed"
+  }
+}

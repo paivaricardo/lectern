@@ -1,0 +1,14 @@
+{
+  "why": "A message of an article with no visit.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "fonts-missing",
+    "families": [
+      "a"
+    ]
+  },
+  "refused": {
+    "error": "malformed"
+  }
+}

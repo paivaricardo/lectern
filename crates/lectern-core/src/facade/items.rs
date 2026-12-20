@@ -41,6 +41,7 @@ use super::FacadeError;
 use crate::instapaper::{ApiConnector, InstapaperApi};
 use crate::library::types::{Item, ItemId, Progress, TagId};
 use crate::library::{folders, items, tags, LibraryError};
+use crate::reader::ReaderError;
 use crate::secrets::SecretStore;
 use crate::sync::outbox::{self, Thing};
 
@@ -197,17 +198,18 @@ where
         self.command_with(true, prepare, change, after)
     }
 
-    fn command_with<P, R, T>(
+    fn command_with<P, R, T, E>(
         &self,
         blocking: bool,
         prepare: impl FnOnce(Timestamp) -> P + Send + 'static,
-        change: impl FnOnce(&Transaction<'_>, Timestamp, P) -> Result<R, LibraryError> + Send + 'static,
+        change: impl FnOnce(&Transaction<'_>, Timestamp, P) -> Result<R, E> + Send + 'static,
         after: impl FnOnce(&Self, R) -> T + Send + 'static,
     ) -> Task<T>
     where
         P: Send + 'static,
         R: Send + 'static,
         T: Send + 'static,
+        E: Into<FacadeError> + Send + 'static,
     {
         let alive = match self.alive() {
             Ok(alive) => alive,
@@ -235,13 +237,59 @@ where
             let done = library
                 .call(move |connection| {
                     let transaction = connection.transaction()?;
-                    let done = change(&transaction, now, prepared)?;
-                    transaction.commit()?;
-                    Ok(done)
+                    match change(&transaction, now, prepared) {
+                        Ok(done) => {
+                            transaction.commit()?;
+                            Ok(Ok(done))
+                        }
+                        // The transaction goes out of scope and is rolled back:
+                        // an error of the change never leaves half of it.
+                        Err(error) => Ok(Err(error)),
+                    }
                 })
-                .await?;
+                .await?
+                .map_err(Into::into)?;
             Ok(after(&core, done))
         })
+    }
+
+    /// A command whose change answers [`ReaderError`]: the same as
+    /// [`command`](Self::command), and **any error rolls the transaction back**
+    /// and comes to the caller as itself ([`FacadeError::Reader`], or the
+    /// library's own). The reader's functions that change something take the
+    /// transaction, and answer `ReaderError`, which `command` cannot carry.
+    pub(super) fn command_reader<R, T>(
+        &self,
+        change: impl FnOnce(&Transaction<'_>, Timestamp) -> Result<R, ReaderError> + Send + 'static,
+        after: impl FnOnce(&Self, R) -> T + Send + 'static,
+    ) -> Task<T>
+    where
+        R: Send + 'static,
+        T: Send + 'static,
+    {
+        self.command_with(
+            false,
+            |_| (),
+            move |transaction, now, ()| change(transaction, now),
+            after,
+        )
+    }
+
+    /// [`command_reader`](Self::command_reader) with work to do before the
+    /// transaction, as [`command_prepared`](Self::command_prepared) has: the
+    /// copy of a font file, which must not be made inside it.
+    pub(super) fn command_reader_prepared<P, R, T>(
+        &self,
+        prepare: impl FnOnce(Timestamp) -> P + Send + 'static,
+        change: impl FnOnce(&Transaction<'_>, Timestamp, P) -> Result<R, ReaderError> + Send + 'static,
+        after: impl FnOnce(&Self, R) -> T + Send + 'static,
+    ) -> Task<T>
+    where
+        P: Send + 'static,
+        R: Send + 'static,
+        T: Send + 'static,
+    {
+        self.command_with(true, prepare, change, after)
     }
 
     /// Tells that these articles changed.

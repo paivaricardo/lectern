@@ -118,7 +118,9 @@ build: $(CONFIG_RS)
 # processes, each on a Broadway display of its own; the others run as they are.
 test: $(CONFIG_RS)
 	$(Q)python3 -B build-aux/shard-tests-selftest.py
-	$(Q)$(CARGO) test --no-run
+	$(Q)python3 -B build-aux/fetch-fonts-selftest.py
+	$(Q)python3 -B build-aux/fonts-manifest.py --check
+	$(Q)$(CARGO) test --no-run $(TEST_ARGS)
 	$(Q)$(HEADLESS) cargo test --offline --config 'target."cfg(unix)".runner=["python3","-B","$(TEST_RUNNER)"]' $(TEST_ARGS)
 
 # clippy fails on any warning (-D warnings), the pedantic ones included. The

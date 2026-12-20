@@ -676,7 +676,7 @@ fn choosing_another_row_while_an_article_is_wanted_gives_the_wanted_one_up() {
     wait_until("the question", || gate.waiting() == 1);
 
     // The person chooses a row while the core is still thinking.
-    shown.tester.model().rows.select(0, false);
+    shown.tester.model().rows.choose(0);
     shown.tester.process_events();
     assert!(shown.tester.model().wanted.is_none());
     let row = shown
@@ -974,6 +974,202 @@ fn an_undone_article_that_is_told_to_have_left_and_is_not_of_the_section_leaves_
     crate::testing::display::run_for(std::time::Duration::from_millis(300));
 
     assert_eq!(selected_title(&shown).as_deref(), Some("Article 2"));
+}
+
+// --- The orders of the news around an Undo (TAR-080) --------------------------
+
+/// Archives or brings back an article in what the core would say.
+fn archive_in_the_world(shown: &Shown, item: i64, archived: bool) {
+    shown.change_world(|world| {
+        world
+            .iter_mut()
+            .find(|row| row.item.id == ItemId(item))
+            .expect("a row")
+            .item
+            .archived = archived;
+    });
+}
+
+/// The row of an article as the core says it now.
+fn row_in_the_world(shown: &Shown, item: i64) -> lectern_core::facade::row::Row {
+    shown
+        .script
+        .world
+        .lock()
+        .expect("a lock")
+        .iter()
+        .find(|row| row.item.id == ItemId(item))
+        .expect("a row")
+        .clone()
+}
+
+/// The reading that said that the article left comes after the Undo has put
+/// its row back, and the row is chosen: the article stays chosen.
+#[gtk::test]
+fn an_old_left_does_not_take_the_choice_from_an_undone_article_whose_row_is_back() {
+    let shown = open_articles(5);
+    shown.tester.model().rows.choose(2);
+    archive_in_the_world(&shown, 3, true);
+    shown.changed(&[3]);
+    wait_until("the article gone", || {
+        shown.selected() == Some(ItemId(2)) && shown.held() == 4
+    });
+    archive_in_the_world(&shown, 3, false);
+    shown.tester.send_input(Input::Select(ItemId(3)));
+    shown.changed(&[3]);
+    wait_until("the article back", || {
+        shown.selected() == Some(ItemId(3)) && shown.held() == 5
+    });
+
+    shown.tester.send_input(Input::Left(ItemId(3)));
+    crate::testing::display::settle();
+
+    assert_eq!(selected_title(&shown).as_deref(), Some("Article 3"));
+}
+
+/// The same reading comes before the row is back: the wish for the article is
+/// not forgotten.
+#[gtk::test]
+fn an_old_left_before_the_row_of_an_undone_article_is_back_does_not_forget_it() {
+    let shown = open_articles(5);
+    shown.tester.model().rows.choose(2);
+    archive_in_the_world(&shown, 3, true);
+    shown.changed(&[3]);
+    wait_until("the article gone", || {
+        shown.selected() == Some(ItemId(2)) && shown.held() == 4
+    });
+    archive_in_the_world(&shown, 3, false);
+    shown.tester.send_input(Input::Select(ItemId(3)));
+    shown.tester.process_events();
+
+    shown.tester.send_input(Input::Left(ItemId(3)));
+    crate::testing::display::settle();
+    shown.changed(&[3]);
+    wait_until("the row", || shown.held() == 5);
+    crate::testing::display::settle();
+
+    assert_eq!(selected_title(&shown).as_deref(), Some("Article 3"));
+}
+
+/// Archived 4, then 3; both taken back, and the news of 3 is late: the one
+/// that was undone last is the one that ends chosen.
+#[gtk::test]
+fn two_undos_in_a_row_end_on_the_last_article_undone_when_the_departure_of_the_first_is_late() {
+    let shown = open_articles(5);
+    shown.tester.model().rows.choose(1);
+    archive_in_the_world(&shown, 4, true);
+    shown.changed(&[4]);
+    wait_until("4 gone", || {
+        shown.selected() == Some(ItemId(3)) && shown.held() == 4
+    });
+    // The answer about 3 is held, as it was when it was asked.
+    let news = shown.script.on.rows.hold();
+    archive_in_the_world(&shown, 3, true);
+    let gone = row_in_the_world(&shown, 3);
+    shown.changed(&[3]);
+    wait_until("the question", || news.arrived() == 1);
+
+    // Both are taken back, the last one is 4.
+    archive_in_the_world(&shown, 3, false);
+    shown.tester.send_input(Input::Select(ItemId(3)));
+    archive_in_the_world(&shown, 4, false);
+    shown.tester.send_input(Input::Select(ItemId(4)));
+    shown.tester.process_events();
+    assert!(news.answer(vec![gone]));
+    crate::testing::display::settle();
+    news.open();
+    shown.changed(&[3]);
+    shown.changed(&[4]);
+    wait_until("the rows", || shown.held() == 5);
+    crate::testing::display::settle();
+
+    assert_eq!(selected_title(&shown).as_deref(), Some("Article 4"));
+}
+
+/// J right behind the departure is the person's, and it is not undone.
+#[gtk::test]
+fn j_right_behind_the_departure_of_an_undone_article_is_not_taken_back() {
+    let shown = open_articles(5);
+    shown.tester.send_input(Input::Select(ItemId(3)));
+    wait_until("the article", || shown.selected() == Some(ItemId(3)));
+    let gate = shown.script.on.item.hold();
+
+    shown.tester.send_input(Input::Left(ItemId(3)));
+    shown.tester.send_input(Input::Action(Id::NextItem));
+    wait_until("the question", || gate.waiting() == 1);
+    wait_until("J", || shown.selected() == Some(ItemId(1)));
+    gate.answer(row_in_the_world(&shown, 3));
+    crate::testing::display::settle();
+
+    assert_eq!(selected_title(&shown).as_deref(), Some("Article 1"));
+}
+
+/// End pressed while the core says where an article is: the answer is for that
+/// article only, and End is still wanted.
+#[gtk::test]
+fn an_end_pressed_while_the_core_says_where_an_article_is_is_not_forgotten() {
+    let shown = open_articles(120);
+    shown.tester.send_input(Input::Select(ItemId(118)));
+    wait_until("the article", || shown.selected() == Some(ItemId(118)));
+    archive_in_the_world(&shown, 118, true);
+    let _pages = shown.script.on.list.hold();
+    let gate = shown.script.on.item.hold();
+    shown.tester.send_input(Input::Left(ItemId(118)));
+    wait_until("the question", || gate.waiting() == 1);
+
+    shown.tester.send_input(Input::End);
+    shown.tester.process_events();
+    gate.answer(row_in_the_world(&shown, 118));
+    crate::testing::display::settle();
+
+    assert!(
+        matches!(shown.tester.model().wanted, Some(Wanted::Last)),
+        "End was forgotten"
+    );
+}
+
+/// What the person does with the article after the Undo is not an Undo: it is
+/// archived again, or deleted, by the event and by the reading, and nothing
+/// is waited for afterwards.
+#[gtk::test]
+fn an_undone_article_that_is_archived_or_deleted_again_leaves_no_wish_behind() {
+    for (deleted, left_first) in [(false, true), (false, false), (true, true), (true, false)] {
+        let shown = open_articles(5);
+        shown.tester.send_input(Input::Select(ItemId(3)));
+        wait_until("the article", || shown.selected() == Some(ItemId(3)));
+        crate::testing::display::settle();
+        if deleted {
+            shown.change_world(|world| world.retain(|row| row.item.id != ItemId(3)));
+        } else {
+            archive_in_the_world(&shown, 3, true);
+        }
+        if left_first {
+            shown.tester.send_input(Input::Left(ItemId(3)));
+        }
+        if deleted {
+            shown.removed(&[3]);
+        } else {
+            shown.changed(&[3]);
+        }
+        wait_until("the row gone", || shown.held() == 4);
+        wait_until("the answer", || shown.tester.model().wanted.is_none());
+        crate::testing::display::settle();
+        assert_eq!(
+            selected_title(&shown).as_deref(),
+            Some("Article 2"),
+            "{deleted} {left_first}"
+        );
+
+        // The phone brings it back much later: nobody asked for it.
+        if deleted {
+            continue;
+        }
+        archive_in_the_world(&shown, 3, false);
+        shown.changed(&[3]);
+        wait_until("the row", || shown.held() == 5);
+        crate::testing::display::settle();
+        assert_eq!(selected_title(&shown).as_deref(), Some("Article 2"));
+    }
 }
 
 #[gtk::test]
@@ -2619,7 +2815,7 @@ fn a_library_of_twenty_thousand_opens_scrolls_and_reloads_without_holding_the_sc
     // Choosing the last article: every page comes. End is what it asks.
     let started = Instant::now();
     shown.tester.send_input(Input::End);
-    wait_until("the last article", || {
+    crate::testing::display::wait_while_it_works("the last article", || {
         shown.selected() == Some(ItemId(1)) && shown.held() == 20_000
     });
     let to_the_end = started.elapsed();
@@ -2627,7 +2823,9 @@ fn a_library_of_twenty_thousand_opens_scrolls_and_reloads_without_holding_the_sc
 
     // A reload with everything held: the core is asked for 20,000 rows and
     // nothing changed, so nothing is touched.
-    wait_until("the end on screen", || {
+    // Twenty thousand rows are work for the processor, and a slow machine that
+    // runs other tests gives it its time late: it is waited for while it works.
+    crate::testing::display::wait_while_it_works("the end on screen", || {
         shown
             .titles()
             .last()
@@ -2642,7 +2840,9 @@ fn a_library_of_twenty_thousand_opens_scrolls_and_reloads_without_holding_the_sc
     });
     let started = Instant::now();
     shown.say(Event::Reload);
-    wait_until("the reload", || !shown.tester.model().listing.is_loading());
+    crate::testing::display::wait_while_it_works("the reload", || {
+        !shown.tester.model().listing.is_loading()
+    });
     shown.tester.process_events();
     let reloaded = started.elapsed();
     let reload_stall = stalls.worst();
@@ -2836,4 +3036,249 @@ fn a_list_with_nothing_to_choose_says_so_once_and_takes_it_back() {
     assert_eq!(said(&shown), [true], "nothing to choose there");
     shown.tester.send_input(Input::Area(Area::Documents));
     assert!(said(&shown).is_empty(), "and nothing is said twice");
+}
+
+// --- What the person asked for is not undone by older news (TAR-080) ---------
+
+/// The page after the rows that are held, from the world.
+fn the_page_after_the_rows_held(shown: &Shown) -> Page {
+    let last = shown
+        .tester
+        .model()
+        .listing
+        .held()
+        .next_page()
+        .expect("a page");
+    let all: Vec<_> = shown
+        .script
+        .world
+        .lock()
+        .expect("a lock")
+        .iter()
+        .filter(|row| row.item.id.0 < last.id.0)
+        .cloned()
+        .collect();
+    let rows: Vec<_> = all.iter().take(50).cloned().collect();
+    Page {
+        next: rows
+            .last()
+            .filter(|_| all.len() > 50)
+            .map(|row| lectern_core::library::items::Cursor::from(&row.item)),
+        rows,
+    }
+}
+
+/// Article `item` is undone (in the rows, chosen), End is pressed and the pages
+/// are on their way; then older news takes the article out.
+fn end_pressed_then(news: impl Fn(&Shown), undone: bool) -> Option<String> {
+    let shown = open_articles(120);
+    if undone {
+        shown.tester.send_input(Input::Select(ItemId(118)));
+    } else {
+        shown.tester.model().rows.choose(2);
+    }
+    wait_until("the article", || shown.selected() == Some(ItemId(118)));
+    crate::testing::display::settle();
+    let pages = shown.script.on.list.hold();
+    shown.tester.send_input(Input::End);
+    wait_until("a page", || pages.waiting() == 1);
+    assert!(matches!(shown.tester.model().wanted, Some(Wanted::Last)));
+    news(&shown);
+    crate::testing::display::settle();
+    let held = shown.held();
+    pages.open();
+    let page = the_page_after_the_rows_held(&shown);
+    assert!(pages.answer(page));
+    wait_until("the page", || shown.held() > held);
+    crate::testing::display::settle();
+    selected_title(&shown)
+}
+
+#[gtk::test]
+fn end_pressed_while_pages_come_is_not_forgotten_by_an_old_left_of_an_undone_article() {
+    let end = end_pressed_then(
+        |shown| shown.tester.send_input(Input::Left(ItemId(118))),
+        true,
+    );
+    assert_eq!(end.as_deref(), Some("Article 1"));
+}
+
+#[gtk::test]
+fn end_pressed_while_pages_come_is_not_forgotten_when_the_row_of_an_undone_article_leaves() {
+    let end = end_pressed_then(
+        |shown| {
+            archive_in_the_world(shown, 118, true);
+            shown.changed(&[118]);
+            wait_until("the row gone", || {
+                !shown
+                    .tester
+                    .model()
+                    .listing
+                    .held()
+                    .rows()
+                    .iter()
+                    .any(|row| row.item.id == ItemId(118))
+            });
+        },
+        true,
+    );
+    assert_eq!(end.as_deref(), Some("Article 1"));
+}
+
+#[gtk::test]
+fn end_pressed_while_pages_come_is_not_forgotten_when_the_chosen_row_leaves_with_no_undo() {
+    let end = end_pressed_then(
+        |shown| {
+            archive_in_the_world(shown, 118, true);
+            shown.changed(&[118]);
+        },
+        false,
+    );
+    assert_eq!(end.as_deref(), Some("Article 1"));
+}
+
+#[gtk::test]
+fn j_on_the_last_row_held_is_not_forgotten_by_an_old_left() {
+    let shown = open_articles(120);
+    let last = shown
+        .tester
+        .model()
+        .listing
+        .held()
+        .rows()
+        .last()
+        .expect("a row")
+        .item
+        .id;
+    shown.tester.send_input(Input::Select(last));
+    wait_until("the article", || shown.selected() == Some(last));
+    crate::testing::display::settle();
+    // The page that came near the end may have come: hold from here.
+    let last = shown
+        .tester
+        .model()
+        .listing
+        .held()
+        .rows()
+        .last()
+        .expect("a row")
+        .item
+        .id;
+    let pages = shown.script.on.list.hold();
+    shown.tester.send_input(Input::Select(last));
+    wait_until("the article", || shown.selected() == Some(last));
+    shown.tester.process_events();
+    shown.tester.send_input(Input::Action(Id::NextItem));
+    shown.tester.process_events();
+    assert!(
+        matches!(shown.tester.model().wanted, Some(Wanted::After(_))),
+        "{:?} {last:?}",
+        shown.tester.model().wanted
+    );
+    shown.tester.send_input(Input::Left(last));
+    crate::testing::display::settle();
+    let held = shown.held();
+    pages.open();
+    let page = the_page_after_the_rows_held(&shown);
+    assert!(pages.answer(page));
+    wait_until("the page", || shown.held() > held);
+    crate::testing::display::settle();
+    assert_eq!(shown.selected(), Some(ItemId(last.0 - 1)));
+}
+
+/// The first row was undone; old news takes the row out; the person presses Up
+/// on the row that the list went to (the first one now), or Enter on it.
+fn the_person_acts_on_the_next_row_while(act: impl Fn(&Shown)) -> Option<String> {
+    let shown = open_articles(5);
+    shown.tester.send_input(Input::Select(ItemId(5)));
+    wait_until("the article", || shown.selected() == Some(ItemId(5)));
+    crate::testing::display::settle();
+    let gate = shown.script.on.item.hold();
+    let back = row_in_the_world(&shown, 5);
+    archive_in_the_world(&shown, 5, true);
+    shown.changed(&[5]);
+    wait_until("the next", || {
+        shown.selected() == Some(ItemId(4)) && shown.held() == 4
+    });
+    wait_until("the question", || gate.waiting() == 1);
+    act(&shown);
+    shown.tester.process_events();
+    archive_in_the_world(&shown, 5, false);
+    gate.answer(back);
+    shown.changed(&[5]);
+    wait_until("the row", || shown.held() == 5);
+    crate::testing::display::settle();
+    selected_title(&shown)
+}
+
+#[gtk::test]
+fn up_gives_the_undone_article_up_when_the_list_went_to_the_next_row() {
+    let now = the_person_acts_on_the_next_row_while(|shown| shown.tester.send_input(Input::GiveUp));
+    assert_eq!(now.as_deref(), Some("Article 4"));
+}
+
+#[gtk::test]
+fn enter_on_the_next_row_gives_the_undone_article_up() {
+    let now =
+        the_person_acts_on_the_next_row_while(|shown| shown.tester.send_input(Input::Activate(0)));
+    assert_eq!(now.as_deref(), Some("Article 4"));
+}
+
+/// The same after `Left`, whose question has no wish now.
+#[gtk::test]
+fn up_gives_the_undone_article_up_after_an_old_left() {
+    let shown = open_articles(2);
+    shown.tester.send_input(Input::Select(ItemId(1)));
+    wait_until("the article", || shown.selected() == Some(ItemId(1)));
+    crate::testing::display::settle();
+    let gate = shown.script.on.item.hold();
+    shown.tester.send_input(Input::Left(ItemId(1)));
+    wait_until("the question", || {
+        gate.waiting() == 1 && shown.selected() == Some(ItemId(2))
+    });
+    shown.tester.process_events();
+    shown.tester.send_input(Input::GiveUp);
+    shown.tester.process_events();
+    gate.answer(row_in_the_world(&shown, 1));
+    crate::testing::display::settle();
+    assert_eq!(selected_title(&shown).as_deref(), Some("Article 2"));
+}
+
+/// The undone article is the only one: never a reader without a choice.
+#[gtk::test]
+fn the_only_article_undone_and_told_to_have_left_stays_chosen() {
+    let shown = open_articles(1);
+    shown.tester.send_input(Input::Select(ItemId(1)));
+    wait_until("the article", || shown.selected() == Some(ItemId(1)));
+    crate::testing::display::settle();
+    shown.outputs();
+    shown.tester.send_input(Input::Left(ItemId(1)));
+    crate::testing::display::settle();
+    assert_eq!(shown.selected(), Some(ItemId(1)));
+    let outputs = shown.outputs();
+    assert!(
+        matches!(outputs.last(), Some(Output::Selected(Some(_)))),
+        "{outputs:?}"
+    );
+}
+
+/// A sync (reload) in the middle.
+#[gtk::test]
+fn a_reload_in_the_middle_asks_the_core_at_most_twice() {
+    let shown = open_articles(5);
+    shown.tester.send_input(Input::Select(ItemId(3)));
+    wait_until("the article", || shown.selected() == Some(ItemId(3)));
+    crate::testing::display::settle();
+    let times = shown.script.on.item.times();
+    archive_in_the_world(&shown, 3, true);
+    shown.say(Event::Reload);
+    wait_until("gone", || shown.held() == 4);
+    archive_in_the_world(&shown, 3, false);
+    shown.say(Event::Reload);
+    crate::testing::display::settle();
+    wait_until("back", || shown.held() == 5);
+    crate::testing::display::settle();
+    assert!(shown.script.on.item.times() - times <= 2);
+    // A reload is not news of one article: the choice stays where it went.
+    assert_eq!(selected_title(&shown).as_deref(), Some("Article 2"));
 }

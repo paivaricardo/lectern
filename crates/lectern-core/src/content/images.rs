@@ -52,6 +52,9 @@ use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
 use url::Url;
 
 use super::{download, ContentError};
+use crate::reader::assets::open_inside;
+use crate::reader::page;
+use crate::reader::scheme::ImageId;
 
 /// The types a download accepts. Some servers convert an image to AVIF or
 /// WebP, which are smaller, only for who names them.
@@ -166,6 +169,10 @@ impl ImageCache {
     ///
     /// - [`ContentError::NotWebAddress`];
     /// - [`ContentError::TooLarge`]: over 20 MiB;
+    /// - [`ContentError::TooManyPixels`]: its header says it has more pixels
+    ///   than the reader can draw
+    ///   ([`MAX_IMAGE_PIXELS`](crate::reader::page::MAX_IMAGE_PIXELS)), and it is
+    ///   not kept;
     /// - [`ContentError::Status`] with a 404 or a 410.
     ///
     /// **A few times, on different days**, and then never, after one that is
@@ -207,6 +214,18 @@ impl ImageCache {
         }
         let (body, media_type) = fetch(&self.http, url, MAX_IMAGE_BYTES).await?;
         tracing::debug!(bytes = body.len(), media_type, "downloaded an image");
+        // A file of a few kilobytes can say that it is sixteen thousand pixels
+        // on each side, and drawing it takes gigabytes (the review of
+        // TAR-075): it is not kept. The size is read from the header and the
+        // file is not decoded.
+        let head = body.get(..page::HEAD_BYTES).unwrap_or(&body);
+        if let Ok(Some((width, height))) = page::image_size(head) {
+            if u64::from(width) * u64::from(height) > page::MAX_IMAGE_PIXELS {
+                return Err(ContentError::TooManyPixels {
+                    limit: page::MAX_IMAGE_PIXELS,
+                });
+            }
+        }
         let (folder, files) = (Arc::clone(&self.folder), Arc::clone(&self.files));
         let path = on_disk(move || store(&folder, &files, &name, &body)).await?;
         Ok(CachedImage { path, media_type })
@@ -227,6 +246,16 @@ impl ImageCache {
             return Ok(None);
         };
         let path = self.folder.join(file_name(&url));
+        on_disk(move || open(path)).await
+    }
+
+    /// The image whose file is called `id`, the name that [`id_of`] gives an
+    /// address: what the reader's `lectern://image/<id>` asks for, so that the
+    /// address of the source never goes into the page. `None` when there is
+    /// no such file, or it does not begin as an image, as for
+    /// [`find`](Self::find).
+    pub async fn find_id(&self, id: &ImageId) -> Result<Option<CachedImage>, ContentError> {
+        let path = self.folder.join(id.as_str());
         on_disk(move || open(path)).await
     }
 
@@ -365,15 +394,12 @@ where
 /// Opens the file at `path`; `None` when there is none, or when what is there
 /// is not a file. The cache never puts anything else there, and it must not be
 /// opened: a link could lead to a file of the user's, and a FIFO could keep
-/// the caller waiting for ever.
+/// the caller waiting for ever. The check is made on the open handle, as
+/// [`open_inside`] does for every file the core opens for a stranger's name.
 fn open_file(path: &Path) -> io::Result<Option<File>> {
-    let file = fs::symlink_metadata(path).and_then(|metadata| {
-        let is_file = metadata.is_file();
-        is_file.then(|| File::open(path)).transpose()
-    });
-    match file {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        file => file,
+    match (path.parent(), path.file_name()) {
+        (Some(folder), Some(name)) => open_inside(folder, Path::new(name)),
+        _ => Ok(None),
     }
 }
 
@@ -483,8 +509,9 @@ fn for_each_file(
     result
 }
 
-/// Whether `name` is one that [`file_name`] gives.
-fn is_image(name: &str) -> bool {
+/// Whether `name` is one that [`file_name`] gives: what an
+/// [`ImageId`] holds.
+pub(crate) fn is_image(name: &str) -> bool {
     is_hexadecimal(name, 64)
 }
 
@@ -514,6 +541,15 @@ fn image_address(address: &str) -> Option<Url> {
     Some(url)
 }
 
+/// The name of the file of the image at `address`, the one [`ImageCache`]
+/// keeps it in: 64 digits of lower case hexadecimal, the SHA-256 of the address
+/// as [`Url`] writes it. `None` when `address` is not an `http` or `https` one.
+/// It is the whole of [`ImageId`](crate::reader::scheme::ImageId): the id is the
+/// name, and [`ImageCache::find_id`] asks for it.
+pub(crate) fn id_of(address: &str) -> Option<String> {
+    image_address(address).map(|url| file_name(&url))
+}
+
 /// The name of the file of the image at `url`, which [`image_address`] gave:
 /// the SHA-256 of the address, in hexadecimal.
 fn file_name(url: &Url) -> String {
@@ -531,7 +567,7 @@ fn file_name(url: &Url) -> String {
 /// The formats are those `WebKitGTK` reads in the GNOME 51 runtime. Only the
 /// first [`HEAD_BYTES`] count, so that a whole image and its head always get
 /// the same answer.
-fn media_type(bytes: &[u8]) -> Option<&'static str> {
+pub(crate) fn media_type(bytes: &[u8]) -> Option<&'static str> {
     let head = bytes.get(..HEAD_BYTES).unwrap_or(bytes);
     match head {
         [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', ..] => Some("image/png"),
@@ -583,13 +619,30 @@ fn has_avif_brand(brands: &[u8], size: u32) -> bool {
 /// Whether `text` is an XML document whose root element is `svg`, with a
 /// prefix or without: some tools write `<ns0:svg>`.
 fn is_svg(text: &[u8]) -> bool {
-    root_element(text).is_some_and(|name| name.rsplit(|byte| *byte == b':').next() == Some(b"svg"))
+    svg_root_tag(text).is_some()
 }
 
-/// The name of the root element of an XML document, past the byte order
-/// mark, the declaration, the comments and the DOCTYPE; `None` when the text
-/// ends before it, or is not XML.
-fn root_element(text: &[u8]) -> Option<&[u8]> {
+/// The text of an SVG from the `<` of its root element on, which is where its
+/// start tag, and its `width` and `height`, begin; `None` when `text` is not
+/// an XML document whose root is `svg` (see [`is_svg`]).
+pub(crate) fn svg_root_tag(text: &[u8]) -> Option<&[u8]> {
+    let tag = root_tag(text)?;
+    let name = root_name(tag)?;
+    (name.rsplit(|byte| *byte == b':').next() == Some(b"svg")).then_some(tag)
+}
+
+/// The name of the element that starts `tag`, which begins with its `<`.
+fn root_name(tag: &[u8]) -> Option<&[u8]> {
+    let tag = tag.strip_prefix(b"<")?;
+    let end = tag
+        .iter()
+        .position(|byte| byte.is_ascii_whitespace() || matches!(byte, b'>' | b'/'))?;
+    tag.get(..end)
+}
+
+/// `text` from the `<` of its root element, past the byte order mark, the
+/// declaration, the comments and the DOCTYPE.
+fn root_tag(text: &[u8]) -> Option<&[u8]> {
     let mut rest = text.strip_prefix(b"\xef\xbb\xbf").unwrap_or(text);
     loop {
         rest = rest.trim_ascii_start();
@@ -600,11 +653,8 @@ fn root_element(text: &[u8]) -> Option<&[u8]> {
         } else if rest.starts_with(b"<!DOCTYPE") {
             after_doctype(rest)?
         } else {
-            let tag = rest.strip_prefix(b"<")?;
-            let end = tag
-                .iter()
-                .position(|byte| byte.is_ascii_whitespace() || matches!(byte, b'>' | b'/'))?;
-            return tag.get(..end);
+            rest.strip_prefix(b"<")?;
+            return Some(rest);
         }
     }
 }
@@ -1322,6 +1372,66 @@ mod tests {
                 announced: Some(u64::try_from(length)?),
             }
         );
+        Ok(())
+    }
+
+    /// A PNG that is the signature and the header that says its size, and
+    /// nothing else: what the file has is not what it says.
+    fn png_of(width: u32, height: u32) -> Vec<u8> {
+        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+        png.extend(width.to_be_bytes());
+        png.extend(height.to_be_bytes());
+        png.extend(b"\x08\x06\0\0\0 and the rest");
+        png
+    }
+
+    #[tokio::test]
+    async fn an_image_that_says_it_has_too_many_pixels_is_not_kept() -> TestResult {
+        let limit = page::MAX_IMAGE_PIXELS;
+        // The photo of a camera, and the bomb of TAR-075, a few bytes that say
+        // they are 16,383 by 16,383, and sides that overflow what they are
+        // multiplied in.
+        for (width, height) in [
+            (6_001, 6_000),
+            (16_383, 16_383),
+            (1, 36_000_001),
+            (u32::MAX, u32::MAX),
+        ] {
+            let mut server = Server::new_async().await;
+            server
+                .mock("GET", PHOTO)
+                .with_header("content-type", "image/png")
+                .with_body(png_of(width, height))
+                .create_async()
+                .await;
+            assert_eq!(
+                error_from(&server.url()).await?,
+                ContentError::TooManyPixels { limit },
+                "{width} by {height}"
+            );
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn an_image_with_the_most_pixels_that_there_may_be_is_kept() -> TestResult {
+        let mut server = Server::new_async().await;
+        server
+            .mock("GET", PHOTO)
+            .with_body(png_of(6_000, 6_000))
+            .create_async()
+            .await;
+        // And one whose size is not in its header, which nobody can say.
+        server
+            .mock("GET", "/unknown.png")
+            .with_body(PNG)
+            .create_async()
+            .await;
+        let (_dir, cache) = cache()?;
+        for path in [PHOTO, "/unknown.png"] {
+            let image = cache.download(&format!("{}{path}", server.url())).await?;
+            assert_eq!(image.media_type, "image/png", "{path}");
+        }
         Ok(())
     }
 

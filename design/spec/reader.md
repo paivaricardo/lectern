@@ -160,7 +160,8 @@ the window keeps the app's style, and the popovers too.
 - Links, the progress line and the find matches take the system's accent,
   through libadwaita's own formula for text on light and dark.
 - **A link inside a highlight or a find match takes the text color** and keeps
-  its underline. In the accent it would fall to 2.6:1.
+  its underline. In the accent it would fall to 2.6:1. The page marks a find
+  match with the CSS Custom Highlight API, which sets `color` also over a link.
 - The last column is the text on the hardest of the five highlight colors, with
   the fills in [annotations.md](annotations.md): purple on Light and Sepia,
   yellow on Dark and Black.
@@ -289,16 +290,25 @@ seconds.
 ## Find in article
 
 Ctrl+F opens the bar and focuses the entry. Matches are marked as you type,
-ignoring case and accents: an outline over a light tint, so that none looks like
-a blue highlight. The current one is solid, the page's color on the accent
-(5.2:1 or more), and comes into view, or its page does. The count reads "2 of
-10", or "No results" with the entry in `.error`. Enter and Ctrl+G go to the next
-match, Shift+Enter and Ctrl+Shift+G to the previous one, and both wrap around.
-Esc closes the bar, clears the marks and leaves the reader at the match.
+ignoring case and accents: a light tint of the accent with a thin underline in
+the accent, so that none looks like a blue highlight (a highlight of the page
+takes no outline, only color, background and text decoration). The text keeps
+the page's color, also over a link: 8:1 or more on the page, and 7:1 or more
+over the tint of code, on the four backgrounds. The current one is solid, the
+page's color on the accent (5.2:1 or more), and comes into view, or its page
+does. The count reads "2 of 10", or "No results" with the entry in `.error`.
+Enter and Ctrl+G go to the next match, Shift+Enter and Ctrl+Shift+G to the
+previous one, and both wrap around. Esc closes the bar, clears the marks and
+leaves the reader at the match.
 
-**Find runs in the page**, with foliate-js's search, which compares with
-`Intl.Collator`. `WebKitFindController` does not fit: it reports no index for
-the current match, and has no option to ignore accents.
+**Find runs in the page**, with a search of its own (`reader/js/find.js`): the
+text is folded once (no case, no accent in the scripts where a mark is an
+accent, one space for any white space) and a match may cross an element.
+foliate-js's search crosses inline elements, but joins the text of two blocks
+(or around a `<br>`) with nothing between them, so "end the" is not found across
+two paragraphs and "endthe" is; ours reads a block boundary as a space.
+`WebKitFindController` does not fit either: it reports no index for the current
+match, and has no option to ignore accents.
 
 ## Selection bar and context menu
 
@@ -411,8 +421,8 @@ beside the page from 960 sp, over it at 959 sp and less.
 - Every icon-only button has a tooltip with its shortcut and an accessible
   label. The swatches are a radio group with names: color is never the only
   sign.
-- Atkinson Hyperlegible Next, sizes up to 200 % and wide letter and word
-  spacing cover low vision and dyslexia without a special mode.
+- Atkinson Hyperlegible Next, Lexend, sizes up to 200 % and wide letter and
+  word spacing cover low vision and dyslexia without a special mode.
 - With reduced motion, bars, pages and popover pages switch at once.
 - With high contrast, the secondary text takes the text color and the swatches
   and bars get a border.
@@ -428,22 +438,28 @@ text and its REUSE annotation. `design/mockups/fetch-fonts.sh` has the exact
 addresses and checksums; the font files never enter the repository in this
 stage.
 
-| Font                       | Family name in the files     | Version | Source                                                            | Files                  | Copyright holder, and reserved name            |
-| -------------------------- | ---------------------------- | ------- | ----------------------------------------------------------------- | ---------------------- | ---------------------------------------------- |
-| Literata                   | `Literata`                   | 3.103   | github.com/googlefonts/literata, tag 3.103                        | variable: size, weight | The Literata Project Authors                   |
-| Source Serif 4             | `Source Serif 4 Variable`    | 4.005   | github.com/adobe-fonts/source-serif, tag 4.005R                   | variable: size, weight | Adobe; "Source" is reserved                    |
-| Newsreader                 | `Newsreader`                 | 1.003   | github.com/productiontype/Newsreader, commit cfcb4f7              | variable: size, weight | The Newsreader Project Authors                 |
-| Charis                     | `Charis`                     | 7.000   | github.com/silnrsi/font-charis, release v7.000                    | five static files      | SIL Global; "Charis" and "SIL" are reserved    |
-| Inter                      | `Inter Variable`             | 4.1     | github.com/rsms/inter, release v4.1                               | variable: size, weight | The Inter Project Authors                      |
-| Atkinson Hyperlegible Next | `Atkinson Hyperlegible Next` | 2.001   | github.com/googlefonts/atkinson-hyperlegible-next, commit 7925f50 | variable: weight       | The Atkinson Hyperlegible Next Project Authors |
+| Font                       | Family name in the files     | Version | Source                                                            | Files                        | Copyright holder, and reserved name                         |
+| -------------------------- | ---------------------------- | ------- | ----------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------- |
+| Literata                   | `Literata`                   | 3.103   | github.com/googlefonts/literata, tag 3.103                        | variable: size, weight       | The Literata Project Authors                                |
+| Source Serif 4             | `Source Serif 4 Variable`    | 4.005   | github.com/adobe-fonts/source-serif, tag 4.005R                   | variable: size, weight       | Adobe; "Source" is reserved                                 |
+| Newsreader                 | `Newsreader`                 | 1.003   | github.com/productiontype/Newsreader, commit cfcb4f7              | variable: size, weight       | The Newsreader Project Authors                              |
+| Charis                     | `Charis`                     | 7.000   | github.com/silnrsi/font-charis, release v7.000                    | five static files            | SIL Global; "Charis" and "SIL" are reserved                 |
+| Inter                      | `Inter Variable`             | 4.1     | github.com/rsms/inter, release v4.1                               | variable: size, weight       | The Inter Project Authors                                   |
+| Atkinson Hyperlegible Next | `Atkinson Hyperlegible Next` | 2.001   | github.com/googlefonts/atkinson-hyperlegible-next, commit 7925f50 | variable: weight             | The Atkinson Hyperlegible Next Project Authors              |
+| Lexend                     | `Lexend`                     | 1.008   | github.com/googlefonts/lexend, commit 7894f02                     | variable: weight (no italic) | The Lexend Project Authors; "RevReading Lexend" is reserved |
 
 - A reserved name forbids a modified file under the same name; a subset or a
-  converted file counts as modified. So: no subsetting of Charis and Source
-  Serif 4.
+  converted file counts as modified. So: no subsetting of Charis, Source Serif 4
+  and Lexend.
 - **Charis SIL is now Charis**: SIL renamed it in version 7.000. The app shows
   "Charis" and accepts an installed "Charis SIL".
-- Newsreader and Atkinson Hyperlegible Next have no release with these files,
-  so a commit is pinned.
+- **Lexend has no italic.** The page draws a slanted one, by the synthesis of
+  the browser: no sheet of the reader sets `font-synthesis: none`, and a test
+  keeps it so. The file is the variable one of the repository, with the axes
+  weight (100 to 900) and `HEXP`, expansion, which stays at its default, 0. The
+  name "RevReading Lexend" is reserved: the file is never cut or changed.
+- Newsreader, Atkinson Hyperlegible Next and Lexend have no release with these
+  files, so a commit is pinned.
 - **GTK needs the fonts too**, for the font list, the "Aa" of the swatches and
   the word in Look Up; a page's `@font-face` does not reach it. At the start the
   app loads the same files with `pango_font_map_add_font_file` (Pango 1.56), so
@@ -550,7 +566,7 @@ What it leaves out:
 | `page=2`, `scroll=0.3`                                | the place in the article                                               |
 | `content=specimen` / `arabic`                         | another article: every kind of block, or right-to-left text            |
 | `bg=system` / `light` / `sepia` / `dark` / `black`    | the background                                                         |
-| `font=<id>`, `heading=<id>`                           | `literata`, `source-serif`, `newsreader`, `charis`, `atkinson`, `inter`, `system` |
+| `font=<id>`, `heading=<id>`                           | `literata`, `source-serif`, `newsreader`, `charis`, `atkinson`, `lexend`, `inter`, `system` |
 | `size`, `lineheight`, `paragraph`, `width`, `margins` | numbers, as in the settings                                            |
 | `justify=on`, `hyphens=off`                           | the switches                                                           |
 | `settings=<page>`                                     | open the settings: `main`, `font`, `layout`, `advanced`, `heading`, `code` |

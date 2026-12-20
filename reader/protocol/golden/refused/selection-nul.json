@@ -1,0 +1,24 @@
+{
+  "why": "No NUL in a text.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "selection",
+    "visit": 3,
+    "text": "a\u0000b",
+    "rects": [
+      {
+        "x": 1,
+        "y": 2,
+        "width": 3,
+        "height": 4
+      }
+    ],
+    "collapsed": false
+  },
+  "refused": {
+    "error": "field",
+    "field": "text",
+    "problem": "invalid"
+  }
+}

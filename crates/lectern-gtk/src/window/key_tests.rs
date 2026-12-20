@@ -74,9 +74,8 @@ impl Typing {
             archived: false,
             liked: false,
         }))));
-        shell.send_input(Msg::Reader(reader::Output::Actions(
-            actions::Output::Enabled(Id::Undo, true),
-        )));
+        // The core says that something can be undone: that is what turns Undo on.
+        shell.send_input(Msg::Core(Event::Undo(Some(UndoKind::Like(true)))));
         shell.send_input(Msg::Action(Id::Search));
         shell.process_events();
         wait_for_frames(&window, 1);
@@ -259,7 +258,9 @@ fn the_typed_keys_wait_for_the_widget_in_focus_and_the_others_do_not() {
         .flat_map(|def| def.id.accels())
         .filter(|accel| catalog::delivery_of(accel) == catalog::Delivery::Typed)
         .count();
-    assert_eq!(shortcuts as usize, expected);
+    // And Reading Settings (R), which the popover of the reader installs on the
+    // window and the catalog does not list.
+    assert_eq!(shortcuts as usize, expected + 1);
     assert!(expected >= 7, "j, k, a, l, t, Delete and Ctrl+Z");
 
     // And none of them is the application's.

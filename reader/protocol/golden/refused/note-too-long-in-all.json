@@ -1,0 +1,78 @@
+{
+  "why": "The whole note: each span is under its limit, together they pass the note's.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "link",
+    "visit": 3,
+    "target": {
+      "kind": "footnote",
+      "href": "#fn1",
+      "note": [
+        {
+          "text": "a"
+        },
+        {
+          "text": "a"
+        },
+        {
+          "text": "a"
+        },
+        {
+          "text": "a"
+        },
+        {
+          "text": "a"
+        }
+      ]
+    }
+  },
+  "fill": [
+    {
+      "path": [
+        "target",
+        "note",
+        0,
+        "text"
+      ],
+      "with": "ã",
+      "length": 4000
+    },
+    {
+      "path": [
+        "target",
+        "note",
+        1,
+        "text"
+      ],
+      "with": "ã",
+      "length": 4000
+    },
+    {
+      "path": [
+        "target",
+        "note",
+        2,
+        "text"
+      ],
+      "with": "ã",
+      "length": 4000
+    },
+    {
+      "path": [
+        "target",
+        "note",
+        3,
+        "text"
+      ],
+      "with": "ã",
+      "length": 4000
+    }
+  ],
+  "limit": "max_note_chars",
+  "refused": {
+    "error": "field",
+    "field": "note",
+    "problem": "too-long"
+  }
+}

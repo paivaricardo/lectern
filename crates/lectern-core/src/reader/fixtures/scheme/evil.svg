@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- SPDX-FileCopyrightText: 2026 Ricardo Paiva -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="30">
+  <style>@import url("https://evil.test/a.css");</style>
+  <image href="https://evil.test/a.png" width="10" height="10"/>
+  <use xlink:href="http://evil.test/a.svg#x"/>
+  <foreignObject><img xmlns="http://www.w3.org/1999/xhtml" src="http://evil.test/b.png"/></foreignObject>
+  <script>fetch("http://127.0.0.1:1/")</script>
+</svg>

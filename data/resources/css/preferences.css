@@ -14,3 +14,94 @@
   margin: 0;
   opacity: 0;
 }
+
+/* Reading: the swatches of the background, as the reader's popover draws them,
+   32 px, in the colors of the four pages (`reader.md`, "Backgrounds"). The
+   ring, the radio and the mark are the ones of the style switcher of the main
+   menu (window.css). */
+.preferences-reading .style-circle {
+  min-width: 32px;
+  min-height: 32px;
+  font-family: "Literata", serif;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The radio of a swatch is not seen, and still takes the room of an icon for
+   each circle: at 360 px that is the title of the row in three lines. */
+.preferences-reading .style-swatch radio {
+  -gtk-icon-size: 0px;
+}
+
+.preferences-reading .style-circle label {
+  margin: 0;
+}
+
+.preferences-reading .style-circle.reading-system {
+  background-image: linear-gradient(-45deg, #1d1d20 50%, #ffffff 50%);
+}
+
+.preferences-reading .style-circle.reading-light {
+  background-color: #ffffff;
+  color: #29292e;
+}
+
+.preferences-reading .style-circle.reading-sepia {
+  background-color: #f5edda;
+  color: #3f3122;
+}
+
+.preferences-reading .style-circle.reading-dark {
+  background-color: #1d1d20;
+  color: #e4e4e4;
+}
+
+.preferences-reading .style-circle.reading-black {
+  background-color: #000000;
+  color: #cccccc;
+}
+
+.preferences-reading .style-mark {
+  margin: 0 -2px -2px 0;
+  padding: 2px;
+  min-width: 11px;
+  min-height: 11px;
+  -gtk-icon-size: 11px;
+}
+
+/* The lists of fonts, the one of the Font pages of the reading popover and the
+   one of Custom Fonts (`reading/font_actions.rs`): a row is a hover and a check,
+   never the accent fill of a selected row. The tint and the ring of the focus
+   are on the line of the row, not on the row, so that the caption "Custom" over
+   the first of the added fonts is not tinted with it. */
+list.font-list:not(.boxed-list) {
+  background: none;
+}
+list.font-list > row {
+  background: none;
+  padding: 0;
+  outline: none;
+}
+list.font-list:not(.boxed-list) > row {
+  padding: 0 0 0 0;
+}
+list.font-list .font-row {
+  padding: 6px 12px;
+  min-height: 44px;
+}
+list.font-list:not(.boxed-list) .font-row {
+  border-radius: 8px;
+}
+list.font-list > row.activatable:hover .font-row {
+  background-color: alpha(currentColor, 0.07);
+}
+list.font-list > row.activatable:active .font-row {
+  background-color: alpha(currentColor, 0.16);
+}
+list.font-list > row:focus-visible .font-row {
+  outline: 2px solid alpha(@accent_bg_color, 0.6);
+  outline-offset: -2px;
+}
+list.font-list .font-caption {
+  margin: 8px 12px 2px;
+}

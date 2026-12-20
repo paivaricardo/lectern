@@ -1,0 +1,24 @@
+{
+  "why": "The address of a span is a web address.",
+  "direction": "message",
+  "input": {
+    "v": 1,
+    "type": "link",
+    "visit": 3,
+    "target": {
+      "kind": "footnote",
+      "href": "#fn1",
+      "note": [
+        {
+          "text": "a",
+          "href": "javascript:alert(1)"
+        }
+      ]
+    }
+  },
+  "refused": {
+    "error": "field",
+    "field": "note",
+    "problem": "invalid"
+  }
+}

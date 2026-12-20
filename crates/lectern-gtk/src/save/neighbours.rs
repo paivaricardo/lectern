@@ -203,7 +203,7 @@ fn the_keyboard_goes_back_to_the_list_and_to_the_article_at_each_width() {
                 press(Key::Return, NONE);
                 wait_until("the article", || {
                     GtkWindowExt::focus(&shell.window)
-                        .is_some_and(|focus| focus.is_mapped() && focus.is::<gtk::ScrolledWindow>())
+                        .is_some_and(|focus| focus.is_mapped() && focus.is::<webkit6::WebView>())
                 });
             }
             let before = GtkWindowExt::focus(&shell.window);

@@ -1,0 +1,19 @@
+{
+  "why": "A coordinate.",
+  "direction": "command",
+  "input": {
+    "v": 1,
+    "type": "wheel",
+    "x": 1,
+    "y": 2,
+    "dx": 0,
+    "dy": 1000001,
+    "notch": true
+  },
+  "limit": "max_coordinate",
+  "refused": {
+    "error": "field",
+    "field": "dy",
+    "problem": "out-of-range"
+  }
+}

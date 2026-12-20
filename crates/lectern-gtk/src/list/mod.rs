@@ -10,6 +10,7 @@ mod empty;
 mod finding;
 mod meta;
 mod place;
+pub mod progress;
 mod row;
 mod rows;
 pub mod search;
@@ -96,11 +97,13 @@ pub struct List {
     /// What the person was told of it: its place in the section may change,
     /// its buttons too.
     open: Option<OpenItem>,
-    /// What the list is going to do as soon as the rows allow.
+    /// What the list is going to do as soon as the rows allow. The list's own
+    /// moves (`Rows::take_by_itself`) leave it as it is; the person's choice
+    /// and Up take it away.
     wanted: Option<Wanted>,
-    /// The article that an undo brought back and that the list selected from
-    /// the rows it held. The news that it had left may still be on its way:
-    /// it is older than the undo, and the article is coming back after it.
+    /// The last article that came from outside (an undo, a result, a toast):
+    /// if older news says that it left, the core is asked and it is chosen
+    /// again when it is here. The person's own choice, Up or Enter, ends it.
     brought_back: Option<ItemId>,
     /// The question about an article that comes from outside.
     looking: Latest,
@@ -141,6 +144,9 @@ struct Keyboard(Option<gtk::Widget>);
 enum Wanted {
     /// This article, which is not among the rows yet. `checked` is what the
     /// core said of it: where it falls in the order, when it belongs here.
+    ///
+    /// `back` says that the article was here and left, and that the core must
+    /// say that it is coming back: an article that is gone is not waited for.
     Item {
         item: ItemId,
         checked: Option<Position>,
@@ -592,6 +598,8 @@ impl SimpleComponent for List {
                         }
                         self.chosen(&sender);
                     }
+                    self.wanted = None;
+                    self.stays_here();
                     let _ = sender.output(Output::Activated(id));
                 }
             }
@@ -600,7 +608,10 @@ impl SimpleComponent for List {
                 self.wanted = Some(Wanted::Last);
                 self.resolve_wanted(&sender);
             }
-            Input::GiveUp => self.wanted = None,
+            Input::GiveUp => {
+                self.wanted = None;
+                self.stays_here();
+            }
             Input::Retry => {
                 self.stopped = false;
                 let outcome = self.listing.on_event(&Event::Reload);
@@ -893,11 +904,9 @@ impl List {
         self.listing.select(now);
         if now.is_some() {
             // The person went elsewhere: what was waited for is not wanted.
-            // The list went to the next row by itself, and the article that an
-            // undo brought back is still wanted.
-            let waits_for_it = by_itself
-                && matches!(self.wanted, Some(Wanted::Item { item, .. }) if Some(item) == self.brought_back);
-            if !waits_for_it {
+            // The list went to the next row by itself, and the article that
+            // came from outside is still wanted.
+            if !by_itself {
                 self.wanted = None;
                 if now != self.brought_back {
                     self.brought_back = None;
@@ -948,23 +957,25 @@ impl List {
         if self.select_among_results(item, sender) {
             return;
         }
+        // The last one that came from outside is the one that stays, and that
+        // is wanted again if news that is older than its arrival says that it
+        // left.
+        self.brought_back = Some(item);
         if let Some(at) = self.position_of(item) {
             self.wanted = None;
-            self.brought_back = Some(item);
             self.rows.select(at, true);
             return;
         }
-        self.want(item, sender);
-    }
-
-    /// Waits for an article to come to the rows, and selects it when it does.
-    fn want(&mut self, item: ItemId, sender: &ComponentSender<Self>) {
         self.wanted = Some(Wanted::Item {
             item,
             checked: None,
         });
-        // The core knows where it is: if it belongs here, the pages are asked
-        // for until it comes.
+        self.ask_where(item, sender);
+    }
+
+    /// Asks the core where an article is.
+    fn ask_where(&mut self, item: ItemId, sender: &ComponentSender<Self>) {
+        // If it belongs here, the pages are asked for until it comes.
         let ticket = self.looking.ask();
         let answer = self.services.core.item(item);
         ask(sender, async move {
@@ -984,30 +995,38 @@ impl List {
         }
         match answer {
             Ok(row) if row.belongs_to(self.view) => {
-                if let Some(Wanted::Item {
-                    item: wanted,
-                    checked,
-                }) = &mut self.wanted
-                {
-                    if *wanted == item {
-                        *checked = Some(row.position());
+                match &mut self.wanted {
+                    Some(Wanted::Item {
+                        item: wanted,
+                        checked,
+                        ..
+                    }) if *wanted == item => *checked = Some(row.position()),
+                    // News older than its arrival took it out of the list, and
+                    // the list has dropped the wish: it is here after all.
+                    None if self.brought_back == Some(item) => {
+                        self.wanted = Some(Wanted::Item {
+                            item,
+                            checked: Some(row.position()),
+                        });
                     }
+                    _ => {}
                 }
                 self.resolve_wanted(sender);
             }
             // It does not belong in this section: nothing to wait for.
-            Ok(_) => self.wanted = None,
-            // One that an undo brought back and that was deleted after it is
-            // not coming back.
-            Err(FacadeError::Library(LibraryError::NotFound))
-                if self.brought_back == Some(item) =>
-            {
-                self.wanted = None;
-            }
+            Ok(_) => self.forget(item),
             // The event that brings it (an undo's) is on its way: the article
             // is remembered until the row comes.
             Err(FacadeError::Library(LibraryError::NotFound)) => {}
             Err(error) => self.services.toasts.error(&error),
+        }
+    }
+
+    /// Gives up the wish for this article, and for no other: the person may
+    /// have asked for something else (End, J) while the core was thinking.
+    fn forget(&mut self, item: ItemId) {
+        if matches!(self.wanted, Some(Wanted::Item { item: wanted, .. }) if wanted == item) {
+            self.wanted = None;
         }
     }
 
@@ -1016,7 +1035,7 @@ impl List {
     fn resolve_wanted(&mut self, sender: &ComponentSender<Self>) {
         let more = match self.wanted.clone() {
             None => return,
-            Some(Wanted::Item { item, checked }) => {
+            Some(Wanted::Item { item, checked, .. }) => {
                 if let Some(at) = self.position_of(item) {
                     self.wanted = None;
                     self.rows.select(at, true);
@@ -1062,6 +1081,13 @@ impl List {
         }
     }
 
+    /// The person acted on the row that the list went to by itself.
+    fn stays_here(&mut self) {
+        if self.reported.is_some() && self.reported != self.brought_back {
+            self.brought_back = None;
+        }
+    }
+
     /// J and K, and the actions of the same name: the next or the previous
     /// article. With none selected, either one starts at the first.
     fn step(&mut self, delta: isize, sender: &ComponentSender<Self>) {
@@ -1096,10 +1122,17 @@ impl List {
     /// An article left this section: the next one is selected, at once, and
     /// the row goes when the core says so.
     fn left(&mut self, item: ItemId, sender: &ComponentSender<Self>) {
-        if matches!(self.wanted, Some(Wanted::Item { item: wanted, .. }) if wanted == item) {
+        let wished =
+            matches!(self.wanted, Some(Wanted::Item { item: wanted, .. }) if wanted == item);
+        if wished {
             self.wanted = None;
         }
         if self.reported != Some(item) {
+            // The wish was dropped for a reading that may be older than the
+            // undo: the core says whether it was right.
+            if wished && self.brought_back == Some(item) {
+                self.ask_where(item, sender);
+            }
             return;
         }
         let [next, before] = self.neighbors();
@@ -1110,7 +1143,7 @@ impl List {
         // One that an undo brought back is told to have left by a reading that
         // is older than the undo: the core says whether it is here.
         if self.brought_back == Some(item) {
-            self.want(item, sender);
+            self.ask_where(item, sender);
         }
     }
 
@@ -1120,7 +1153,7 @@ impl List {
     /// true.
     fn expect_back(&mut self, item: ItemId, sender: &ComponentSender<Self>) {
         if self.brought_back == Some(item) && self.position_of(item).is_none() {
-            self.want(item, sender);
+            self.ask_where(item, sender);
         }
     }
 
