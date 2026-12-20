@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 22:23-0300\n"
+"POT-Creation-Date: 2026-12-19 23:39-0300\n"
 "PO-Revision-Date: 2026-12-10 22:33-0300\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
@@ -167,22 +167,18 @@ msgid "Quit"
 msgstr "Salir"
 
 #: crates/lectern-gtk/src/actions/catalog.rs:213
-#: crates/lectern-gtk/src/sections/mod.rs:207
 msgid "Discover"
 msgstr ""
 
 #: crates/lectern-gtk/src/actions/catalog.rs:218
-#: crates/lectern-gtk/src/sections/mod.rs:208
 msgid "To Read"
 msgstr ""
 
 #: crates/lectern-gtk/src/actions/catalog.rs:223
-#: crates/lectern-gtk/src/sections/mod.rs:209
 msgid "My Documents"
 msgstr ""
 
 #: crates/lectern-gtk/src/actions/catalog.rs:228
-#: crates/lectern-gtk/src/sections/mod.rs:210
 msgid "Books"
 msgstr ""
 
@@ -842,20 +838,63 @@ msgstr ""
 msgid "The Text Is Damaged"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/coming.rs:16
-msgid "Coming Later"
+#: crates/lectern-gtk/src/sections/coming.rs:23
+msgid ""
+"Follow the sites you like and go through their new stories in one place."
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:197
+#: crates/lectern-gtk/src/sections/coming.rs:27
+msgid "Read your own files, folders and bookmarks here, next to your articles."
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/coming.rs:31
+msgid "Keep your books and read them with the same care as your articles."
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/coming.rs:37
+msgid "Coming in a Later Version"
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/menus.rs:32
+#: crates/lectern-gtk/src/sections/sidebar.rs:478
+#, fuzzy
+msgid "Only in Lectern"
+msgstr "Lectern"
+
+#: crates/lectern-gtk/src/sections/menus.rs:34
+msgid "On Instapaper"
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/mod.rs:597
+#: crates/lectern-gtk/src/sections/plan.rs:90
 msgid "Inbox"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:198
+#: crates/lectern-gtk/src/sections/mod.rs:598
+#: crates/lectern-gtk/src/sections/plan.rs:93
 msgid "Favorites"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:199
+#: crates/lectern-gtk/src/sections/mod.rs:599
+#: crates/lectern-gtk/src/sections/plan.rs:99
 msgid "Archive"
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/mod.rs:613
+msgid "Documents"
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/plan.rs:119
+msgid "Folders"
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/plan.rs:160
+#, rust-format
+msgid "Show All Tags ({})"
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/plan.rs:168
+msgid "Tags"
 msgstr ""
 
 #: crates/lectern-gtk/src/status/mod.rs:234

@@ -27,7 +27,10 @@ crates/lectern-gtk/src/preferences/accounts/shape.rs
 crates/lectern-gtk/src/reader/mod.rs
 crates/lectern-gtk/src/save/mod.rs
 crates/lectern-gtk/src/sections/coming.rs
+crates/lectern-gtk/src/sections/menus.rs
 crates/lectern-gtk/src/sections/mod.rs
+crates/lectern-gtk/src/sections/plan.rs
+crates/lectern-gtk/src/sections/sidebar.rs
 crates/lectern-gtk/src/status/mod.rs
 crates/lectern-gtk/src/status/offline.rs
 crates/lectern-gtk/src/status/words.rs
