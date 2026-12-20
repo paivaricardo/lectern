@@ -37,25 +37,6 @@ path = "CLAUDE.md"
 SPDX-FileCopyrightText = "2026 Ricardo Paiva"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
-# Screenshots inherited from Cauldron.
-[[annotations]]
-path = [
-  "data/resources/screenshots/screenshot2.png",
-  "data/resources/screenshots/screenshot3.png",
-]
-SPDX-FileCopyrightText = "2024 Alessio Biancalana <alessio@dottorblaster.it>"
-SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
-
-[[annotations]]
-path = [
-  "data/resources/screenshots/add_bookmark.png",
-  "data/resources/screenshots/dark_mode.png",
-  "data/resources/screenshots/filtered_view.png",
-  "data/resources/screenshots/main_view.png",
-]
-SPDX-FileCopyrightText = "2026 Alessio Biancalana <alessio@dottorblaster.it>"
-SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
-
 # The pictures of Lectern's own window, made from the made-up library of the
 # mockup (TAR-078).
 [[annotations]]

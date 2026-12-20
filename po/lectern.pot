@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 07:01-0300\n"
+"POT-Creation-Date: 2026-12-20 08:48-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -20,8 +20,7 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
-#: crates/lectern-gtk/src/main.rs:203 crates/lectern-gtk/src/app.rs:59
-#: crates/lectern-gtk/src/modals/about.rs:56
+#: crates/lectern-gtk/src/main.rs:196 crates/lectern-gtk/src/modals/about.rs:56
 #: crates/lectern-gtk/src/modals/about.rs:130
 #: crates/lectern-gtk/src/reader/mod.rs:380
 #: crates/lectern-gtk/src/reader/mod.rs:698
@@ -115,7 +114,6 @@ msgid "The narrow window, with the list and the article"
 msgstr ""
 
 #: crates/lectern-gtk/src/actions/catalog.rs:87
-#: crates/lectern-gtk/src/app.rs:196
 msgctxt "shortcut window"
 msgid "General"
 msgstr ""
@@ -148,7 +146,6 @@ msgid "Instapaper, the feed service and your subscriptions"
 msgstr ""
 
 #: crates/lectern-gtk/src/actions/catalog.rs:185
-#: crates/lectern-gtk/src/app.rs:81 crates/lectern-gtk/src/app.rs:83
 msgid "Main Menu"
 msgstr ""
 
@@ -342,32 +339,6 @@ msgstr ""
 
 #: crates/lectern-gtk/src/actions/mod.rs:469
 msgid "Article deleted"
-msgstr ""
-
-#: crates/lectern-gtk/src/app.rs:49
-msgid "_Preferences"
-msgstr ""
-
-#: crates/lectern-gtk/src/app.rs:50
-msgid "_Keyboard"
-msgstr ""
-
-#: crates/lectern-gtk/src/app.rs:51
-msgid "_About Lectern"
-msgstr ""
-
-#: crates/lectern-gtk/src/app.rs:94 crates/lectern-gtk/src/reader/states.rs:96
-msgid "No Article Open"
-msgstr ""
-
-#: crates/lectern-gtk/src/app.rs:198
-msgctxt "shortcut window"
-msgid "Show Shortcuts"
-msgstr ""
-
-#: crates/lectern-gtk/src/app.rs:202
-msgctxt "shortcut window"
-msgid "Quit"
 msgstr ""
 
 #: crates/lectern-gtk/src/article/bridge.rs:591
@@ -739,32 +710,6 @@ msgstr ""
 msgid "Based on Cauldron by"
 msgstr ""
 
-#: crates/lectern-gtk/src/date.rs:15
-msgid "Unknown date"
-msgstr ""
-
-#: crates/lectern-gtk/src/date.rs:16 crates/lectern-gtk/src/list/day.rs:41
-msgid "Today"
-msgstr ""
-
-#: crates/lectern-gtk/src/date.rs:17 crates/lectern-gtk/src/list/day.rs:47
-msgid "Yesterday"
-msgstr ""
-
-#: crates/lectern-gtk/src/date.rs:19 crates/lectern-gtk/src/status/words.rs:176
-#, rust-format
-msgid "{} day ago"
-msgid_plural "{} days ago"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/lectern-gtk/src/date.rs:22
-#, rust-format
-msgid "{} week ago"
-msgid_plural "{} weeks ago"
-msgstr[0] ""
-msgstr[1] ""
-
 #: crates/lectern-gtk/src/list/finding.rs:212
 #: crates/lectern-gtk/src/list/finding.rs:397
 msgid "Search Results"
@@ -830,6 +775,14 @@ msgstr ""
 #: crates/lectern-gtk/src/list/day.rs:28
 msgctxt "a date in a row of the list, another year"
 msgid "%b %-d, %Y"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/day.rs:41
+msgid "Today"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/day.rs:47
+msgid "Yesterday"
 msgstr ""
 
 #: crates/lectern-gtk/src/list/empty.rs:107
@@ -1185,6 +1138,10 @@ msgstr ""
 msgid "Download Again"
 msgstr ""
 
+#: crates/lectern-gtk/src/reader/states.rs:96
+msgid "No Article Open"
+msgstr ""
+
 #: crates/lectern-gtk/src/reader/states.rs:100
 msgid "Choose an article from the list to start reading."
 msgstr ""
@@ -1427,6 +1384,13 @@ msgstr[1] ""
 #, rust-format
 msgid "{} hour ago"
 msgid_plural "{} hours ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/lectern-gtk/src/status/words.rs:176
+#, rust-format
+msgid "{} day ago"
+msgid_plural "{} days ago"
 msgstr[0] ""
 msgstr[1] ""
 

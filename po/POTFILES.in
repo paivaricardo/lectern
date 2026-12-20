@@ -12,14 +12,12 @@ crates/lectern-gtk/src/main.rs
 crates/lectern-gtk/src/actions/catalog.rs
 crates/lectern-gtk/src/actions/mod.rs
 crates/lectern-gtk/src/actions/more.rs
-crates/lectern-gtk/src/app.rs
 crates/lectern-gtk/src/article/bridge.rs
 crates/lectern-gtk/src/article/renderer.rs
 crates/lectern-gtk/src/core/words.rs
 crates/lectern-gtk/src/folders/mod.rs
 crates/lectern-gtk/src/folders/words.rs
 crates/lectern-gtk/src/modals/about.rs
-crates/lectern-gtk/src/date.rs
 crates/lectern-gtk/src/list/finding.rs
 crates/lectern-gtk/src/list/mod.rs
 crates/lectern-gtk/src/list/place.rs

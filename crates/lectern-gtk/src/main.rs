@@ -5,15 +5,8 @@
 
 #[rustfmt::skip]
 mod config;
-// Cauldron's window, which nothing opens since `window::Window` took its place.
-// It stays until the manager removes the old interface, and so do the modules
-// below that only it uses.
-#[expect(dead_code, reason = "the old interface, to be removed by the manager")]
-mod app;
 mod article;
-mod date;
 mod modals;
-mod persistence;
 mod styles;
 
 // The screens of the new interface (TAR-064), each built on its own with the

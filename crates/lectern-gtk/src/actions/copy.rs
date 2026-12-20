@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-or-later
 
 //! Copy Link (TAR-069): puts an address on the clipboard. The function is
-//! Cauldron's (`persistence/clipboard.rs`), which leaves with the old window.
+//! Cauldron's.
 
 use relm4::gtk::{self, prelude::WidgetExt};
 

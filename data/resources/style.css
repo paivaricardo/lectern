@@ -5,32 +5,6 @@
  * SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
  */
 
-.title-header{
-  font-size: 36px;
-  font-weight: bold;
-}
-
-/* Article card in the sidebar */
-.article-card {
-  padding: 3px 0;
-}
-
-.article-card-subtitle {
-  font-size: 0.85em;
-  opacity: 0.7;
-}
-
-/* The tags of the old article page. Only its labels: `.pill` on a button is
-   libadwaita's, with the accent of a suggested one. */
-label.pill {
-  border-radius: 999px;
-  padding: 2px 10px;
-  background-color: alpha(@window_fg_color, 0.08);
-  color: @window_fg_color;
-  font-size: 0.85em;
-  font-weight: 500;
-}
-
 /* The tag chip is in `css/tags.css`: one chip, one place. */
 
 /* libadwaita thins the icon of a status page, which only the icons in GTK's
