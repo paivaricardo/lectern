@@ -18,7 +18,7 @@ After a pause, read [HANDOFF.md](HANDOFF.md) first: where each front stopped and
 1. The plan is the hub, `~/Documents/ric-vault/projects/lectern/Lectern.md`, in Portuguese like every vault note. Read it whole; its "Para agentes" section is the protocol for picking, taking, pausing and closing a task.
 2. From the vault root, `~/Documents/ric-vault`, run `python3 -B projects/lectern/ferramentas/lectern.py situacao` for the live state. The tool only reads. Its other subcommands: `proxima` (tasks ready to start; `proxima TAR-NNN` checks one), `pronto TAR-NNN` (do the outputs exist and do the notes pass the lint), `dependentes TAR-NNN` (the tasks to hand off to) and `conferir` (must report zero errors after any change to arcs or tasks).
 3. Read your task note, `projects/lectern/tarefas/TAR-NNN - <name>.md`, and only the vault notes it lists; of the decisions (DEC) and lessons (LIC), only those it cites. Its sections: "O que é" (what), "Entradas" (inputs), "Escopo e limites" (scope), "Saídas" (outputs), "Pronto quando" (done when), "Andamento" (progress log), "Recados" (messages).
-4. The manager, the main Claude Code session, hands the ready tasks of a stage to up to eight agents, each in its own worktree. Agents do not talk to each other; everything goes through the manager.
+4. The manager, the main Claude Code session, hands the ready tasks of a stage to up to ten agents (DEC-064), each in its own worktree. Agents do not talk to each other; everything goes through the manager.
 5. Never guess: write the open question in the progress log and pause the task.
 
 ## Rules that never break
