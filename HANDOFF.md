@@ -18,7 +18,7 @@ the approved design.** On the night of 2026-12-19 the owner asked for more front
 went to sleep: what the design does not say is decided by the manager, the way that is easiest
 to undo, and told in the morning.
 
-`stage-3` is green: 1809 tests in the core, 1584 in the interface, 6 doctests; `make build`
+`stage-3` is green: 1809 tests in the core, 1561 in the interface, 6 doctests; `make build`
 too. `main` is untouched (`ff095d9`), and nothing was pushed.
 
 | Front | State | Branch |
@@ -31,7 +31,7 @@ too. `main` is untouched (`ff095d9`), and nothing was pushed.
 | TAR-069 actions and Undo (critical) | Integrated, with the join that its reviewer rehearsed | |
 | TAR-076 the article page | Integrated | |
 | TAR-077 the app against the design, in three parts | Integrated; `plans/TAR-077.md` | |
-| TAR-078 the pictures of the store page, and the README | Integrated | |
+| TAR-078 the pictures of the store page, and the README | Integrated; on 2026-12-20, with the owner's OK, the old window and Cauldron's pictures left the tree | |
 
 Each branch has its worktree in `~/amb_code/worktrees/lectern/` and its plan in
 `plans/TAR-NNN.md`; what the manager decided for each is in the note of the task, in the
@@ -43,16 +43,8 @@ from the last commit and the plan, and a new reviewer (Opus) reads the front who
 
 **Waits for the owner**, and stops nothing:
 
-- **The six old pictures** of `data/resources/screenshots/` (`main_view`, `dark_mode`,
-  `filtered_view`, `add_bookmark`, `screenshot2`, `screenshot3`) are used by nothing now, and
-  can go out by a commit: asked on 2026-12-20.
-- **The files of the old interface** can go out by a commit, as the new window is in and
-  `main.rs` opens it: `app.rs`, `date.rs`, `persistence/`, the old card at the top of
-  `article/mod.rs` and `data/resources/article_view/native_style.css`. Checked on 2026-12-20:
-  nothing else uses them. `modals/` stays, as the new window opens its About, and so does the
-  rest of `article/`, the bridge of the reader. Asked on 2026-12-20.
-- **Before any install of the new version:** sign out in the old Lectern Devel and in
-  Cauldron. It deletes their `tokens.json`, which holds the token in clear text. Then revoke
+- **The install of the new version** has the owner's OK of 2026-12-20, for after this: sign
+  out in the old Lectern Devel and in Cauldron. It deletes their `tokens.json`, which holds the token in clear text. Then revoke
   their access at Instapaper. Both belong to TAR-079.
 - TAR-079, the owner's test: the script, in short parts, is in its note. TAR-080, Stage 3 to
   `main`, with the OK of that session. Measured on 2026-12-20: the whole history would bring
