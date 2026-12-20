@@ -143,25 +143,22 @@ pub fn into(pane: &adw::ToolbarView) -> bool {
 /// that says that there is nothing to read scrolls too, and goes away when the
 /// article comes, with the focus that it was given: it is not the article.
 pub fn scroller_of(content: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
-    if content.is::<adw::StatusPage>() {
-        return None;
-    }
-    scroller_where(content, &scroller_of)
+    scroller_in(content, false)
 }
 
 /// The first scrolled area on screen under `content`, the one of a page that
 /// says that there is nothing to read too.
 fn any_scroller_of(content: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
-    scroller_where(content, &any_scroller_of)
+    scroller_in(content, true)
 }
 
-/// `content`, if it is a scrolled area, or the first that `look` finds in what
-/// it holds.
-fn scroller_where(
-    content: &gtk::Widget,
-    look: &dyn Fn(&gtk::Widget) -> Option<gtk::ScrolledWindow>,
-) -> Option<gtk::ScrolledWindow> {
-    if !content.is_visible() {
+/// `content`, if it is a scrolled area, or the first in what it holds. The
+/// status pages are looked into only `with_status_pages`.
+///
+/// It calls itself by its name: through a `&dyn Fn`, LLVM 23 inlined it into
+/// itself at `opt-level = 3` until the memory of the machine was over.
+fn scroller_in(content: &gtk::Widget, with_status_pages: bool) -> Option<gtk::ScrolledWindow> {
+    if !content.is_visible() || (!with_status_pages && content.is::<adw::StatusPage>()) {
         return None;
     }
     if let Some(scroller) = content.downcast_ref::<gtk::ScrolledWindow>() {
@@ -169,7 +166,7 @@ fn scroller_where(
     }
     let mut child = content.first_child();
     while let Some(widget) = child {
-        if let Some(found) = look(&widget) {
+        if let Some(found) = scroller_in(&widget, with_status_pages) {
             return Some(found);
         }
         child = widget.next_sibling();
