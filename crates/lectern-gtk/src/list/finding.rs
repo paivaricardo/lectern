@@ -199,6 +199,13 @@ impl Finding {
                 up: wiring(|| Message::GiveUp),
                 active: wiring(|| Message::Refresh),
                 near_end: wiring(|| Message::More),
+                // A result goes to a folder as a row of the section does.
+                dragging: {
+                    let input = sender.input_sender().clone();
+                    Box::new(move |item| {
+                        let _ = input.send(Input::Dragging(item));
+                    })
+                },
             },
         );
         rows.set_label(&gettext("Search Results"));

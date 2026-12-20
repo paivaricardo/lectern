@@ -1163,6 +1163,41 @@ fn the_results_say_only_in_lectern_when_an_account_is_connected_as_the_section_d
 // --- What the window is told -----------------------------------------------------
 
 #[gtk::test]
+fn a_result_that_is_dragged_says_which_article_it_is_and_then_that_it_ended() {
+    let shown = library();
+    shown.search_for("slow");
+    wait_until("the two rows", || shown.titles().len() == 2);
+    let work = shown.row_of(sample::IN_THE_WORK_FOLDER).item.id;
+    let at = shown
+        .titles()
+        .iter()
+        .position(|title| title == sample::IN_THE_WORK_FOLDER)
+        .expect("a row");
+    let source = shown.on_screen()[at]
+        .observe_controllers()
+        .into_iter()
+        .flatten()
+        .find_map(|controller| controller.downcast::<gtk::DragSource>().ok())
+        .expect("a drag source on the result");
+    shown.outputs();
+
+    let no_drag = None::<gtk::gdk::Drag>;
+    source.emit_by_name::<()>("drag-begin", &[&no_drag]);
+    let began = shown.outputs();
+    source.emit_by_name::<()>("drag-end", &[&no_drag, &false]);
+    let ended = shown.outputs();
+
+    assert!(
+        matches!(began.as_slice(), [Output::Dragging(Some(item))] if *item == work),
+        "{began:?}"
+    );
+    assert!(
+        matches!(ended.as_slice(), [Output::Dragging(None)]),
+        "{ended:?}"
+    );
+}
+
+#[gtk::test]
 fn choosing_a_result_opens_it_and_does_not_leave_the_search() {
     let shown = library();
     shown.search_for("slow");
