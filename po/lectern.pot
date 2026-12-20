@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 02:07-0300\n"
+"POT-Creation-Date: 2026-12-20 02:26-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -221,8 +221,8 @@ msgid "On an archived article, Move to Inbox"
 msgstr ""
 
 #: crates/lectern-gtk/src/actions/catalog.rs:267
-#: crates/lectern-gtk/src/list/row.rs:433
-#: crates/lectern-gtk/src/list/row.rs:611
+#: crates/lectern-gtk/src/list/row.rs:483
+#: crates/lectern-gtk/src/list/row.rs:684
 msgid "Favorite"
 msgstr ""
 
@@ -576,6 +576,88 @@ msgstr ""
 msgid "The keyring did not answer."
 msgstr ""
 
+#: crates/lectern-gtk/src/folders/words.rs:25
+msgid "Article moved to Inbox"
+msgstr ""
+
+#: crates/lectern-gtk/src/folders/words.rs:26
+msgid "Article archived"
+msgstr ""
+
+#: crates/lectern-gtk/src/folders/words.rs:27
+#, rust-format
+msgid "Article moved to {}"
+msgstr ""
+
+#. / The toast of Delete Folder.
+
+#: crates/lectern-gtk/src/folders/words.rs:33
+#, rust-format
+msgid "Folder {} deleted"
+msgstr ""
+
+#: crates/lectern-gtk/src/folders/words.rs:37
+msgid "New Folder"
+msgstr ""
+
+#: crates/lectern-gtk/src/folders/words.rs:41
+msgid "Rename Folder"
+msgstr ""
+
+#: crates/lectern-gtk/src/folders/words.rs:45
+msgid "Create"
+msgstr ""
+
+#: crates/lectern-gtk/src/folders/words.rs:49
+msgid "Rename"
+msgstr ""
+
+#: crates/lectern-gtk/src/folders/words.rs:53
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:694
+#: crates/lectern-gtk/src/preferences/accounts/mod.rs:710
+msgid "Cancel"
+msgstr ""
+
+#. / The accessible name of the field of the dialogs.
+
+#: crates/lectern-gtk/src/folders/words.rs:58
+msgid "Name"
+msgstr ""
+
+#. / The heading of the popover of Move to Folder….
+
+#: crates/lectern-gtk/src/folders/words.rs:63
+msgid "Move to Folder"
+msgstr ""
+
+#: crates/lectern-gtk/src/folders/words.rs:67
+#: crates/lectern-gtk/src/sections/mod.rs:611
+#: crates/lectern-gtk/src/sections/plan.rs:92
+msgid "Inbox"
+msgstr ""
+
+#. / Why some folders are not in the list (`shell.md`, "Folders").
+
+#: crates/lectern-gtk/src/folders/words.rs:72
+msgid "This article is on Instapaper, so it goes only into the folders there."
+msgstr ""
+
+#. / A name that another folder has: the words are for a folder, where the
+
+#. / error is known to be about one.
+
+#: crates/lectern-gtk/src/folders/words.rs:78
+msgid "A folder with that name already exists."
+msgstr ""
+
+#: crates/lectern-gtk/src/folders/words.rs:82
+msgid "Search Folders"
+msgstr ""
+
+#: crates/lectern-gtk/src/folders/words.rs:86
+msgid "No folder matches"
+msgstr ""
+
 #: crates/lectern-gtk/src/modals/about.rs:59
 #: crates/lectern-gtk/src/modals/about.rs:283
 msgid "translator-credits"
@@ -620,7 +702,7 @@ msgid "Search Results"
 msgstr ""
 
 #: crates/lectern-gtk/src/list/finding.rs:253
-#: crates/lectern-gtk/src/list/mod.rs:595
+#: crates/lectern-gtk/src/list/mod.rs:614
 #, rust-format
 msgid "{} article"
 msgid_plural "{} articles"
@@ -659,13 +741,13 @@ msgid_plural "{} results"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/lectern-gtk/src/list/mod.rs:367
-#: crates/lectern-gtk/src/window/mod.rs:974
+#: crates/lectern-gtk/src/list/mod.rs:382
+#: crates/lectern-gtk/src/window/mod.rs:980
 msgid "Try Again"
 msgstr ""
 
 #: crates/lectern-gtk/src/list/place.rs:61
-#: crates/lectern-gtk/src/sections/mod.rs:608
+#: crates/lectern-gtk/src/sections/mod.rs:613
 #: crates/lectern-gtk/src/sections/plan.rs:101
 msgid "Archive"
 msgstr ""
@@ -742,43 +824,43 @@ msgid ""
 "appears here."
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:429
-#: crates/lectern-gtk/src/list/row.rs:612
+#: crates/lectern-gtk/src/list/row.rs:479
+#: crates/lectern-gtk/src/list/row.rs:685
 msgid "Archived"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:431
-#: crates/lectern-gtk/src/list/row.rs:613
-#: crates/lectern-gtk/src/sections/menus.rs:32
-#: crates/lectern-gtk/src/sections/sidebar.rs:510
+#: crates/lectern-gtk/src/list/row.rs:481
+#: crates/lectern-gtk/src/list/row.rs:686
+#: crates/lectern-gtk/src/sections/menus.rs:33
+#: crates/lectern-gtk/src/sections/sidebar.rs:655
 msgid "Only in Lectern"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:498
+#: crates/lectern-gtk/src/list/row.rs:571
 msgid "Untitled"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:525
+#: crates/lectern-gtk/src/list/row.rs:598
 msgid "Not downloaded"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:536
+#: crates/lectern-gtk/src/list/row.rs:609
 msgid "Finished"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:639
+#: crates/lectern-gtk/src/list/row.rs:712
 #, rust-format
 msgctxt "list row, reading time left"
 msgid "{} min left"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:641
+#: crates/lectern-gtk/src/list/row.rs:714
 #, rust-format
 msgctxt "list row, reading time"
 msgid "{} min"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:654
+#: crates/lectern-gtk/src/list/row.rs:727
 #, rust-format
 msgctxt "list row, share read"
 msgid "{}%"
@@ -836,11 +918,6 @@ msgstr ""
 
 #: crates/lectern-gtk/src/preferences/accounts/mod.rs:690
 msgid "Connect a Different Account?"
-msgstr ""
-
-#: crates/lectern-gtk/src/preferences/accounts/mod.rs:694
-#: crates/lectern-gtk/src/preferences/accounts/mod.rs:710
-msgid "Cancel"
 msgstr ""
 
 #: crates/lectern-gtk/src/preferences/accounts/mod.rs:695
@@ -1107,21 +1184,16 @@ msgstr ""
 msgid "Coming in a Later Version"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/menus.rs:34
+#: crates/lectern-gtk/src/sections/menus.rs:35
 msgid "On Instapaper"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:606
-#: crates/lectern-gtk/src/sections/plan.rs:92
-msgid "Inbox"
-msgstr ""
-
-#: crates/lectern-gtk/src/sections/mod.rs:607
+#: crates/lectern-gtk/src/sections/mod.rs:612
 #: crates/lectern-gtk/src/sections/plan.rs:95
 msgid "Favorites"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:622
+#: crates/lectern-gtk/src/sections/mod.rs:627
 msgid "Documents"
 msgstr ""
 
@@ -1282,7 +1354,7 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
-#: crates/lectern-gtk/src/window/mod.rs:970
+#: crates/lectern-gtk/src/window/mod.rs:976
 msgid "Show"
 msgstr ""
 
