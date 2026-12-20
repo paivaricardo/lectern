@@ -31,7 +31,7 @@ too. `main` is untouched (`ff095d9`), and nothing was pushed.
 | TAR-069 actions and Undo (critical) | Integrated, with the join that its reviewer rehearsed | |
 | TAR-076 the article page | Integrated | |
 | TAR-077 the app against the design, in three parts | Integrated; `plans/TAR-077.md` | |
-| TAR-078 the pictures of the store page, and the README | With its executor (Sonnet); the manager looks at the pictures before they are committed | `tar-078-screenshots` |
+| TAR-078 the pictures of the store page, and the README | Integrated | |
 
 Each branch has its worktree in `~/amb_code/worktrees/lectern/` and its plan in
 `plans/TAR-NNN.md`; what the manager decided for each is in the note of the task, in the
@@ -43,6 +43,9 @@ from the last commit and the plan, and a new reviewer (Opus) reads the front who
 
 **Waits for the owner**, and stops nothing:
 
+- **The six old pictures** of `data/resources/screenshots/` (`main_view`, `dark_mode`,
+  `filtered_view`, `add_bookmark`, `screenshot2`, `screenshot3`) are used by nothing now, and
+  can go out by a commit: asked on 2026-12-20.
 - **The files of the old interface** (`app.rs`, `modals/`, `persistence/`, `date.rs`, the old
   article page and `article_view/native_style.css`) can go out by a commit, as the new window
   is in and `main.rs` opens it: the question was asked on 2026-12-19, at night.
@@ -51,8 +54,8 @@ from the last commit and the plan, and a new reviewer (Opus) reads the front who
   their access at Instapaper. Both belong to TAR-079.
 - TAR-079, the owner's test: the script, in short parts, is in its note. TAR-080, Stage 3 to
   `main`, with the OK of that session. Measured on 2026-12-20: the whole history would bring
-  105 MB of old images; one commit, 2 MB; one commit for each task (the first parents of
-  `stage-3` after `7032f2e`, about 85, each with its own tree), 2.8 MB. The manager recommends
+  107 MB, nearly all old images; one commit, 3.9 MB; one commit for each step (the first
+  parents of `stage-3` after `7032f2e`, 87 of them, each with its own tree), 4.8 MB. The manager recommends
   the last.
 
 ## Overview
@@ -69,7 +72,7 @@ tags, files and searches articles, online or not, in the approved design.
 | ----- | ------- | ----- |
 | 1 | Foundation: identity, license, SDK, CI, lints | Done, on `main` |
 | 2 | Design: mockups, specs, icons | Done and approved, on `main` as one commit |
-| 3 | The core and the screens of To Read (47 tasks) | 44 done |
+| 3 | The core and the screens of To Read (47 tasks) | 45 done |
 | 4 | The safe reader in WebKitGTK, typography, the dictionary (31 tasks) | The plan and the four proofs done; starts after TAR-080 |
 | 5 to 9 | Discover, annotations, My Documents, Books, Qt | Arcs only, no tasks |
 
@@ -77,9 +80,8 @@ tags, files and searches articles, online or not, in the approved design.
 
 ## Next steps, in order
 
-1. TAR-078, the new screenshots and the README.
-2. TAR-079, the owner's test, then TAR-080.
-3. Stage 4, from `main`: wave 1 is TAR-087, 088 and 090; the order is in the hub.
+1. TAR-079, the owner's test, then TAR-080. Nothing else is open in Stage 3.
+2. Stage 4, from `main`: wave 1 is TAR-087, 088 and 090; the order is in the hub.
 
 ## Decisions, and why
 
@@ -143,7 +145,8 @@ Accepted limits and work for later, none of which loses data:
   with the first action: limits 10 and 11 of `plans/TAR-069.md`. `Application::quit()` called
   directly, or the end of the session, loses the last second of reading. Two moves of a folder
   in the same instant go one step. A folder was dragged to only by simulated signals, never
-  with a real pointer.
+  with a real pointer. Not seen by anyone yet: a real screen reader, a screen with a fractional
+  scale, and the swipe that goes back.
 - **The list.** A sync that brings 200 articles with all the 20,000 rows held stops the window
   for 109 ms in a debug build; the cause and the correction are in `plans/TAR-077-b.md`. The
   row shows the address of the site and not its name: Instapaper does not send it, and the
@@ -154,7 +157,11 @@ Accepted limits and work for later, none of which loses data:
 - **Tests.** Broadway falls now and then in `sections::`; the runner repeats the test. Two
   tests failed once each on a loaded machine, with no cause found:
   `the_last_status_event_and_the_last_undo_event_are_the_last_state` and
-  `save::tests::an_address_that_failed…` (120 repetitions passed). `make lint` and `make test` together on a
+  `save::tests::an_address_that_failed…` (120 repetitions passed). Two
+  more, once each, in TAR-077: `an_article_that_passes_by_is_not_said`, and
+  `the_letters_typed_in_preferences_do_not_reach_the_article`, where Archive answered a key
+  typed in a dialog: watch it, as it would be a real defect. The day of use (`tour_tests`)
+  waits by time in places, 300 and 800 ms. `make lint` and `make test` together on a
   fresh copy may quarrel over `config.rs`: run them again.
 - **Stage 4**, from the proofs: the `reqwest` of the core has no `gzip`; the lines of
   `design/spec/reader.md` to change are listed in `plans/TAR-085.md`; blank pages after a
