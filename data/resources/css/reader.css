@@ -38,16 +38,16 @@
   background: none;
 }
 .reader-site {
-  font-size: 13px;
+  font-size: 9.75pt;
   font-weight: 700;
   color: @accent_color;
 }
 .reader-tile {
-  min-width: 24px;
-  min-height: 24px;
+  min-width: 18pt;
+  min-height: 18pt;
   border-radius: 6px;
   color: white;
-  font-size: 14px;
+  font-size: 10.5pt;
   font-weight: 800;
 }
 .reader-tile-0 { background: @blue_4; }
@@ -60,15 +60,15 @@
 .reader-tile-7 { background: @dark_2; }
 .reader-title {
   font-family: serif;
-  font-size: 2.2rem;
+  font-size: 30pt;
   font-weight: 650;
-  line-height: 1.1;
+  line-height: 0.95;
 }
 .reader-dek {
   font-family: serif;
-  font-size: 1.15rem;
+  font-size: 15pt;
   font-style: italic;
-  line-height: 1.42;
+  line-height: 1.25;
   margin-top: 12px;
   opacity: 0.7;
 }
@@ -76,7 +76,9 @@
   margin-top: 26px;
   margin-bottom: 22px;
 }
-.reader-chip {
+/* The mockup's chip: 82 % of a line of 13 px. */
+.reader-byline .reader-chip {
+  font-size: 8pt;
   min-height: 20px;
   padding-top: 0;
   padding-bottom: 0;

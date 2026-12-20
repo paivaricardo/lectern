@@ -25,6 +25,40 @@ use crate::actions::catalog::Id;
 /// `custom` attribute is where `add_child` puts it.
 const STYLE: &str = "style";
 
+thread_local! {
+    /// Where the keyboard was when F10 opened the menu: GTK leaves it on the
+    /// button when the menu closes, and the person goes on from where they
+    /// were, as after Save and Edit Tags.
+    static CAME_FROM: std::cell::RefCell<gtk::glib::WeakRef<gtk::Widget>> =
+        std::cell::RefCell::new(gtk::glib::WeakRef::new());
+}
+
+/// Opens the menu from the keyboard (F10), remembering where the keyboard is.
+pub fn open_from_the_keyboard(button: &gtk::MenuButton) {
+    if !button.is_active() {
+        let focus = button.root().and_then(|root| root.focus());
+        if let Some(focus) = focus.filter(|focus| !focus.is_ancestor(button)) {
+            CAME_FROM.with(|from| from.borrow().set(Some(&focus)));
+        }
+    }
+    button.popup();
+}
+
+/// The menu closed: the keyboard goes back to where F10 took it from, if it
+/// was left on the button and that place is still on screen.
+fn give_back_the_keyboard(button: &gtk::MenuButton) {
+    let from = CAME_FROM.with(|from| from.replace(gtk::glib::WeakRef::new()).upgrade());
+    let on_the_button = button
+        .root()
+        .and_then(|root| root.focus())
+        .is_some_and(|focus| focus.is_ancestor(button));
+    if let Some(from) = from.filter(|from| on_the_button && from.is_mapped()) {
+        // Not `grab_focus`: it selects the text of an entry, and the next
+        // letter would replace the search that the person was typing.
+        super::focus::give(&from);
+    }
+}
+
 /// The button, with its menu.
 pub fn button() -> gtk::MenuButton {
     let button = gtk::MenuButton::new();
@@ -32,7 +66,21 @@ pub fn button() -> gtk::MenuButton {
         button.set_icon_name(icon);
     }
     Id::MainMenu.set_tooltip(&button, false);
-    button.set_popover(Some(&popover()));
+    let popover = popover();
+    let weak = button.downgrade();
+    popover.connect_closed(move |_| {
+        // GTK gives the keyboard to the button after this signal. It goes back
+        // before the message of the line that was chosen is heard: a dialog
+        // returns the keyboard to whoever had it when it opened.
+        let weak = weak.clone();
+        gtk::glib::idle_add_local_full(gtk::glib::Priority::HIGH, move || {
+            if let Some(button) = weak.upgrade() {
+                give_back_the_keyboard(&button);
+            }
+            gtk::glib::ControlFlow::Break
+        });
+    });
+    button.set_popover(Some(&popover));
     button
 }
 

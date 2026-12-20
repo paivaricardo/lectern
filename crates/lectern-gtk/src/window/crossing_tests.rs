@@ -132,8 +132,7 @@ impl Whole {
             .model()
             .showing
             .as_ref()
-            .and_then(|showing| showing.toast.title())
-            .map(|title| title.to_string())
+            .map(|showing| showing.said.clone())
     }
 
     fn wait_for_toast(&self, text: &str) {

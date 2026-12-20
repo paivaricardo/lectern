@@ -5,3 +5,12 @@
 
 /* The styles of the preferences screen: only its own classes, named for the screen
    (.preferences-...). Nothing in here may reach the widgets of another screen. */
+
+/* The token field has no pencil: the field says Personal Token and the eye is
+   its only button, as drawn. */
+.preferences-accounts row.entry image.edit-icon {
+  -gtk-icon-size: 0;
+  min-width: 0;
+  margin: 0;
+  opacity: 0;
+}

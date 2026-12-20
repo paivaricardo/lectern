@@ -39,7 +39,9 @@
 }
 .list-title {
   font-weight: 600;
-  line-height: 1.3;
+  /* The mockup's 1.3 of the font size. GTK takes it of the height the font
+     gives a line, which is about 1.2 of the size: a line is 19 px, not 23. */
+  line-height: 1.08;
 }
 .list-footer {
   margin-top: 4px;
@@ -48,11 +50,11 @@
 
 /* The tile of a site that has no icon: its initial on one of eight colors. */
 .list-tile {
-  min-width: 16px;
-  min-height: 16px;
+  min-width: 12pt;
+  min-height: 12pt;
   border-radius: 4px;
   color: white;
-  font-size: 10px;
+  font-size: 7.5pt;
   font-weight: 800;
 }
 .list-tile-0 { background: @blue_4; }
@@ -66,7 +68,9 @@
 
 /* A tag on a row is the `tag-chip` of style.css; the row only keeps it
    from growing taller than its line. */
-.list-chip {
+.list-row .list-chip {
+  /* The mockup's chip is 82 % of a footer that is 82 % itself. */
+  font-size: 67%;
   min-height: 20px;
   padding-top: 0;
   padding-bottom: 0;

@@ -19,7 +19,7 @@ use super::restore::{self, Restore};
 use super::tests::{open, open_scripted, window_of};
 use super::*;
 use crate::contract::{FolderId, ItemId, INBOX};
-use crate::testing::display::{resize, start_application, wait_for_frames, wait_until};
+use crate::testing::display::{resize, settle, start_application, wait_for_frames, wait_until};
 use crate::testing::fixture::Fixture;
 use crate::testing::widget_inspection::find_all_descendants_by_type;
 use crate::testing::ComponentTester;
@@ -762,4 +762,56 @@ fn the_quiet_page_does_not_send_the_person_to_an_empty_list() {
 
     shell.send_input(Msg::List(list::Output::Empty(true)));
     hints(false, "the hint to go");
+}
+
+#[gtk::test]
+fn the_sidebar_button_is_pressed_while_the_pane_is_on_show() {
+    let shell = open();
+    let window = window_of(&shell);
+    resize(&window, 1400, 900);
+    let button = || {
+        find_all_descendants_by_type::<gtk::ToggleButton>(&window)
+            .into_iter()
+            .find(|button| button.icon_name().as_deref() == Some("sidebar-show-symbolic"))
+            .expect("the sidebar button")
+    };
+    wait_until("the pane on show", || button().is_active());
+
+    shell.send_input(Msg::Action(Id::ToggleSidebar));
+    wait_until("the pane away", || !button().is_active());
+
+    shell.send_input(Msg::Action(Id::ToggleSidebar));
+    wait_until("the pane back", || button().is_active());
+
+    // A click toggles the button by itself too: the two never part.
+    for shown in [false, true] {
+        button().emit_clicked();
+        shell.process_events();
+        settle();
+        assert_eq!(shell.model().layouts.outer_split.shows_sidebar(), shown);
+        assert_eq!(button().is_active(), shown);
+    }
+}
+
+/// The arrows that point back and are on screen.
+fn backs_on_screen(window: &adw::ApplicationWindow) -> usize {
+    find_all_descendants_by_type::<gtk::Button>(window)
+        .into_iter()
+        .filter(|button| {
+            button.is_mapped() && button.icon_name().as_deref() == Some("go-previous-symbolic")
+        })
+        .count()
+}
+
+#[gtk::test]
+fn each_narrow_page_has_one_back_and_not_two() {
+    let shell = open();
+    let window = window_of(&shell);
+    resize(&window, 400, 800);
+    for (page, backs) in [(Page::Sections, 0), (Page::List, 1), (Page::Reader, 1)] {
+        shell.send_input(Msg::ShowPage(page));
+        wait_until("the page", || backs_on_screen(&window) == backs);
+        wait_for_frames(&window, 2);
+        assert_eq!(backs_on_screen(&window), backs, "{page:?}");
+    }
 }

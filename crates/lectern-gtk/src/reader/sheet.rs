@@ -25,8 +25,9 @@ use super::place;
 
 /// The clamp of the text, as the bridge draws it (`article::bridge`): the
 /// slots use the same, so that the head and the text share a column.
-const WIDEST: i32 = 760;
-const TIGHTENING: i32 = 600;
+/// 555 px of text, the measure of the spec, and the side margins.
+const WIDEST: i32 = 603;
+const TIGHTENING: i32 = 500;
 /// The side margins of the bridge's column.
 const SIDE: i32 = 24;
 

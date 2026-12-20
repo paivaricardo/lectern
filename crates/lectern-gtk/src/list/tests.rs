@@ -1526,7 +1526,8 @@ fn subtitle(shown: &Shown) -> String {
 }
 
 #[gtk::test]
-fn the_title_has_the_count_of_the_section_in_the_singular_and_in_the_plural_and_none_at_zero() {
+fn the_title_has_the_count_of_the_section_in_the_singular_and_in_the_plural_and_zero_when_emptied()
+{
     let many = open_articles(5);
     wait_until("the count", || subtitle(&many) == "5 articles");
     drop(many);
@@ -1537,7 +1538,12 @@ fn the_title_has_the_count_of_the_section_in_the_singular_and_in_the_plural_and_
 
     let none = open(Fixture::with_articles(2), View::Archive);
     none.wait_for_empty();
-    assert_eq!(subtitle(&none), "");
+    wait_until("the count", || subtitle(&none) == "0 articles");
+
+    // A library with nothing in it yet names the area instead.
+    let first_run = open(Fixture::new(), INBOX);
+    first_run.wait_for_empty();
+    wait_until("the area", || subtitle(&first_run) == "To Read");
 }
 
 #[gtk::test]
@@ -1672,6 +1678,53 @@ fn a_thumbnail_keeps_its_room_while_it_is_on_its_way_and_comes_without_stopping_
         (paintable.intrinsic_width(), paintable.intrinsic_height()),
         (20, 20)
     );
+}
+
+#[gtk::test]
+fn a_thumbnail_is_the_same_square_beside_a_large_text() {
+    crate::testing::display::start_application();
+    let settings = gtk::Settings::default().expect("the settings");
+    settings.set_gtk_xft_dpi(96 * 1024 * 3 / 2);
+    let shown = open_articles(3);
+    // Larger than the square, as a picture of a site is.
+    let pixels = gtk::glib::Bytes::from_owned(vec![200_u8; 200 * 200 * 4]);
+    let format = gtk::gdk::MemoryFormat::R8g8b8a8;
+    let path = crate::testing::folder().join("list-thumb-large.png");
+    gtk::gdk::MemoryTexture::new(200, 200, format, &pixels, 200 * 4)
+        .save_to_png(&path)
+        .expect("a file");
+    shown.script.on.image.answer_with(move |_| {
+        Ok(Some(CachedImage {
+            path: path.clone(),
+            media_type: "image/png",
+        }))
+    });
+    shown.change_world(|world| {
+        world
+            .iter_mut()
+            .find(|row| row.item.id == ItemId(2))
+            .expect("a row")
+            .item
+            .title = Some("A title with enough words for two whole lines of a row, ".repeat(3));
+    });
+    with_image(&shown, 2);
+
+    let thumb = || {
+        find_all_descendants_by_css_class(shown.tester.widget(), "list-thumb")
+            .into_iter()
+            .find(|thumb| thumb.is_mapped() && picture_of(thumb).paintable().is_some())
+    };
+    wait_until("the picture", || {
+        thumb().is_some_and(|thumb| thumb.width() > 0)
+    });
+    let thumb = thumb().expect("the thumbnail");
+    let beside = thumb.prev_sibling().expect("the text");
+    assert!(beside.height() > 66, "the text is the taller of the two");
+    assert_eq!((thumb.width(), thumb.height()), (64, 64));
+    // Nor does it ask for more where the row has room to give.
+    let (_, natural, _, _) = thumb.measure(gtk::Orientation::Horizontal, beside.height());
+    assert_eq!(natural, 64);
+    settings.set_gtk_xft_dpi(96 * 1024);
 }
 
 #[gtk::test]

@@ -772,6 +772,25 @@ fn the_button_has_a_name_a_tooltip_and_the_key() {
     ));
 }
 
+#[gtk::test]
+fn the_arrow_of_save_has_a_name_for_a_screen_reader_as_well_as_a_tooltip() {
+    // The split button of an account that is connected: its arrow is a menu
+    // button of its own, and the toggle inside it is what a reader meets.
+    let rig = rig(connected(true, Token::Working));
+    rig.open();
+    let arrow = find_descendant_by_type::<gtk::MenuButton>(&rig.split()).expect("the arrow");
+
+    assert!(gtk::test_accessible_has_property(
+        &arrow,
+        gtk::AccessibleProperty::Label
+    ));
+    let toggle = arrow.first_child().expect("the toggle inside");
+    assert!(gtk::test_accessible_has_property(
+        &toggle,
+        gtk::AccessibleProperty::Label
+    ));
+}
+
 // --- The toasts follow the answer of the core ------------------------------------
 
 #[gtk::test]

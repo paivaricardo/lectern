@@ -48,6 +48,28 @@ use crate::{save, tags};
 
 use layouts::Layouts;
 
+/// How many letters a toast holds in one line, in the narrow window, with its
+/// button: a longer one is shown in as many lines as it takes.
+const LONG_TOAST: usize = 28;
+
+/// The class of the toasts while a bar is at the bottom of the window.
+const OVER_THE_BAR: &str = "window-toasts-over-the-bar";
+
+/// The sentence of a toast, in a label that wraps.
+fn wrapping(text: &str) -> gtk::Label {
+    gtk::Label::builder()
+        .label(text)
+        .use_markup(false)
+        .wrap(true)
+        .wrap_mode(gtk::pango::WrapMode::WordChar)
+        .xalign(0.0)
+        .max_width_chars(48)
+        .margin_top(8)
+        .margin_bottom(8)
+        .css_classes(["heading"])
+        .build()
+}
+
 /// How long a toast stays, in seconds (`shell.md`, "Toasts").
 const TOAST_SECONDS: u32 = 5;
 
@@ -73,6 +95,10 @@ const ITEM_ACTIONS: [Id; 8] = [
 /// The toast on screen.
 struct Showing {
     toast: adw::Toast,
+    /// What it says: the toolkit forgets the title of a toast that has a
+    /// custom one.
+    #[cfg(test)]
+    said: String,
     /// Which toast it is, to tell that it ended from that another did.
     serial: u64,
     /// What its button takes back, which may stop being possible.
@@ -233,6 +259,18 @@ pub enum Msg {
     /// The focus goes to the list, whatever the toolkit did with it on the way
     /// (a section was entered).
     FocusList,
+    /// The list page came back (Back, Esc): the keyboard goes to the rows if
+    /// the toolkit left it on a button of the header.
+    FocusLeftOnTheList,
+}
+
+/// The list's button for the sidebar is pressed while the pane is on show.
+fn tell_the_list_when_the_pane_shows(split: &adw::OverlaySplitView, list: &Controller<List>) {
+    let on_list = list.sender().clone();
+    split.connect_show_sidebar_notify(move |split| {
+        let _ = on_list.send(list::Input::SidebarShown(split.shows_sidebar()));
+    });
+    list.emit(list::Input::SidebarShown(split.shows_sidebar()));
 }
 
 impl SimpleComponent for Window {
@@ -253,6 +291,10 @@ impl SimpleComponent for Window {
             .build()
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the wiring of the whole window, one line for each piece"
+    )]
     fn init(
         init: Self::Init,
         root: Self::Root,
@@ -296,7 +338,6 @@ impl SimpleComponent for Window {
         let preferences = Preferences::builder()
             .launch(preferences::Init { services })
             .forward(sender.input_sender(), Msg::Preferences);
-
         let input = sender.input_sender().clone();
         preferences.widget().connect_closed(move |_| {
             // The dialog may close with the window, when nobody hears it.
@@ -305,6 +346,7 @@ impl SimpleComponent for Window {
 
         let layouts = Layouts::new();
         layouts.place(sections.widget(), list.widget(), reader.widget());
+        tell_the_list_when_the_pane_shows(&layouts.outer_split, &list);
         layouts.name_list(&sections::view_name(init.view));
         layouts.add_breakpoints(&root);
         let input = sender.input_sender().clone();
@@ -392,19 +434,12 @@ impl SimpleComponent for Window {
                         Page::List
                     });
                 }
+                self.keep_the_toasts_off_the_bar();
                 self.sections.emit(sections::Input::Layout(layout));
                 self.list.emit(list::Input::Layout(layout));
                 self.reader.emit(reader::Input::Layout(layout));
             }
-            Msg::PageChanged(page) => {
-                self.page = page;
-                // The toolkit gives a page that comes the focus as it sees fit:
-                // a button of its header, from where the first arrow would go
-                // into the text.
-                if page == Page::Reader && self.layout == Layout::Pages {
-                    self.focus_reader();
-                }
-            }
+            Msg::PageChanged(page) => self.on_page_changed(page),
             Msg::ShowPage(page) => self.layouts.show_page(page),
             Msg::Undo(id) => {
                 if let Some(id) = id {
@@ -484,6 +519,7 @@ impl SimpleComponent for Window {
             Msg::CheckFocus => self.keep_the_focus(),
             Msg::FocusLost => self.end_the_wait(),
             Msg::FocusList => self.ask_the_list_for_the_keyboard(),
+            Msg::FocusLeftOnTheList => self.ask_the_list_if_back_kept_the_keyboard(),
         }
     }
 
@@ -633,6 +669,49 @@ impl Window {
         }
     }
 
+    /// The page of the narrow arrangement changed: Back, a swipe, a choice.
+    fn on_page_changed(&mut self, page: Page) {
+        self.page = page;
+        self.keep_the_toasts_off_the_bar();
+        // The toolkit gives a page that comes the focus as it sees fit: a
+        // button of its header, from where the first arrow would go into the
+        // text.
+        if page == Page::Reader && self.layout == Layout::Pages {
+            self.focus_reader();
+        }
+        // Back to the list: the toolkit gives the keyboard back to the widget
+        // that had it there, and a row that left meanwhile (the article was
+        // archived or deleted) leaves it on the Back button, from where Enter
+        // would open the sections.
+        if page == Page::List && self.layout == Layout::Pages {
+            let input = self.input.clone();
+            focus::after_a_passage(&self.root, move || {
+                let _ = input.send(Msg::FocusLeftOnTheList);
+            });
+        }
+    }
+
+    /// The page of the article has its buttons in a bar at the bottom: a toast
+    /// there goes over the bar, and not on it (`window.css`).
+    fn keep_the_toasts_off_the_bar(&self) {
+        if self.layout == Layout::Pages && self.page == Page::Reader {
+            self.toasts.add_css_class(OVER_THE_BAR);
+        } else {
+            self.toasts.remove_css_class(OVER_THE_BAR);
+        }
+    }
+
+    /// The list page came back: the keyboard goes to the rows if the toolkit
+    /// left it on a button of the header.
+    fn ask_the_list_if_back_kept_the_keyboard(&self) {
+        let pane = self.list.widget().clone();
+        let on_a_header_button = GtkWindowExt::focus(&self.root)
+            .is_some_and(|focus| focus.is_ancestor(&pane) && focus.is::<gtk::Button>());
+        if on_a_header_button {
+            self.ask_the_list_for_the_keyboard();
+        }
+    }
+
     /// The actions of the window itself.
     fn on_window_action(&self, id: Id) {
         match id {
@@ -683,7 +762,7 @@ impl Window {
             }
             return;
         }
-        if self.focus_is_usable() {
+        if self.focus_is_usable() || focus::into_the_open_menu(&self.place) {
             return;
         }
         match self.place.upgrade().filter(focus::can_take) {
@@ -1102,12 +1181,27 @@ impl Window {
             .use_markup(false)
             .timeout(if notice.stays { 0 } else { TOAST_SECONDS })
             .build();
+        // The toolkit's title is one line, cut with an ellipsis: a sentence of
+        // the sync would lose its reason in the narrow window. A long one is
+        // shown by a label that wraps, in place of the title.
+        let long = notice.text.chars().count() > LONG_TOAST;
+        if long {
+            toast.set_custom_title(Some(&wrapping(&notice.text)));
+        }
         self.queue.shown += 1;
         let serial = self.queue.shown;
         let ended = sender.input_sender().clone();
-        toast.connect_dismissed(move |_| ended.emit(Msg::ToastEnded(serial)));
+        let (root, place) = (self.root.downgrade(), Rc::clone(&self.place));
+        toast.connect_dismissed(move |_| {
+            if let Some(root) = root.upgrade() {
+                focus::out_of_the_toast(&root, &place);
+            }
+            ended.emit(Msg::ToastEnded(serial));
+        });
         let mut showing = Showing {
             toast: toast.clone(),
+            #[cfg(test)]
+            said: notice.text.clone(),
             serial,
             undo: None,
             about: None,
@@ -1145,7 +1239,22 @@ impl Window {
         } else {
             self.toasts.add_toast(toast);
         }
+        if long {
+            self.say_the_toast(&notice.text);
+        }
         self.showing = Some(showing);
+    }
+
+    /// The toolkit tells a screen reader the title of a toast, and one with a
+    /// label in its place is only "A toast appeared" (libadwaita 1.10,
+    /// `show_toast` in `adw-toast-overlay.c`): the sentence is said here.
+    fn say_the_toast(&self, text: &str) {
+        let place: gtk::Widget = if self.in_preferences {
+            self.preferences.widget().clone().upcast()
+        } else {
+            self.toasts.clone().upcast()
+        };
+        crate::status::announce::say(&place, text, gtk::AccessibleAnnouncementPriority::Medium);
     }
 
     /// A toast left the screen. It may be an old one that another replaced:
@@ -1196,11 +1305,19 @@ mod errand_tests;
 #[cfg(test)]
 mod key_tests;
 #[cfg(test)]
+mod keyboard_tests;
+#[cfg(test)]
+mod mockup_pictures;
+#[cfg(test)]
+mod names_tests;
+#[cfg(test)]
 mod page_tests;
 #[cfg(test)]
 mod passage_tests;
 #[cfg(test)]
 mod picture_tests;
+#[cfg(test)]
+mod portuguese_tests;
 #[cfg(test)]
 mod reading_tests;
 #[cfg(test)]
@@ -1209,6 +1326,8 @@ mod rules_tests;
 mod search_tests;
 #[cfg(test)]
 mod shell_tests;
+#[cfg(test)]
+mod stage_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

@@ -41,8 +41,7 @@ fn toast_says(shell: &ComponentTester<Window>) -> Option<String> {
         .model()
         .showing
         .as_ref()
-        .and_then(|showing| showing.toast.title())
-        .map(|title| title.to_string())
+        .map(|showing| showing.said.clone())
 }
 
 fn search_text(shell: &ComponentTester<Window>) -> String {

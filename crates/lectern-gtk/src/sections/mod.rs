@@ -252,10 +252,12 @@ impl SimpleComponent for Sections {
         let bar = adw::ViewSwitcherBar::builder().stack(&stack).build();
         name_buttons(&switcher);
         name_buttons(&bar);
+        keep_the_names_whole(&switcher);
         let title = adw::WindowTitle::new(&area_title(init.area), "");
         let header = adw::HeaderBar::new();
         header.set_title_widget(Some(&switcher));
 
+        root.add_css_class("sections-root");
         root.add_top_bar(&header);
         root.set_content(Some(&stack));
         root.add_bottom_bar(status.widget());
@@ -398,6 +400,12 @@ impl Sections {
             self.header.set_title_widget(Some(&self.switcher));
         }
         self.bar.set_reveal(pages);
+        // Only a bar that shows has the 3 px under its buttons (sections.css).
+        if pages {
+            self.bar.add_css_class("sections-bar-shown");
+        } else {
+            self.bar.remove_css_class("sections-bar-shown");
+        }
     }
 
     /// What the window or an undo asks for. It answers at once when it knows
@@ -616,7 +624,7 @@ pub(crate) fn view_name(view: View) -> String {
 }
 
 /// The title of the pane while the switcher is not in the header.
-fn area_title(area: Area) -> String {
+pub fn area_title(area: Area) -> String {
     area_id(area).label()
 }
 
@@ -673,6 +681,23 @@ fn name_buttons(switcher: &impl IsA<gtk::Widget>) {
     for (button, area) in buttons.iter().zip(Area::ALL) {
         // The visible label is the name; only the tooltip adds the key.
         button.set_tooltip_markup(Some(&area_id(area).tooltip_markup(false)));
+    }
+}
+
+/// The names on the switcher are never cut: the pane is as wide as the longest
+/// asks, since its buttons are equal (`shell.md`, "The area selector"). 296 sp is
+/// what "Documents" takes; "Documentos", in Portuguese, takes 321.
+fn keep_the_names_whole(widget: &impl IsA<gtk::Widget>) {
+    if let Some(label) = widget
+        .upcast_ref::<gtk::Widget>()
+        .downcast_ref::<gtk::Label>()
+    {
+        label.set_ellipsize(gtk::pango::EllipsizeMode::None);
+    }
+    let mut child = widget.first_child();
+    while let Some(next) = child {
+        keep_the_names_whole(&next);
+        child = next.next_sibling();
     }
 }
 

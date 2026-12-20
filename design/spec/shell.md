@@ -140,7 +140,7 @@ Fixed measures of the shell:
 | ------------------------ | --------------------------------------------------------- |
 | Header bar               | 47 px tall, padding 6 / 7 px, 6 px between buttons         |
 | Bottom bar               | 46 px tall                                                 |
-| Sections pane            | 296 sp, fixed (fits the four labeled areas)                |
+| Sections pane            | 296 sp (fits the four labeled areas), or what they ask     |
 | List pane                | 0.35 of its split view, 320 to 400 sp (see below)          |
 | Sidebar row              | 36 px minimum, 6 px side margins, 14 px padding            |
 | Sidebar row, page mode   | 50 px, in boxed lists with 12 px margins and 24 px gaps    |
@@ -295,7 +295,8 @@ Four areas, always visible at the top of the sections pane, as an
 `AdwViewSwitcher` with icons over labels: Discover, To Read, Documents
 (titled "My Documents" elsewhere) and Books, with Ctrl+1 to Ctrl+4. The
 switcher's buttons are equal in width, which is what sets the pane to
-296 sp: "Documents" in 11 px bold needs 62 px. In a narrow window the
+296 sp: "Documents" in 11 px bold needs 62 px. A longer name is never cut: the
+pane grows to it (321 sp in Portuguese, for "Documentos"). In a narrow window the
 switcher moves to a bottom bar of the sections page (`AdwViewSwitcherBar`),
 and the header shows the area's name; the header would not hold the switcher
 and Ubuntu's three window buttons in 400 sp.
@@ -721,6 +722,49 @@ Decided in the other specs, and part of the shell too:
   [discover.md](discover.md#decided-with-the-owner);
 - the name Sync Now: question 3 of
   [preferences.md](preferences.md#decided-with-the-owner).
+
+## What the build keeps different (TAR-077)
+
+Each line is a difference between the approved pictures and the window, kept on
+purpose, with the reason. `plans/TAR-077-a.md` has the picture-by-picture table.
+
+- **The header bars are 46 px, the mockup's 47.** Libadwaita's `AdwHeaderBar` is
+  40 px with 3 px above and below, and the toolbar view adds nothing else, so
+  everything under a header sits 1 px higher than drawn. A constant of the
+  toolkit, left as it is.
+- **The row's source is the domain**, `fieldnotes.example`, not the site name
+  `Field Notes`, and its tile color comes from a hash of the domain, not a
+  hand-picked color. Instapaper sends no name of the site, so most
+  articles can only have the domain. The local extraction does read one
+  (`og:site_name`), and the library does not store it yet: that takes a column
+  and a field of the core. The tile of the reader's head has the same rule.
+- **An article that has no title yet is called by its address**, without
+  `https://`, `www.` and what follows a `?` or a `#`: an address that was just
+  saved says what it is while its text comes. "Untitled" is only for what has no
+  address either, as a file. The pictures draw no such row.
+- **The tags of a row are in alphabetical order**: "culture, web" where the
+  mockup has "web, culture". The mockup's is the order in which each article was
+  tagged, which the library does not keep.
+- **A search ranks by relevance** (`bm25`, the title first), where the mockup
+  lists the same four results by date.
+- **The menus of the toolkit keep their own gap** between a label and its key
+  (the main menu is 246 px wide against 236) and `AdwBanner`, `AdwToast` and
+  the shortcuts dialog keep their own sizes and words: the toast is wider, the
+  keys in the dialog are not joined with a "+" and the Escape key reads
+  "Escape".
+- **The folder menu has Move Up and Move Down** (TAR-071): the keyboard way to
+  order the folders, which the drag does not give. The mockup draws the drag
+  only.
+- **The text of the article is the provisional reader's** until Stage 4:
+  serif fallback and not Literata, no Find in Article, Toggle Annotations or
+  Reading Settings in the header. Its sizes are the spec's (18 px, a line of
+  1.6, a 555 px column, a title of 2.2 em) and are set in `pt` so that large
+  text scales them.
+- **Save is off while the address is empty**, and the entry has the focus ring:
+  the mockup draws both at rest. With an address typed the popover is the
+  drawing.
+- **The dimmed text is 3.2:1 on the light window** (55 % opacity), under 4.5:1;
+  the spec's own value. With high contrast it is 8.7:1.
 
 ## The mockup
 

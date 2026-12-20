@@ -13,8 +13,30 @@ use lectern_core::facade::state::Problem;
 use lectern_core::facade::undo::{UndoKind, UndoOutcome, Undone};
 use lectern_core::facade::FacadeError;
 use lectern_core::instapaper::ApiError;
+use lectern_core::library::types::Item;
 use lectern_core::library::LibraryError;
 use lectern_core::secrets::SecretError;
+
+/// What an article is called where its title goes. One that has none yet, as an
+/// address that was just saved, is called by its address, without what every
+/// address has and without its parameters; one with no address either, by
+/// "Untitled".
+pub fn title_of(item: &Item) -> String {
+    let title = item.title.as_deref().map(str::trim);
+    if let Some(title) = title.filter(|title| !title.is_empty()) {
+        return title.to_owned();
+    }
+    let address = item.url.as_deref().unwrap_or_default().trim();
+    let address = address.split_once("://").map_or(address, |(_, rest)| rest);
+    let address = address.split(['?', '#']).next().unwrap_or_default();
+    let address = address.strip_prefix("www.").unwrap_or(address);
+    let address = address.trim_end_matches('/');
+    if address.is_empty() {
+        gettext("Untitled")
+    } else {
+        address.to_owned()
+    }
+}
 
 /// What to tell the person about `error`, in a sentence of its own, translated,
 /// in the form of a toast or of the line of a status page.
@@ -523,5 +545,26 @@ mod tests {
             }
         }
         assert_eq!(told(UndoKind::RenameTag, UndoOutcome::AlreadyThere), None);
+    }
+
+    #[test]
+    fn an_article_is_called_by_its_title_or_by_its_address_or_is_untitled() {
+        let fixture = crate::testing::fixture::Fixture::with_articles(1);
+        let item = fixture.row("Article 1").item;
+        let called = |title: Option<&str>, url: Option<&str>| {
+            title_of(&Item {
+                title: title.map(str::to_owned),
+                url: url.map(str::to_owned),
+                ..item.clone()
+            })
+        };
+        let address = Some("https://www.example.org/notes/tides/?utm_source=x#top");
+
+        assert_eq!(called(Some("  The tides "), address), "The tides");
+        assert_eq!(called(None, address), "example.org/notes/tides");
+        assert_eq!(called(Some("  "), address), "example.org/notes/tides");
+        assert_eq!(called(None, Some("http://example.org/")), "example.org");
+        assert_eq!(called(None, None), "Untitled");
+        assert_eq!(called(Some(""), Some("https://")), "Untitled");
     }
 }

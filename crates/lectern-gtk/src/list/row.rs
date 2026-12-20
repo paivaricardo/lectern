@@ -28,6 +28,7 @@ use super::meta::MetaLayout;
 use super::place::{self, Place};
 use super::thumbs::{Cached, Thumbs};
 use crate::contract::{drag, AppCore, ItemId, View};
+use crate::core::words::title_of;
 use lectern_core::library::types::Residence;
 
 /// How many tags a row names before "+N".
@@ -303,7 +304,7 @@ pub struct RowView {
     source: gtk::Label,
     author: gtk::Label,
     title: gtk::Label,
-    pub thumb: gtk::Box,
+    pub thumb: gtk::Overlay,
     pub picture: gtk::Picture,
     ring: gtk::DrawingArea,
     ring_value: Rc<Cell<f64>>,
@@ -414,6 +415,13 @@ impl RowView {
             .ellipsize(gtk::pango::EllipsizeMode::End)
             .build();
 
+        // With a thumbnail beside them the two share what its height adds to
+        // theirs, as the rows of the mockup's grid do: the meta line in the
+        // middle of its half, the title at the top of the other.
+        meta.set_vexpand(true);
+        meta.set_valign(gtk::Align::Center);
+        title.set_vexpand(true);
+        title.set_valign(gtk::Align::Start);
         let text = gtk::Box::new(gtk::Orientation::Vertical, 3);
         text.set_hexpand(true);
         text.append(&meta);
@@ -423,15 +431,18 @@ impl RowView {
             .content_fit(gtk::ContentFit::Cover)
             .can_shrink(true)
             .build();
-        let thumb = gtk::Box::builder()
+        // The picture lies over a square that is always the same: in a box, it
+        // would grow to the height of the text beside it when that is large.
+        let thumb = gtk::Overlay::builder()
             .css_classes(["list-thumb"])
             .valign(gtk::Align::Start)
             .halign(gtk::Align::End)
+            .margin_top(2)
             .overflow(gtk::Overflow::Hidden)
             .visible(false)
             .build();
         thumb.set_size_request(64, 64);
-        thumb.append(&picture);
+        thumb.add_overlay(&picture);
 
         let top = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         top.append(&text);
@@ -499,7 +510,7 @@ impl RowView {
             footer.append(widget);
         }
 
-        let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 3);
         root.add_css_class("list-row");
         root.append(&top);
         root.append(&footer);
@@ -564,11 +575,7 @@ impl RowView {
     /// Writes the row in the widgets.
     fn fill(&self, row: &Row, context: &Context) {
         let item = &row.item;
-        let title = item
-            .title
-            .as_deref()
-            .filter(|title| !title.trim().is_empty())
-            .map_or_else(|| gettext("Untitled"), str::to_owned);
+        let title = title_of(item);
         self.title.set_label(&title);
 
         // The meta line.
@@ -755,9 +762,11 @@ fn draw_ring(
     value: f64,
 ) {
     let (width, height) = (f64::from(width), f64::from(height));
+    // The ring of the mockup: 16 px across, a stroke of 3 px, with the ends of
+    // the arc cut square (`.progress-ring`).
     let radius = width.min(height) / 2.0 - 1.5;
     let (x, y) = (width / 2.0, height / 2.0);
-    cairo.set_line_width(2.0);
+    cairo.set_line_width(3.0);
     let track = area
         .parent()
         .map_or_else(|| area.color(), |parent| parent.color());
@@ -776,7 +785,7 @@ fn draw_ring(
         f64::from(accent.blue()),
         f64::from(accent.alpha()),
     );
-    cairo.set_line_cap(gtk::cairo::LineCap::Round);
+    cairo.set_line_cap(gtk::cairo::LineCap::Butt);
     let start = -std::f64::consts::FRAC_PI_2;
     cairo.arc(
         x,

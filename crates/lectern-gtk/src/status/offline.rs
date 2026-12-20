@@ -157,6 +157,7 @@ impl SimpleComponent for Offline {
     view! {
         #[root]
         adw::Banner {
+            add_css_class: "status-banner",
             #[watch]
             set_title: &model.title,
             #[watch]

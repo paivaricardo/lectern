@@ -517,6 +517,20 @@ mockup follows it. The alternatives stay here as a record.
 What Ctrl+F searches, the list or the article, is question 1 of
 [reader.md](reader.md#decided-with-the-owner).
 
+## What the build keeps different (TAR-077)
+
+- **In Stage 3 the dialog has the Accounts page alone**, so its header says
+  "Preferences" where the drawing has the three tabs, the Feed Service row is
+  not there, and the narrow dialog has no switcher at the bottom. They come with
+  the Reading and General pages and the feed service.
+- **The password dots of the token field** are the toolkit's, larger than the
+  drawing's, the field has the focus ring while it is typed in, and its label is
+  dimmed while it is empty.
+- **The avatar of the account** takes its color from the name, as libadwaita
+  does; the drawing's is a fixed green.
+- **The shortcuts dialog has the sections that exist** (General, Navigation and
+  Items), without the chips of the sections of the later areas.
+
 ## The mockup
 
 Open `design/mockups/preferences.html`. The dialog is open; close it to

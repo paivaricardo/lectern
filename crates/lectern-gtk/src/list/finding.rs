@@ -46,6 +46,7 @@ use crate::contract::{Area, ItemId, OpenItem, View, INBOX};
 use crate::core::latest::{Latest, Ticket};
 use crate::core::rows::{Change, Question, Refresh};
 use crate::core::{ask, ask_while_wanted, Wanted as OnItsWay};
+use crate::sections::area_title;
 use crate::status::announce;
 
 /// How many results one page has.
@@ -388,7 +389,11 @@ impl List {
     /// The title of the header: "Search Results" while the results are on
     /// screen.
     pub(super) fn title(&self) -> String {
-        if self.finding.showing() {
+        if self.area != Area::ToRead {
+            // The page that says what comes later is of the area, and not of
+            // the section that To Read was in.
+            area_title(self.area)
+        } else if self.finding.showing() {
             gettext("Search Results")
         } else {
             self.name.clone()

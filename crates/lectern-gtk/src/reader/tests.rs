@@ -1736,6 +1736,28 @@ fn the_date_is_the_one_of_the_page_and_the_day_it_was_saved_when_the_page_has_no
     assert_ne!(date_of(&row), saved, "the day of the page counts");
 }
 
+#[gtk::test]
+fn an_older_date_is_the_month_and_the_day_as_in_the_row_of_the_list() {
+    start_application();
+    let mut row = bare_row();
+    let date_of = |row: &Row| {
+        find_descendant_by_css_class(&head::build(row, &text_of("x", None)), "reader-date")
+            .and_downcast::<gtk::Label>()
+            .expect("the date")
+            .text()
+            .to_string()
+    };
+    row.item.published_at = None;
+    // Twenty-five days ago: "Nov 25", not "3 weeks ago".
+    let then = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * 25);
+    row.item.saved_at = then;
+    let text = then.strftime("%b %-d").to_string();
+    let with_year = then.strftime("%b %-d, %Y").to_string();
+    let shown = date_of(&row);
+    assert!(shown == text || shown == with_year, "{shown}");
+    assert!(!shown.contains("ago"), "{shown}");
+}
+
 #[test]
 fn the_tile_has_the_first_letter_of_the_site_in_capitals() {
     assert_eq!(head::initial_of("slow.example.org"), "S");
@@ -2223,13 +2245,16 @@ fn a_new_title_reaches_the_header_the_head_and_the_window_but_a_new_place_change
 }
 
 #[gtk::test]
-fn a_blank_title_is_untitled_in_the_header_too() {
+fn an_article_with_a_blank_title_is_called_by_its_address_in_the_header_too() {
     let (bench, row) = opened();
+    let address = row.item.url.clone().expect("an address");
+    let called = address.trim_start_matches("https://").to_owned();
+    assert!(!called.is_empty() && !called.contains("://"), "{called}");
     change_the_world(&bench, row.item.id, |row| {
         row.item.title = Some("   ".to_owned());
     });
     bench.changed(row.item.id);
-    bench.wait_for("the title", |_| bench.header_title().0 == "Untitled");
+    bench.wait_for("the address", |_| bench.header_title().0 == called);
 }
 
 #[gtk::test]

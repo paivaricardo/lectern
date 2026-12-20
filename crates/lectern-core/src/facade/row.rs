@@ -73,7 +73,8 @@ pub struct Placed {
 /// line under the title of the reader (`shell.md`, `reader.md`, DEC-059).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Reading {
-    /// An archived article that was never opened here: "Not downloaded".
+    /// An article whose text never came, as an archived one that was never
+    /// opened here: "Not downloaded".
     NotDownloaded,
     /// Not opened, or opened and not moved: the time it takes to read ("12
     /// min", "5 min read"); `None` when the text has no words to count.
@@ -129,9 +130,10 @@ impl Row {
     ///
     /// The minutes are the words at 238 a minute, rounded, and at least one
     /// when there are words (DEC-059); the time left is the words that the
-    /// share not yet read leaves. Finished is a progress of 1; an article that
-    /// has a progress is started, whether or not its text is here; and one
-    /// that has none, and whose text never came, is "Not downloaded".
+    /// share not yet read leaves. Finished is a progress of 1. An article whose
+    /// text never came is "Not downloaded" whatever its progress, which is then
+    /// another device's, as the approved design has it (`shell.md`, "What is
+    /// there offline"): that it cannot be opened offline is what matters here.
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -148,6 +150,7 @@ impl Row {
             .seen
             .or_else(|| self.item.progress.map(|progress| progress.percentage));
         match seen {
+            _ if self.text == TextState::NotDownloaded => Reading::NotDownloaded,
             Some(seen) if seen >= 1.0 => Reading::Finished,
             Some(seen) if seen > 0.0 => Reading::Started {
                 progress: seen,
@@ -156,7 +159,6 @@ impl Row {
                     reading_minutes(left as u32)
                 }),
             },
-            _ if self.text == TextState::NotDownloaded => Reading::NotDownloaded,
             _ => Reading::NotStarted {
                 minutes: words.and_then(reading_minutes),
             },
@@ -551,17 +553,12 @@ mod tests {
                 left: None
             }
         );
-        // An article that has a position is started, even if its text is gone
-        // from this device.
-        let row = reading_row(TextState::NotDownloaded, Some(0.3));
-        assert!(matches!(row.reading(), Reading::Started { .. }));
     }
 
     #[test]
     fn an_article_is_finished_at_a_progress_of_one_and_not_before() {
         for text in [
             TextState::Ready { words: Some(500) },
-            TextState::NotDownloaded,
             TextState::Unavailable,
         ] {
             assert_eq!(
@@ -606,11 +603,11 @@ mod tests {
 
     #[test]
     fn an_article_whose_text_never_came_says_it_is_not_downloaded() {
-        let row = reading_row(TextState::NotDownloaded, None);
-        assert_eq!(row.reading(), Reading::NotDownloaded);
-        // Only when it was never opened: a position beats it.
-        let row = reading_row(TextState::NotDownloaded, Some(0.0));
-        assert_eq!(row.reading(), Reading::NotDownloaded);
+        // Whatever another device read of it: it was never opened here.
+        for seen in [None, Some(0.0), Some(0.3), Some(1.0)] {
+            let row = reading_row(TextState::NotDownloaded, seen);
+            assert_eq!(row.reading(), Reading::NotDownloaded, "{seen:?}");
+        }
     }
 
     #[test]

@@ -89,6 +89,12 @@ impl Fixture {
         Self::filled(sample::fill)
     }
 
+    /// A core whose library is that of the approved mockup, for the pictures of
+    /// the whole window: see [`mockup`].
+    pub fn with_mockup_library() -> Self {
+        Self::filled(mockup::fill)
+    }
+
     fn filled(fill: impl AsyncFnOnce(&Library) -> Result<Filled, LibraryError>) -> Self {
         let runtime = Builder::new_multi_thread()
             .worker_threads(2)
@@ -172,6 +178,8 @@ impl Fixture {
             .clone()
     }
 }
+
+pub mod mockup;
 
 /// The row of an article, as the core would give it: its tags, the state of
 /// its text and the title of its folder.

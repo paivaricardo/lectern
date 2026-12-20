@@ -303,8 +303,8 @@ impl SimpleComponent for Bridge {
         listen(&init.services.core, &sender, Input::Core);
 
         let clamp = adw::Clamp::builder()
-            .maximum_size(760)
-            .tightening_threshold(600)
+            .maximum_size(603)
+            .tightening_threshold(500)
             .build();
         let column = new_column();
         clamp.set_child(Some(&column));

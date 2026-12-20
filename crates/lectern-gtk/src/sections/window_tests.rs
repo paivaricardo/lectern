@@ -149,3 +149,40 @@ fn the_rows_are_as_far_apart_as_the_design_says() {
     wait_for_frames(&window, 5);
     assert_eq!(pitch(window.upcast_ref()), 50.0, "in the page");
 }
+
+/// The names on the switcher are never cut: a longer one, as "Documentos" in
+/// Portuguese, makes the pane wider, and the English ones leave it at 296.
+#[gtk::test]
+fn the_pane_is_as_wide_as_the_longest_name_on_the_switcher_asks() {
+    let tester = open(Area::ToRead);
+    let window = tester.widget().clone();
+    resize(&window, 1400, 900);
+    wait_for_frames(&window, 2);
+    let switcher = find_all_descendants_by_type::<adw::ViewSwitcher>(&window)
+        .into_iter()
+        .find(WidgetExt::is_mapped)
+        .expect("the switcher");
+    let pane = switcher
+        .ancestor(adw::ToolbarView::static_type())
+        .expect("its pane");
+    let cut = || {
+        find_all_descendants_by_type::<gtk::Label>(&switcher)
+            .into_iter()
+            .filter(WidgetExt::is_mapped)
+            .filter(|label| label.layout().is_ellipsized())
+            .map(|label| label.text().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(pane.width(), 296);
+    assert_eq!(cut(), Vec::<String>::new());
+
+    for label in find_all_descendants_by_type::<gtk::Label>(&switcher) {
+        if label.text() == "Documents" {
+            label.set_text("Documentos");
+        }
+    }
+    wait_until("the pane to grow", || pane.width() > 296);
+    wait_for_frames(&window, 2);
+    assert_eq!(cut(), Vec::<String>::new());
+    assert!(pane.width() < 340, "{}", pane.width());
+}

@@ -151,6 +151,24 @@ impl Save {
     }
 }
 
+/// Gives the arrow of a split button its name: `set_dropdown_tooltip` gives it
+/// a tooltip, and a screen reader meets the toggle inside the menu button that
+/// the arrow is, which has no name of its own.
+fn name_the_arrow(split: &adw::SplitButton, name: &str) {
+    let mut child = split.first_child();
+    while let Some(widget) = child {
+        if widget.is::<gtk::MenuButton>() {
+            for part in [Some(widget.clone()), widget.first_child()]
+                .into_iter()
+                .flatten()
+            {
+                part.update_property(&[gtk::accessible::Property::Label(name)]);
+            }
+        }
+        child = widget.next_sibling();
+    }
+}
+
 #[relm4::component(pub)]
 impl SimpleComponent for Save {
     type Init = Init;
@@ -217,6 +235,7 @@ impl SimpleComponent for Save {
                     gtk::Box {
                         set_halign: gtk::Align::End,
 
+                        #[name = "split"]
                         adw::SplitButton {
                             set_label: &gettext("Save"),
                             set_menu_model: Some(&menu),
@@ -291,6 +310,7 @@ impl SimpleComponent for Save {
             came_from: None,
         };
         let widgets = view_output!();
+        name_the_arrow(&widgets.split, &gettext("More Save Options"));
         ComponentParts { model, widgets }
     }
 

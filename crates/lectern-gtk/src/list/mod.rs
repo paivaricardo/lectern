@@ -5,7 +5,7 @@
 //! thousands of rows, with its header (Toggle Sidebar, Search, Save an
 //! Article…, Main Menu), the search bar (TAR-068) and the empty states.
 
-mod day;
+pub(crate) mod day;
 mod empty;
 mod finding;
 mod meta;
@@ -124,7 +124,7 @@ pub struct List {
     focus_wanted: Option<Keyboard>,
     /// Toggle Sidebar (the wide and medium arrangements) and Back (the narrow
     /// one), at the start of the header.
-    toggle_sidebar: gtk::Button,
+    toggle_sidebar: gtk::ToggleButton,
     back: gtk::Button,
 }
 
@@ -196,6 +196,9 @@ pub enum Input {
     Focus,
     /// The window's arrangement changed.
     Layout(Layout),
+    /// The pane of the sections is on show or not: the toggle in the header
+    /// says so.
+    SidebarShown(bool),
     /// An action of this screen's was fired: Next and Previous Item, Search,
     /// Main Menu.
     Action(Id),
@@ -336,6 +339,9 @@ impl SimpleComponent for List {
     view! {
         adw::ToolbarView {
             add_top_bar = &adw::HeaderBar {
+                // Back is the button of the catalog (name, tooltip and key),
+                // not a second one that the navigation view adds.
+                set_show_back_button: false,
                 pack_start: &model.toggle_sidebar,
                 pack_start: &model.back,
                 #[wrap(Some)]
@@ -471,7 +477,7 @@ impl SimpleComponent for List {
             stopped: false,
             focus_wanted: None,
             wake: Wake::default(),
-            toggle_sidebar: header_button(Id::ToggleSidebar),
+            toggle_sidebar: toggle_button(Id::ToggleSidebar),
             back: header_button(Id::Back),
         };
         let widgets = view_output!();
@@ -500,6 +506,7 @@ impl SimpleComponent for List {
                 self.close_search(&sender, true);
             }
             Input::Select(item) => self.select_from_outside(item, &sender),
+            Input::SidebarShown(shown) => self.toggle_sidebar.set_active(shown),
             Input::Layout(layout) => {
                 self.layout = layout;
                 self.rows.set_narrow(layout == Layout::Pages);
@@ -512,7 +519,7 @@ impl SimpleComponent for List {
             | Input::Finding(_)
             | Input::ReopenSearch
             | Input::Search { .. } => self.on_search(message, &sender),
-            Input::Action(Id::MainMenu) => self.main_menu.popup(),
+            Input::Action(Id::MainMenu) => main_menu::open_from_the_keyboard(&self.main_menu),
             Input::Action(Id::NextItem) => self.step(1, &sender),
             Input::Action(Id::PreviousItem) => self.step(-1, &sender),
             // `Chosen` was heard above.
@@ -641,22 +648,40 @@ fn header_button(id: Id) -> gtk::Button {
     button
 }
 
+/// A header button that shows whether what it toggles is on, as the sidebar
+/// button of the approved pictures does while the pane is there.
+fn toggle_button(id: Id) -> gtk::ToggleButton {
+    let button = gtk::ToggleButton::new();
+    if let Some(icon) = id.icon(false) {
+        button.set_icon_name(icon);
+    }
+    button.set_action_name(Some(&id.detailed_name()));
+    id.set_tooltip(&button, false);
+    button
+}
+
 fn is_connected(account: &Account) -> bool {
     matches!(account, Account::Connected { .. })
 }
 
 impl List {
-    /// The count under the title: "12 articles", and nothing at zero.
+    /// The count under the title: "12 articles", "0 articles" in a section
+    /// that was emptied, and the name of the area when the library has nothing
+    /// at all yet (`shell-empty-*` of the approved pictures).
     fn subtitle(&self) -> String {
+        if self.area != Area::ToRead {
+            return String::new();
+        }
         if self.finding.showing() {
             return self.finding.subtitle();
         }
         match &self.facts {
-            Some(facts) if facts.here > 0 => {
+            Some(facts) if facts.library_empty => gettext("To Read"),
+            Some(facts) => {
                 let count = u32::try_from(facts.here).unwrap_or(u32::MAX);
                 ngettext("{} article", "{} articles", count).replace("{}", &facts.here.to_string())
             }
-            _ => String::new(),
+            None => String::new(),
         }
     }
 

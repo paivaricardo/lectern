@@ -6,61 +6,66 @@
 
 /* The styles of the bridge screen: only its own classes, named for the screen
    (.bridge-...). Nothing in here may reach the widgets of another screen.
-   They are the styles of Cauldron's renderer (`.article-*`), with the names of
-   the bridge: the bridge adds no typography (TAR-075). */
+   They began as the styles of Cauldron's renderer (`.article-*`); the sizes are
+   those of `design/spec/reader.md` since TAR-077, all in `pt`, so that the text,
+   the headings, the marks of the lists and the tables grow together. */
 
-.bridge-h1 {
-    font-size: 2rem;
-    font-weight: 400;
-    margin-top: 2rem;
-    margin-bottom: 1rem;
-    font-family: serif;
-}
-
+/* The six levels of the spec (`design/spec/reader.md`, "Content"), in the size
+   of the text under them: bold, with no capitals. The title of the article is
+   the only level 1, so one inside the text is drawn as a level 2. */
+.bridge-h1,
 .bridge-h2 {
-    font-size: 1.5rem;
-    font-weight: 400;
+    font-size: 18.4pt;
+    font-weight: 700;
     margin-top: 2rem;
     margin-bottom: 1rem;
     font-family: serif;
 }
 
 .bridge-h3 {
-    font-size: 1.25rem;
-    font-weight: 400;
-    margin-bottom: 0.5rem;
+    font-size: 15.9pt;
+    font-weight: 700;
+    margin-top: 1rem;
+    margin-bottom: 0.7rem;
     font-family: serif;
 }
 
 .bridge-h4 {
-    font-size: 1.25rem;
-    font-weight: 400;
+    font-size: 13.5pt;
+    font-weight: 700;
+    margin-top: 1rem;
     margin-bottom: 0.5rem;
-    text-transform: uppercase;
     font-family: serif;
 }
 
-.bridge-h5 {
-    font-size: 1.2rem;
-    font-weight: 400;
-    margin-bottom: 0.25rem;
+.bridge-h5,
+.bridge-h6 {
+    font-size: 12.2pt;
+    font-weight: 700;
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
     font-family: serif;
 }
 
 .bridge-h6 {
-    font-size: 1rem;
-    font-weight: 400;
-    margin-bottom: 0.25rem;
-    text-transform: uppercase;
-    font-family: serif;
+    opacity: 0.7;
 }
 
+/* The size of the page of the reader (`design/spec/reader.md`): 18 px, a line
+   of 1.6 and a paragraph of space. GTK takes the line height of the height
+   that the font gives a line, about 1.16 of its size. */
 .bridge-text {
-    margin-bottom: 1rem;
+    font-size: 13.5pt;
+    line-height: 1.38;
+    margin-bottom: 18px;
     font-family: serif;
 }
 
+/* The mark of an item stands on the first line of its text: the same size and
+   the same line. */
 .bridge-marker {
+    font-size: 13.5pt;
+    line-height: 1.38;
     font-family: serif;
 }
 
@@ -77,10 +82,15 @@
 
 .bridge-quote {
     margin-top: 10px;
-    margin-bottom: 10px;
+    margin-bottom: 28px;
     margin-left: 3px;
     padding-left: 10px;
     border-left: 3px solid alpha(@window_fg_color, 0.3);
+}
+
+/* The bar ends with the text, not a paragraph's space under it. */
+.bridge-quote > .bridge-text:last-child {
+    margin-bottom: 0;
 }
 
 .bridge-quote:dir(rtl) {
@@ -126,5 +136,6 @@
 }
 
 .bridge-cell-text {
+    font-size: 11.6pt;
     font-family: serif;
 }

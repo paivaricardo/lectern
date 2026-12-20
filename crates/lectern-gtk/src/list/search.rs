@@ -133,6 +133,10 @@ impl SimpleComponent for SearchBar {
                 set_hexpand: true,
                 #[watch]
                 set_placeholder_text: Some(&model.placeholder),
+                // A placeholder is not a name: a screen reader needs one, and
+                // it is the same words, which say where the search looks.
+                #[watch]
+                update_property: &[gtk::accessible::Property::Label(&model.name())],
                 connect_next_match[sender] => move |_| {
                     let _ = sender.input_sender().send(Input::Enter);
                 },
@@ -207,6 +211,16 @@ impl SimpleComponent for SearchBar {
 }
 
 impl SearchBar {
+    /// What the entry is called: where the search looks, or "Search" before
+    /// that is known.
+    fn name(&self) -> String {
+        if self.placeholder.is_empty() {
+            crate::actions::catalog::Id::Search.label()
+        } else {
+            self.placeholder.clone()
+        }
+    }
+
     /// Whether the keyboard is in the entry.
     fn typing(&self) -> bool {
         self.entry

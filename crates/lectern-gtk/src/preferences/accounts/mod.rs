@@ -54,6 +54,23 @@ use shape::{Facts, Shape};
 /// Where Instapaper's own page for a token is: the row "Get a Token".
 const GET_TOKEN: &str = "https://www.instapaper.com/developers/applications";
 
+/// The cards fill the page to its margins, 576 px in a dialog of 640, as drawn.
+///
+/// `AdwPreferencesPage` begins to hold its column back at 400 sp of the 600 that
+/// it may have: here it takes all the room there is, up to the same 600. The
+/// clamp is the page's own, and it has no property for it.
+fn fill_the_page(page: &gtk::Widget) {
+    let mut child = page.first_child();
+    while let Some(widget) = child {
+        if let Some(clamp) = widget.downcast_ref::<adw::Clamp>() {
+            clamp.set_tightening_threshold(clamp.maximum_size());
+            return;
+        }
+        fill_the_page(&widget);
+        child = widget.next_sibling();
+    }
+}
+
 /// What it takes to start it.
 #[derive(Debug)]
 pub struct Init {
@@ -186,6 +203,7 @@ impl SimpleComponent for Accounts {
     view! {
         #[root]
         adw::PreferencesPage {
+            add_css_class: "preferences-accounts",
             set_name: Some("accounts"),
             set_title: &gettext("Accounts"),
             set_icon_name: Some("avatar-default-symbolic"),
@@ -373,6 +391,7 @@ impl SimpleComponent for Accounts {
             }
         });
         let widgets = view_output!();
+        fill_the_page(root.upcast_ref());
         // The icon-only buttons have a tooltip with their name and key, and the
         // name is their accessible label.
         Id::SyncNow.set_tooltip(&widgets.sync_now, false);

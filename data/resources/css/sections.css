@@ -14,6 +14,17 @@
   padding-bottom: 0;
 }
 
+.sections-sidebar .navigation-sidebar > .header > box {
+  /* The header of the mockup (`.sidebar-header`): 34 px high, its text 52 px
+     under the text of the last row of the section before it and 34 px over
+     the text of its first. */
+  min-height: 34px;
+  margin-top: 13px;
+  margin-bottom: 1px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 .sections-sidebar .navigation-sidebar > .header > box > .heading {
   font-size: 82%;
   opacity: var(--dim-opacity);
@@ -32,6 +43,17 @@ row.sections-more label {
   color: var(--destructive-color);
 }
 
+/* The menu of a folder is 220 px wide at the least, as drawn, and the name of
+   its section lines up with the text of the entries. */
+.sections-folder > popover.menu stack > box {
+  min-width: 220px;
+}
+.sections-folder > popover.menu label.separator.title {
+  margin-left: -20px;
+  margin-right: 0;
+  font-size: 82%;
+}
+
 /* In page mode the rows are 50 px apart, as drawn: a row of 45 and the 5 that
    libadwaita leaves between (its own are 55 apart). */
 .sections-sidebar.page list.boxed-list > row > box.header {
@@ -44,6 +66,19 @@ row.sections-more label {
   min-height: 45px;
 }
 
+/* The titles of the boxed lists are as high as their text (the button of
+   Folders is 24 px), with 12 px before the list, as `.sidebar.page` draws. */
+.sections-sidebar.page preferencesgroup > box > box.header {
+  min-height: 0;
+  margin-bottom: 6px;
+}
+.sections-sidebar.page preferencesgroup > box > box.header > button {
+  min-height: 24px;
+  min-width: 34px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 /* An article is being dragged (`design/mockups/shell.html`, `.no-drop` and
    `.drop-target`): the rows that cannot take it are dimmed, and the one under
    the pointer that can is outlined (sidebar.rs). */
@@ -54,4 +89,17 @@ row.sections-refuses {
 row.sections-drop-here {
   outline: 2px solid color-mix(in srgb, var(--accent-color) 60%, transparent);
   outline-offset: -2px;
+}
+
+/* The two bars at the bottom of the pane (the status of the area and the
+   switcher) lie flush with the bottom of the window, as drawn: the status is
+   46 px, with its hairline 46 px over the edge. A toolbar view pads its bars
+   by 3 px. */
+.sections-root > .bottom-bar > windowhandle > box {
+  padding: 0;
+}
+/* The switcher of the narrow pages is 46 px: its 40 px buttons, 3 above and 3
+   below. */
+.sections-root viewswitcherbar.sections-bar-shown {
+  padding-bottom: 3px;
 }

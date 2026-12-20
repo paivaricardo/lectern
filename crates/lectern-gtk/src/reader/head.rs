@@ -12,16 +12,16 @@
 
 use gettextrs::gettext;
 use jiff::Timestamp;
-use lectern_core::date::relative_date;
 use lectern_core::facade::row::Row;
 use lectern_core::library::types::{Content, TextDirection};
+use relm4::gtk::glib;
 use relm4::{adw, gtk};
 
 use gtk::prelude::*;
 
 use super::line;
 use crate::actions::catalog::Id;
-use crate::date::format_relative_date;
+use crate::core::words::title_of;
 
 /// How many colors the tile of a site may have.
 const TILES: usize = 8;
@@ -121,15 +121,8 @@ fn source(row: &Row) -> Option<gtk::Widget> {
 }
 
 fn title(row: &Row) -> gtk::Label {
-    let title = row
-        .item
-        .title
-        .as_deref()
-        .map(str::trim)
-        .filter(|title| !title.is_empty())
-        .map_or_else(|| gettext("Untitled"), str::to_owned);
     let label = gtk::Label::builder()
-        .label(title)
+        .label(title_of(&row.item))
         .wrap(true)
         .wrap_mode(gtk::pango::WrapMode::WordChar)
         .xalign(0.0)
@@ -160,13 +153,21 @@ fn byline(row: &Row, text: &Content) -> adw::WrapBox {
     if let Some(minutes) = line::whole(text.words) {
         byline.append(&dim(&minutes, "reader-time"));
     }
+    // The tags are one thing, closer to each other than to the rest.
+    let chips = adw::WrapBox::builder()
+        .child_spacing(4)
+        .line_spacing(4)
+        .build();
     for tag in &row.tags {
-        byline.append(
+        chips.append(
             &gtk::Label::builder()
                 .label(&tag.name)
                 .css_classes(["tag-chip", "reader-chip"])
                 .build(),
         );
+    }
+    if !row.tags.is_empty() {
+        byline.append(&chips);
     }
     byline
 }
@@ -179,16 +180,16 @@ fn dim(text: &str, class: &str) -> gtk::Label {
         .build()
 }
 
-/// "Today", "Yesterday", "3 days ago": when the article was published, or when
-/// it was saved if the page did not say.
+/// "Today", "Yesterday", "Nov 25": when the article was published, or when it
+/// was saved if the page did not say, told as the row of the list tells it.
 fn date_of(row: &Row) -> String {
     let moment = row.item.published_at.unwrap_or(row.item.saved_at);
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "seconds since 1970 fit a float exactly for thousands of years"
-    )]
-    let seconds = moment.as_second() as f64;
-    format_relative_date(relative_date(seconds, Timestamp::now()))
+    crate::list::day::label(
+        moment.as_second(),
+        Timestamp::now().as_second(),
+        &glib::TimeZone::local(),
+        &crate::list::day::Formats::translated(),
+    )
 }
 
 /// The letter on the tile of a site.

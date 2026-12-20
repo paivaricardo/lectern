@@ -252,6 +252,45 @@ fn connecting(rig: &Rig) -> Gate<Connection> {
 
 // --- The states ----------------------------------------------------------------
 
+/// The space at the left and at the right of the cards, and their width, in a
+/// dialog that has all the room it wants, with the text at `percent`.
+fn cards_at(percent: i32) -> (f32, f32, f32) {
+    start_application();
+    let settings = gtk::Settings::default().expect("the settings");
+    settings.set_gtk_xft_dpi(96 * 1024 * percent / 100);
+    let rig = rig();
+    crate::testing::display::resize(&rig.window, 1000, 760);
+    crate::testing::display::wait_for_frames(&rig.window, 3);
+    rig.settle();
+    let page = rig.page();
+    assert_eq!(page.width(), 640, "the dialog has its own width");
+    let cards: gtk::ListBox =
+        crate::testing::widget_inspection::find_descendant_by_type(&page).expect("the cards");
+    let bounds = cards.compute_bounds(&page).expect("bounds");
+    settings.set_gtk_xft_dpi(96 * 1024);
+    (
+        bounds.x(),
+        640.0 - bounds.x() - bounds.width(),
+        bounds.width(),
+    )
+}
+
+#[gtk::test]
+fn the_cards_are_as_wide_as_drawn() {
+    assert_eq!(cards_at(100), (32.0, 32.0, 576.0));
+}
+
+#[gtk::test]
+fn the_cards_stay_inside_the_dialog_when_the_text_is_large() {
+    for percent in [125, 150] {
+        let (left, right, _) = cards_at(percent);
+        assert!(
+            left >= 12.0 && right >= 12.0,
+            "{percent} %: {left}, {right}"
+        );
+    }
+}
+
 #[gtk::test]
 fn disconnected_shows_get_a_token_the_token_and_connect_which_waits_for_the_field() {
     let rig = rig();
@@ -1184,6 +1223,37 @@ fn esc_while_it_connects_closes_the_dialog_and_gives_the_attempt_up() {
     });
     wait_until("the core to be told", || gate.dropped() == 1);
     assert_eq!(rig.token_text(), "");
+}
+
+#[gtk::test]
+fn esc_on_each_question_closes_the_question_alone_and_the_keyboard_stays_in_the_preferences() {
+    let escape = |rig: &Rig, alert: &adw::AlertDialog| {
+        wait_until("the question", || alert.is_mapped());
+        crate::testing::display::wait_for_frames(&rig.window, 3);
+        press(gtk::gdk::Key::Escape, gtk::gdk::ModifierType::empty());
+        wait_until("the question to close", || !alert.is_mapped());
+        rig.preferences.process_events();
+        assert!(rig.preferences.widget().is_mapped(), "the Preferences stay");
+    };
+
+    let rig = rig_with(kept(5));
+    rig.with(|a| a.token.grab_focus());
+    other(&rig);
+    escape(&rig, &rig.asking_alert());
+    assert_eq!(rig.script.on.replace_account.times(), 0, "Esc is Cancel");
+    let token = rig.with(|a| a.token.clone());
+    wait_until("the keyboard in the field", || focus_is_in(&rig, &token));
+    drop(rig);
+
+    let rig = rig_with(connected(false, Token::Working));
+    rig.script.on.set_sync.answer(unsynced(vec![ItemId(1)]));
+    rig.switch().grab_focus();
+    press(gtk::gdk::Key::Return, gtk::gdk::ModifierType::empty());
+    wait_until("the alert", || !rig.no_pending_question());
+    escape(&rig, &rig.pending_alert());
+    assert_eq!(rig.script.on.answer_unsynced.times(), 0, "no answer");
+    // The switch was locked while it asked: the page has had the keyboard since.
+    wait_until("the keyboard on the page", || focus_is_on_the_page(&rig));
 }
 
 #[gtk::test]

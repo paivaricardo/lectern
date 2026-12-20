@@ -252,6 +252,65 @@ fn a_table_is_a_grid_with_its_cells_and_its_header() {
     assert!(bench.texts().contains(&"pears".to_owned()));
 }
 
+/// The size and the weight of the type of a label, as the style sheet gives them.
+fn type_of(label: &gtk::Label) -> (i32, gtk::pango::Weight) {
+    let font = label
+        .pango_context()
+        .font_description()
+        .expect("a label has a font");
+    (font.size(), font.weight())
+}
+
+#[gtk::test]
+fn a_heading_is_never_taken_for_the_text_under_it() {
+    let bench = bench();
+
+    bench.show(
+        "plain\n\n# one\n\n## two\n\n### three\n\n#### four\n\n##### five\n\n###### six",
+        None,
+    );
+
+    let named = |name: &str| {
+        let label = bench
+            .labels()
+            .into_iter()
+            .find(|label| label.text() == name)
+            .unwrap_or_else(|| panic!("the label {name}"));
+        type_of(&label)
+    };
+    let (text, regular) = named("plain");
+    for level in ["one", "two", "three", "four", "five", "six"] {
+        let (_, weight) = named(level);
+        assert!(weight > regular, "level {level} is bold");
+    }
+    assert_eq!(named("one"), named("two"), "the title is the only level 1");
+    assert!(named("two").0 > named("three").0);
+    assert!(named("three").0 > text);
+    assert_eq!(named("four").0, text, "level four differs by its weight");
+}
+
+#[gtk::test]
+fn the_mark_of_an_item_stands_on_the_line_of_its_text() {
+    let bench = bench();
+
+    bench.show("1. the item\n\nClaim[^1].\n\n[^1]: The proof.", None);
+
+    let labels = bench.labels();
+    let named = |name: &str| {
+        labels
+            .iter()
+            .position(|label| label.text() == name)
+            .unwrap_or_else(|| panic!("the label {name}"))
+    };
+    for text in ["the item", "The proof."] {
+        let text = named(text);
+        let (mark, text) = (&labels[text - 1], &labels[text]);
+        assert_eq!(mark.text(), "1.");
+        assert_eq!(type_of(mark).0, type_of(text).0);
+        assert_eq!(mark.layout().baseline(), text.layout().baseline());
+    }
+}
+
 #[gtk::test]
 fn a_table_of_five_hundred_columns_does_not_become_a_grid_and_keeps_its_text() {
     let bench = bench();

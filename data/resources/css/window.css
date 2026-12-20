@@ -6,6 +6,12 @@
 /* The styles of the window screen: only its own classes, named for the screen
    (.window-...). Nothing in here may reach the widgets of another screen. */
 
+/* The bar of the article is 46 px: a toast is 12 px over it, as it is over the
+   sides of the window. */
+.window-toasts-over-the-bar > toast {
+  margin-bottom: 58px;
+}
+
 /* Main Menu: the three styles as round swatches, the one chosen ringed in the
    accent and marked with a check at its corner (`shell.md`, "Menus"). The
    colors are fixed, since a swatch shows the look it gives, not the one that

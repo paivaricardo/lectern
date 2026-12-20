@@ -383,8 +383,7 @@ impl Tour {
             .model()
             .showing
             .as_ref()
-            .and_then(|showing| showing.toast.title())
-            .map(|title| title.to_string())
+            .map(|showing| showing.said.clone())
     }
 
     // --- The library ----------------------------------------------------------
@@ -449,8 +448,7 @@ impl Tour {
             .expect("the list")
             .rows
             .into_iter()
-            // The list names an article that has no title yet "Untitled".
-            .map(|row| row.item.title.unwrap_or_else(|| "Untitled".to_owned()))
+            .map(|row| crate::core::words::title_of(&row.item))
             .collect()
     }
 
@@ -1273,8 +1271,8 @@ fn an_address_is_saved_and_goes_once_and_the_network_that_leaves_holds_each_chan
     assert_eq!(tour.titles().len(), 5, "save: on screen");
     assert_eq!(
         tour.titles()[0],
-        "Untitled",
-        "save: on screen, until its text comes"
+        "example.org/a-new-one",
+        "save: on screen by its address, until its title comes"
     );
     assert_eq!(tour.shelves().inbox.len(), 5, "save: in the library");
     assert_eq!(tour.told(), Vec::<String>::new(), "save: held back");
@@ -2088,7 +2086,9 @@ fn what_was_done_with_the_switch_off_goes_once_when_it_is_turned_on_and_the_loca
         "on: the server, each once, and not the local article: {told:?}"
     );
     assert!(
-        tour.titles().iter().any(|title| title == "Untitled"),
+        tour.titles()
+            .iter()
+            .any(|title| title == "example.org/only-here"),
         "on: the local article is still on screen"
     );
 }

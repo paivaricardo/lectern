@@ -131,6 +131,29 @@ impl ToRead {
                     sidebar.remove_css_class(FOLDER_MENU);
                 }
                 let _ = input.send(Input::MenuOpened(row.target));
+                // The name of the section ("On Instapaper") is on the left, over
+                // the text of the entries, as drawn: the toolkit centers it.
+                glib::idle_add_local_once({
+                    let sidebar = sidebar.clone();
+                    move || {
+                        if let Some(popover) = find_popover(sidebar.upcast_ref()) {
+                            align_titles(popover.upcast_ref());
+                            // The toolkit may build the lines as it shows them.
+                            let once: Rc<RefCell<Option<glib::SignalHandlerId>>> = Rc::default();
+                            let id = popover.connect_map({
+                                let once = Rc::clone(&once);
+                                move |popover| {
+                                    align_titles(popover.upcast_ref());
+                                    if let Some(id) = once.borrow_mut().take() {
+                                        popover.disconnect(id);
+                                    }
+                                }
+                            });
+                            *once.borrow_mut() = Some(id);
+                        }
+                    }
+                });
+                keep_the_row_of_the_menu(sidebar);
                 // A row with no entries would show an empty white box: it is
                 // closed before a frame is drawn.
                 if menu.n_items() == 0 {
@@ -675,6 +698,62 @@ fn new_folder_button() -> gtk::Button {
     button.set_action_name(Some(&Id::NewFolder.detailed_name()));
     Id::NewFolder.set_tooltip(&button, false);
     button
+}
+
+/// The menu is about to open on the row that has the keyboard: when it closes
+/// the keyboard goes back there. `AdwSidebar` gives it to the first row of all
+/// in the boxed lists of the narrow page (libadwaita 1.10,
+/// `adw_sidebar_grab_focus`). With the pointer there may be no such row.
+fn keep_the_row_of_the_menu(sidebar: &adw::Sidebar) {
+    let focus = sidebar.root().and_then(|root| root.focus());
+    let Some(row) = focus.filter(|it| it.is::<gtk::ListBoxRow>() && it.is_ancestor(sidebar)) else {
+        return;
+    };
+    let (sidebar, row) = (sidebar.downgrade(), row.downgrade());
+    // The popover is made after this signal, the first time.
+    glib::idle_add_local_once(move || {
+        let Some(popover) = (sidebar.upgrade()).and_then(|it| find_popover(it.upcast_ref())) else {
+            return;
+        };
+        let handler: Rc<Cell<Option<glib::SignalHandlerId>>> = Rc::default();
+        let id = popover.connect_closed({
+            let handler = Rc::clone(&handler);
+            move |popover| {
+                if let Some(handler) = handler.take() {
+                    popover.disconnect(handler);
+                }
+                // After the toolkit moved it, and before the action that was
+                // chosen opens its dialog.
+                let (sidebar, row) = (sidebar.clone(), row.clone());
+                glib::idle_add_local_full(glib::Priority::HIGH, move || {
+                    if let (Some(sidebar), Some(row)) = (sidebar.upgrade(), row.upgrade()) {
+                        let focus = sidebar.root().and_then(|root| root.focus());
+                        let here = focus.is_none_or(|focus| focus.is_ancestor(&sidebar));
+                        if here && row.is_mapped() {
+                            row.grab_focus();
+                        }
+                    }
+                    glib::ControlFlow::Break
+                });
+            }
+        });
+        handler.set(Some(id));
+    });
+}
+
+/// Puts the titles of the sections of a menu on the left.
+fn align_titles(widget: &gtk::Widget) {
+    if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+        if label.has_css_class("title") && label.has_css_class("separator") {
+            label.set_halign(gtk::Align::Start);
+            label.set_xalign(0.0);
+        }
+    }
+    let mut child = widget.first_child();
+    while let Some(next) = child {
+        align_titles(&next);
+        child = next.next_sibling();
+    }
 }
 
 /// The popover of the sidebar, which `AdwSidebar` keeps in its tree.

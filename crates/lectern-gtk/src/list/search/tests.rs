@@ -2127,3 +2127,14 @@ fn the_search_in_pictures() {
     ms(300);
     photograph_all(&shown, "open");
 }
+
+#[gtk::test]
+fn the_entry_has_a_name_for_a_screen_reader_and_it_says_where_the_search_looks() {
+    let shown = library();
+    shown.tester.send_input(Input::Action(Id::Search));
+    shown.tester.process_events();
+    assert!(
+        gtk::test_accessible_has_property(&shown.entry(), gtk::AccessibleProperty::Label),
+        "an entry with only a placeholder is read as a field with no name"
+    );
+}

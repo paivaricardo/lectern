@@ -386,6 +386,8 @@ impl SimpleComponent for Reader {
         header.set_title_widget(Some(&title));
         let banner = banner(&sender);
         let bottom = adw::HeaderBar::new();
+        // The back button is the one at the top.
+        bottom.set_show_back_button(false);
         bottom.set_show_start_title_buttons(false);
         bottom.set_show_end_title_buttons(false);
         let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
@@ -462,6 +464,16 @@ impl SimpleComponent for Reader {
             .states
             .page
             .set_visible(!matches!(self.content, Content::Article(_)));
+        // The band goes with the keyboard in it (Go There, Close): it goes to the
+        // article, or the toolkit would give it to a label of the text, where
+        // the arrows do not scroll.
+        let in_the_band = || widgets.root.root().and_then(|root| root.focus());
+        if self.banner.is_none() && in_the_band().is_some_and(|it| it.is_ancestor(&widgets.banner))
+        {
+            if let Some(scroller) = scroller_of(self.body.upcast_ref()) {
+                scroller.grab_focus();
+            }
+        }
         widgets.banner.set_reveal_child(self.banner.is_some());
 
         // The item's actions are in the header, or at the bottom when narrow;
@@ -682,7 +694,7 @@ impl Reader {
 
     fn title(&self) -> String {
         match (&self.item, &self.row) {
-            (Some(_), Some(row)) => title_of(row),
+            (Some(_), Some(row)) => words::title_of(&row.item),
             _ => gettext("Lectern"),
         }
     }
@@ -867,7 +879,9 @@ impl Reader {
         // article, and not "scroll pane".
         self.bridge
             .widget()
-            .update_property(&[gtk::accessible::Property::Label(&title_of(&row))]);
+            .update_property(&[gtk::accessible::Property::Label(&words::title_of(
+                &row.item,
+            ))]);
         self.announce_soon(open.id, &row, sender);
         self.row = Some(row);
         self.content = Content::Article(text);
@@ -890,7 +904,7 @@ impl Reader {
         if !self.keyboard_is_here() {
             return;
         }
-        self.words = title_of(row);
+        self.words = words::title_of(&row.item);
         let input = sender.input_sender().clone();
         gtk::glib::timeout_add_local_once(ANNOUNCE.with(Cell::get), move || {
             let _ = input.send(Input::Announce(ticket, item));
@@ -1343,15 +1357,6 @@ fn head_key(row: &Row) -> impl PartialEq + '_ {
         &row.tags,
         row.text,
     )
-}
-
-fn title_of(row: &Row) -> String {
-    row.item
-        .title
-        .as_deref()
-        .map(str::trim)
-        .filter(|title| !title.is_empty())
-        .map_or_else(|| gettext("Untitled"), str::to_owned)
 }
 
 #[cfg(test)]

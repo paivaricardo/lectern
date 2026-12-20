@@ -703,7 +703,7 @@ mod tests {
         let row = crate::facade::row::Row {
             item,
             tags: vec![],
-            text: crate::facade::row::TextState::NotDownloaded,
+            text: crate::facade::row::TextState::Ready { words: None },
             folder: None,
         };
         assert!(

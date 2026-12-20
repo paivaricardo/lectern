@@ -16,3 +16,16 @@
   padding: 6px 6px 6px 20px;
   box-shadow: inset 0 1px @sidebar_border_color;
 }
+
+/* The banner over the list is 46 px high (34 and the 6 of padding above and
+   below) and its line is in regular weight, as drawn; libadwaita's is a little
+   lower and bold. */
+banner.status-banner > revealer > widget {
+  min-height: 34px;
+  /* The pane's content starts 3 px under the bar's text, where the drawing
+     has the banner 46 px from the top. */
+  margin-top: 3px;
+}
+banner.status-banner > revealer > widget > label.heading {
+  font-weight: 400;
+}

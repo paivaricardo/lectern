@@ -54,7 +54,10 @@ pub fn watch(
     let place = Rc::clone(place);
     root.connect_focus_widget_notify(move |window| {
         if let Some(focus) = GtkWindowExt::focus(window) {
-            place.set(Some(&focus));
+            // A toast is not a place to go back to: it is about to go.
+            if !is_in_a_toast(&focus) {
+                place.set(Some(&focus));
+            }
         } else {
             let _ = notice.send(Msg::CheckFocus);
         }
@@ -65,6 +68,23 @@ pub fn watch(
             let _ = notice.send(Msg::CheckFocus);
         }
     });
+}
+
+/// Whether `widget` is in a toast (its Undo, its Close).
+fn is_in_a_toast(widget: &gtk::Widget) -> bool {
+    gtk::glib::Type::from_name("AdwToastWidget")
+        .is_some_and(|toast| widget.ancestor(toast).is_some())
+}
+
+/// The toast on screen is going: if the focus is in it, it goes back to where
+/// the person had it, and not to the first button of the window, which is where
+/// the toolkit puts it.
+pub fn out_of_the_toast(root: &adw::ApplicationWindow, place: &Place) {
+    if GtkWindowExt::focus(root).is_some_and(|focus| is_in_a_toast(&focus)) {
+        if let Some(widget) = place.upgrade().filter(WidgetExt::is_mapped) {
+            give(&widget);
+        }
+    }
 }
 
 /// The frames that a pane takes, at most, to go from one arrangement to the
@@ -97,6 +117,17 @@ pub fn give(widget: &gtk::Widget) -> bool {
         Some(text) => text.grab_focus_without_selecting(),
         None => widget.grab_focus(),
     }
+}
+
+/// Gives the focus to the next line of the menu that `place` is in, if the menu
+/// is still open: a line that stops being usable lets go of the focus (Move Up,
+/// when the menu opens on the first folder), and the keys would go to what is
+/// behind the menu. Whether it went.
+pub fn into_the_open_menu(place: &Place) -> bool {
+    place
+        .upgrade()
+        .and_then(|line| line.ancestor(gtk::Popover::static_type()))
+        .is_some_and(|menu| menu.is_mapped() && menu.child_focus(gtk::DirectionType::TabForward))
 }
 
 /// Gives the focus to what is inside `pane`: its content first (the rows, the

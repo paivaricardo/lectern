@@ -103,6 +103,9 @@ fn launch(
     );
     let window = gtk::Window::new();
     window.set_default_size(296, 700);
+    // In the app the close button is over another pane: here it would take the
+    // place of the names of the switcher.
+    window.set_deletable(false);
     window.set_child(Some(tester.widget()));
     if draw {
         window.present();

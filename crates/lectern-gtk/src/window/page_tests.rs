@@ -445,3 +445,62 @@ fn the_buttons_are_for_the_article_on_screen_only_and_in_the_narrow_window_they_
         it.shell.model().reader.model().buttons_show()
     });
 }
+
+/// The band "You read further on another device." with the keys alone: Tab
+/// reaches its buttons from the article, and after each the keyboard is in the
+/// article again, where the reading goes on.
+#[gtk::test]
+fn the_band_of_another_device_is_used_with_the_keys_and_leaves_the_keyboard_in_the_article() {
+    for (width, height) in [(1400, 900), (400, 800)] {
+        for (tabs, name) in [(1, "Go There"), (2, "Close")] {
+            let page = Page::new();
+            resize(&page.window, width, height);
+            press(Key::Return, NONE);
+            page.wait("an article", |it| it.open().is_some());
+            let item = page.open().expect("an article");
+            page.arrived(item);
+            // The person reads, and another device is further on.
+            press(Key::Page_Down, NONE);
+            settle();
+            let before = page.place();
+            page.keep(item, 0.7);
+            let band = || {
+                find_all_descendants_by_type::<gtk::Button>(&page.reader())
+                    .iter()
+                    .any(|it| it.label().as_deref() == Some("Go There") && it.is_mapped())
+            };
+            page.wait("the band", |_| band());
+            settle();
+            let faults = super::names_tests::faults_under(page.reader().upcast_ref(), "the band");
+            assert!(faults.is_empty(), "{faults:#?}");
+
+            for _ in 0..40 {
+                press(Key::Tab, NONE);
+                let there = GtkWindowExt::focus(&page.window)
+                    .and_downcast::<gtk::Button>()
+                    .is_some_and(|button| button.label().as_deref() == Some("Go There"));
+                if there {
+                    break;
+                }
+            }
+            if tabs == 2 {
+                press(Key::Tab, NONE);
+            }
+            press(Key::Return, NONE);
+            page.wait("the band to go", |_| !band());
+            settle();
+
+            if tabs == 1 {
+                assert!(near(page.place(), 0.7), "{width} {name}: {}", page.place());
+            } else {
+                assert!(near(page.place(), before), "{width} {name}");
+            }
+            let focus = GtkWindowExt::focus(&page.window).expect("the keyboard");
+            assert_eq!(
+                focus,
+                page.shell.model().reader.model().scroller(),
+                "{width} {name}: the keyboard is in the article"
+            );
+        }
+    }
+}
