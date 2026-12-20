@@ -38,5 +38,9 @@ crates/lectern-gtk/src/status/mod.rs
 crates/lectern-gtk/src/status/offline.rs
 crates/lectern-gtk/src/status/words.rs
 crates/lectern-gtk/src/tags/mod.rs
+crates/lectern-gtk/src/window/browser.rs
+crates/lectern-gtk/src/window/launch.rs
 crates/lectern-gtk/src/window/layouts.rs
+crates/lectern-gtk/src/window/main_menu.rs
 crates/lectern-gtk/src/window/mod.rs
+crates/lectern-gtk/src/window/style.rs

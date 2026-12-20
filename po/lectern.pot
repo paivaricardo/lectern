@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 23:44-0300\n"
+"POT-Creation-Date: 2026-12-20 00:36-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -20,10 +20,11 @@ msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.desktop.in.in:7
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:12
-#: crates/lectern-gtk/src/main.rs:201 crates/lectern-gtk/src/app.rs:59
+#: crates/lectern-gtk/src/main.rs:203 crates/lectern-gtk/src/app.rs:59
 #: crates/lectern-gtk/src/modals/about.rs:56
 #: crates/lectern-gtk/src/modals/about.rs:130
-#: crates/lectern-gtk/src/window/mod.rs:192
+#: crates/lectern-gtk/src/window/launch.rs:262
+#: crates/lectern-gtk/src/window/mod.rs:217
 msgid "Lectern"
 msgstr ""
 
@@ -161,6 +162,7 @@ msgid "Close Window"
 msgstr ""
 
 #: crates/lectern-gtk/src/actions/catalog.rs:207
+#: crates/lectern-gtk/src/window/launch.rs:277
 msgid "Quit"
 msgstr ""
 
@@ -338,11 +340,11 @@ msgctxt "shortcut window"
 msgid "Quit"
 msgstr ""
 
-#: crates/lectern-gtk/src/article/bridge.rs:546
+#: crates/lectern-gtk/src/article/bridge.rs:569
 msgid "The text could not be shown."
 msgstr ""
 
-#: crates/lectern-gtk/src/article/bridge.rs:620
+#: crates/lectern-gtk/src/article/bridge.rs:643
 msgid "This article has no readable content"
 msgstr ""
 
@@ -383,184 +385,194 @@ msgstr ""
 msgid "Lectern is closing."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:42
+#. / What the window of an app that could not start says when another Lectern has
+
+#. / the library open, shows no window and does not answer.
+
+#: crates/lectern-gtk/src/core/words.rs:40
+msgid ""
+"Lectern is already running and is not answering. Log out, log in and try "
+"again."
+msgstr ""
+
+#: crates/lectern-gtk/src/core/words.rs:48
 msgid "Instapaper did not accept this token"
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:43
+#: crates/lectern-gtk/src/core/words.rs:49
 msgid "You’re offline"
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:45
+#: crates/lectern-gtk/src/core/words.rs:51
 msgid "Instapaper is not answering"
 msgstr ""
 
 #. The network is there and Instapaper is not: the banner says nothing.
-#: crates/lectern-gtk/src/core/words.rs:60
-#: crates/lectern-gtk/src/core/words.rs:162
+#: crates/lectern-gtk/src/core/words.rs:66
+#: crates/lectern-gtk/src/core/words.rs:168
 msgid "Lectern could not reach Instapaper."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:69
+#: crates/lectern-gtk/src/core/words.rs:75
 msgid "Syncing stopped because of a problem in Lectern. Try again later."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:82
+#: crates/lectern-gtk/src/core/words.rs:88
 msgid "Instapaper did not take an article, and it stays only in Lectern."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:86
+#: crates/lectern-gtk/src/core/words.rs:92
 msgid "Instapaper did not take a folder, and it stays only in Lectern."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:89
+#: crates/lectern-gtk/src/core/words.rs:95
 msgid "Instapaper did not take a tag, and it stays only in Lectern."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:97
+#: crates/lectern-gtk/src/core/words.rs:103
 msgid ""
 "A change that was waiting could not be read, so it was not sent. Lectern "
 "shows what Instapaper has."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:105
+#: crates/lectern-gtk/src/core/words.rs:111
 msgid "Instapaper does not accept it."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:106
+#: crates/lectern-gtk/src/core/words.rs:112
 msgid "It is no longer on Instapaper."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:107
+#: crates/lectern-gtk/src/core/words.rs:113
 msgid "Uploading needs an Instapaper Premium account."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:108
+#: crates/lectern-gtk/src/core/words.rs:114
 msgid "Only plain text and Markdown files can be uploaded."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:109
+#: crates/lectern-gtk/src/core/words.rs:115
 msgid "The file is too large."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:110
+#: crates/lectern-gtk/src/core/words.rs:116
 msgid "It failed ten times, while the rest went through."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:117
+#: crates/lectern-gtk/src/core/words.rs:123
 msgid "Instapaper did not take a saved article."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:118
+#: crates/lectern-gtk/src/core/words.rs:124
 msgid "Instapaper did not take an uploaded file."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:119
+#: crates/lectern-gtk/src/core/words.rs:125
 msgid "Instapaper did not take a move."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:120
+#: crates/lectern-gtk/src/core/words.rs:126
 msgid "Instapaper did not take a favorite."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:121
+#: crates/lectern-gtk/src/core/words.rs:127
 msgid "Instapaper did not take your reading progress."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:123
+#: crates/lectern-gtk/src/core/words.rs:129
 msgid "Instapaper did not take a change of tags."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:125
+#: crates/lectern-gtk/src/core/words.rs:131
 msgid "Instapaper did not take a deletion."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:127
+#: crates/lectern-gtk/src/core/words.rs:133
 msgid "Instapaper did not take a change of folders."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:134
+#: crates/lectern-gtk/src/core/words.rs:140
 msgid "That article is no longer in your library."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:135
+#: crates/lectern-gtk/src/core/words.rs:141
 msgid "It is already in your library."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:137
+#: crates/lectern-gtk/src/core/words.rs:143
 msgid ""
 "An article from Instapaper cannot go in a folder that is only in Lectern."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:140
+#: crates/lectern-gtk/src/core/words.rs:146
 msgid "A folder that comes from Instapaper can only be renamed there."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:142
+#: crates/lectern-gtk/src/core/words.rs:148
 msgid "Lectern could not read or write your library."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:149
+#: crates/lectern-gtk/src/core/words.rs:155
 msgid "Instapaper needs a new token. Connect your account again."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:152
+#: crates/lectern-gtk/src/core/words.rs:158
 msgid "Instapaper asked Lectern to slow down. Try again in a few minutes."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:154
+#: crates/lectern-gtk/src/core/words.rs:160
 msgid "That needs an Instapaper Premium account."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:155
+#: crates/lectern-gtk/src/core/words.rs:161
 msgid "Instapaper has no room left for that."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:156
+#: crates/lectern-gtk/src/core/words.rs:162
 msgid "Instapaper does not allow that."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:157
+#: crates/lectern-gtk/src/core/words.rs:163
 msgid "That file is too large to send."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:158
+#: crates/lectern-gtk/src/core/words.rs:164
 msgid "Instapaper does not take that kind of file."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:160
+#: crates/lectern-gtk/src/core/words.rs:166
 msgid "Instapaper could not get the text of that article."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:163
+#: crates/lectern-gtk/src/core/words.rs:169
 msgid "Instapaper did not answer as expected. Try again later."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:169
+#: crates/lectern-gtk/src/core/words.rs:175
 msgid "That is not a web address."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:171
+#: crates/lectern-gtk/src/core/words.rs:177
 msgid "Lectern found no article on that page."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:173
+#: crates/lectern-gtk/src/core/words.rs:179
 msgid "Lectern could not download that page."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:179
+#: crates/lectern-gtk/src/core/words.rs:185
 msgid "The keyring is locked. Unlock it and try again."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:180
+#: crates/lectern-gtk/src/core/words.rs:186
 msgid "Lectern was not allowed to use the keyring."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:181
+#: crates/lectern-gtk/src/core/words.rs:187
 msgid "There is no keyring to keep the account in."
 msgstr ""
 
-#: crates/lectern-gtk/src/core/words.rs:182
+#: crates/lectern-gtk/src/core/words.rs:188
 msgid "The keyring did not answer."
 msgstr ""
 
@@ -603,7 +615,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/lectern-gtk/src/list/mod.rs:360
-#: crates/lectern-gtk/src/window/mod.rs:709
+#: crates/lectern-gtk/src/window/mod.rs:974
 msgid "Try Again"
 msgstr ""
 
@@ -771,7 +783,10 @@ msgstr ""
 msgid "Instapaper disconnected"
 msgstr ""
 
+#. / What the toast says.
+
 #: crates/lectern-gtk/src/preferences/accounts/mod.rs:468
+#: crates/lectern-gtk/src/window/browser.rs:50
 msgid "Lectern could not open the browser."
 msgstr ""
 
@@ -946,9 +961,9 @@ msgstr ""
 #. / the generic one.
 
 #: crates/lectern-gtk/src/reader/mod.rs:151
-#: crates/lectern-gtk/src/window/layouts.rs:109
-#: crates/lectern-gtk/src/window/layouts.rs:110
-#: crates/lectern-gtk/src/window/layouts.rs:164
+#: crates/lectern-gtk/src/window/layouts.rs:114
+#: crates/lectern-gtk/src/window/layouts.rs:115
+#: crates/lectern-gtk/src/window/layouts.rs:180
 msgid "Reader"
 msgstr ""
 
@@ -1138,21 +1153,41 @@ msgid_plural "Last synced {} days ago"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/lectern-gtk/src/window/launch.rs:272
+msgid "Lectern Could Not Start"
+msgstr ""
+
 #. / Names the page of the list by the section it shows ("Inbox"); an empty
 
 #. / name is the generic one.
 
-#: crates/lectern-gtk/src/window/layouts.rs:105
-#: crates/lectern-gtk/src/window/layouts.rs:106
-#: crates/lectern-gtk/src/window/layouts.rs:158
+#: crates/lectern-gtk/src/window/layouts.rs:110
+#: crates/lectern-gtk/src/window/layouts.rs:111
+#: crates/lectern-gtk/src/window/layouts.rs:174
 msgid "List"
 msgstr ""
 
-#: crates/lectern-gtk/src/window/layouts.rs:125
-#: crates/lectern-gtk/src/window/layouts.rs:132
+#: crates/lectern-gtk/src/window/layouts.rs:130
+#: crates/lectern-gtk/src/window/layouts.rs:137
 msgid "Sections"
 msgstr ""
 
-#: crates/lectern-gtk/src/window/mod.rs:705
+#: crates/lectern-gtk/src/window/main_menu.rs:77
+msgid "Style"
+msgstr ""
+
+#: crates/lectern-gtk/src/window/mod.rs:970
 msgid "Show"
+msgstr ""
+
+#: crates/lectern-gtk/src/window/style.rs:50
+msgid "Follow System Style"
+msgstr ""
+
+#: crates/lectern-gtk/src/window/style.rs:51
+msgid "Light Style"
+msgstr ""
+
+#: crates/lectern-gtk/src/window/style.rs:52
+msgid "Dark Style"
 msgstr ""
