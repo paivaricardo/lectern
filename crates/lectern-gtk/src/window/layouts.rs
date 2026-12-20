@@ -79,6 +79,11 @@ pub struct Layouts {
     /// screen reader announces, so they follow what the pane shows.
     list_pages: [adw::NavigationPage; 2],
     reader_pages: [adw::NavigationPage; 2],
+    /// Whether the person wants the sections pane shown when the panes are
+    /// side by side. Narrowing past the first breakpoint hides it over the
+    /// list; widening again puts back what the person had chosen, not what
+    /// libadwaita left.
+    wide_sidebar: Rc<Cell<bool>>,
 }
 
 /// A navigation page around a slot.
@@ -141,6 +146,16 @@ impl Layouts {
         view.add_layout(pages);
         view.set_layout_name(SPLIT);
 
+        let wide_sidebar = Rc::new(Cell::new(true));
+        let chosen = Rc::clone(&wide_sidebar);
+        outer_split.connect_collapsed_notify(move |split| {
+            // Widening past the breakpoint: the pane is what the person chose
+            // for the wide arrangement.
+            if !split.is_collapsed() {
+                split.set_show_sidebar(chosen.get());
+            }
+        });
+
         Self {
             view,
             outer_split,
@@ -149,6 +164,7 @@ impl Layouts {
             inner_pages,
             list_pages,
             reader_pages,
+            wide_sidebar,
         }
     }
 
@@ -227,8 +243,13 @@ impl Layouts {
                 Page::Sections
             });
         } else {
-            self.outer_split
-                .set_show_sidebar(!self.outer_split.shows_sidebar());
+            let show = !self.outer_split.shows_sidebar();
+            // Side by side, the choice stays until the person makes another;
+            // over the list it is only for the moment.
+            if !self.outer_split.is_collapsed() {
+                self.wide_sidebar.set(show);
+            }
+            self.outer_split.set_show_sidebar(show);
         }
     }
 

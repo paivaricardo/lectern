@@ -9,7 +9,9 @@ use gtk::gio::prelude::ActionGroupExt;
 use relm4::{adw, gtk};
 
 use super::*;
-use crate::testing::display::{resize, start_application, wait_for_frames, wait_until, Look};
+use crate::testing::display::{
+    draw_content, resize, start_application, wait_for_frames, wait_until, Look,
+};
 use crate::testing::fixture::Fixture;
 use crate::testing::picture::{self, SHOTS};
 use crate::testing::scripted::Script;
@@ -27,6 +29,26 @@ pub(super) fn open() -> ComponentTester<Window> {
 /// The shell, open and mapped, on a core that has `fixture`'s library.
 pub(super) fn open_with(fixture: Fixture) -> ComponentTester<Window> {
     let core = fixture.core();
+    open_on(core, fixture)
+}
+
+/// The shell, open, with an account that is connected: without one Sync Now is
+/// off, as the status of the sync says, and a key or an item that reaches it
+/// has nothing to reach.
+pub(super) fn open_connected() -> ComponentTester<Window> {
+    use lectern_core::facade::state::{Account, Status, Token};
+
+    let fixture = Fixture::new();
+    let (core, script) = fixture.scripted();
+    *script.status.lock().expect("a lock") = Some(Status {
+        account: Account::Connected {
+            username: None,
+            sync: true,
+            last_sync: None,
+            token: Token::Working,
+        },
+        ..Status::nothing()
+    });
     open_on(core, fixture)
 }
 
@@ -49,6 +71,8 @@ pub(super) fn open_on(core: AppCore, fixture: Fixture) -> ComponentTester<Window
         fixture,
     );
     let window = tester.widget().clone();
+    // The pictures draw it again (`picture_tests`).
+    draw_content(&window, false);
     window.present();
     wait_until("the shell to open", || window.is_mapped());
     tester

@@ -5,6 +5,10 @@
 
 #[rustfmt::skip]
 mod config;
+// Cauldron's window, which nothing opens since `window::Window` took its place.
+// It stays until the manager removes the old interface, and so do the modules
+// below that only it uses.
+#[expect(dead_code, reason = "the old interface, to be removed by the manager")]
 mod app;
 mod article;
 mod date;
@@ -12,9 +16,9 @@ mod modals;
 mod persistence;
 mod styles;
 
-// The screens of the new interface (TAR-064). The app keeps opening
-// `app::App` until the window below takes its place (part B of TAR-064);
-// each screen is built on its own, with the tests of its folder.
+// The screens of the new interface (TAR-064), each built on its own with the
+// tests of its folder, and the window (TAR-065) that puts them together and
+// that `run` opens.
 pub mod actions;
 pub mod contract;
 pub mod core;
@@ -38,12 +42,9 @@ pub mod testing;
 use anyhow::Context;
 use config::{APP_ID, GETTEXT_PACKAGE, LOCALEDIR, RESOURCES_FILE};
 use gettextrs::gettext;
-use gtk::prelude::{ApplicationExt, GtkApplicationExt, GtkWindowExt};
+use gtk::prelude::{ApplicationExt, NetworkMonitorExt, ObjectExt};
 use gtk::{gio, glib};
-use relm4::{
-    actions::{AccelsPlus, RelmAction, RelmActionGroup},
-    gtk, main_application, RelmApp,
-};
+use relm4::{gtk, main_application, RelmApp};
 use std::env::VarError;
 use std::ffi::OsStr;
 use std::fmt;
@@ -53,10 +54,11 @@ use tracing_subscriber::filter::{filter_fn, EnvFilter, ParseError};
 use tracing_subscriber::fmt::{format::FmtSpan, MakeWriter};
 use tracing_subscriber::prelude::*;
 
-use app::App;
-
-relm4::new_action_group!(AppActionGroup, "app");
-relm4::new_stateless_action!(QuitAction, AppActionGroup, "quit");
+use crate::core::backend::Backend;
+use lectern_core::facade::paths::Paths;
+use window::launch::{self, Claim, Failure, FailureInit};
+use window::restore::Restore;
+use window::Window;
 
 /// Where the app's resources start, inside the gresource file. GTK adds the
 /// `icons/` below it to the icon theme, so the app's own icons are named like
@@ -210,20 +212,24 @@ fn run() -> anyhow::Result<()> {
     app.set_application_id(Some(APP_ID));
     app.set_flags(gio::ApplicationFlags::HANDLES_OPEN);
 
-    let mut actions = RelmActionGroup::<AppActionGroup>::new();
-
-    let quit_action = {
-        let app = app.clone();
-        RelmAction::<QuitAction>::new_stateless(move |_| {
-            app.quit();
-        })
+    // The library is one Lectern's at a time, from before its core opens until
+    // the core is closed. Another Lectern that is running, or about to run,
+    // shows its own window: this one only asks it to, and the core opens once.
+    let library = loop {
+        match launch::claim_library(APP_ID) {
+            Claim::Mine(library) => break library,
+            Claim::Other if launch::ask_the_other(APP_ID, app.flags()) => return Ok(()),
+            // It was closing when it was asked: the library is free in a moment.
+            Claim::Other => {}
+            Claim::Hung => {
+                RelmApp::from_app(app).run::<Failure>(FailureInit {
+                    message: crate::core::words::library_held(),
+                    settings: launch::settings(APP_ID),
+                });
+                anyhow::bail!("another Lectern holds the library and does not answer");
+            }
+        }
     };
-    actions.add_action(quit_action);
-    actions.register_for_main_application();
-
-    app.set_accelerators_for_action::<QuitAction>(&["<Control>q"]);
-
-    let app = RelmApp::from_app(app);
 
     match styles::css(&res) {
         Ok(css) => relm4::set_global_css(&css),
@@ -232,14 +238,40 @@ fn run() -> anyhow::Result<()> {
         }
     }
 
-    match main_application().windows().first() {
-        None => {
-            app.visible_on_activate(false).run::<App>(());
+    let settings = launch::settings(APP_ID);
+    let restore = settings
+        .as_ref()
+        .map_or_else(Restore::default, Restore::load);
+    let monitor = gio::NetworkMonitor::default();
+    let network = launch::network_of(monitor.is_network_available());
+
+    let backend = match Paths::xdg().and_then(|paths| Backend::start(paths, network)) {
+        Ok(backend) => backend,
+        Err(error) => {
+            // The person is told in a window of its own, and the app ends with
+            // it, since nothing else can be shown without the library.
+            RelmApp::from_app(app).run::<Failure>(FailureInit {
+                message: crate::core::words::sentence(&error),
+                settings,
+            });
+            return Err(anyhow::Error::new(error).context("the core did not start"));
         }
-        Some(window) => {
-            window.present();
-        }
-    }
+    };
+
+    // The window closes first, and saves where it was; then the core, within a
+    // limit of time, with no window left to freeze.
+    let core = backend.core();
+    let watching = launch::watch_network(&core, &monitor);
+    RelmApp::from_app(app).run::<Window>(window::Init {
+        area: restore.area,
+        view: restore.view,
+        core,
+        settings,
+    });
+    monitor.disconnect(watching);
+    backend.close();
+    // The core is closed: the next Lectern may open the library.
+    library.release();
 
     Ok(())
 }

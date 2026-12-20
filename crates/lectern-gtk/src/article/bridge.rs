@@ -139,6 +139,12 @@ struct Shared {
     tracker: Tracker,
     /// The text is all built: before that the numbers mean nothing.
     built: bool,
+    /// The view as the person left it: where they scrolled to, or where the
+    /// text was put back after it changed its shape. Between the two, when a
+    /// pane goes from one arrangement to the other, the numbers of the
+    /// adjustment are of neither, and that is when the pane is unmapped and the
+    /// place is said.
+    view: Option<View>,
 }
 
 #[derive(Default)]
@@ -293,18 +299,7 @@ impl SimpleComponent for Bridge {
         // has no minimum height, and the viewport would give it none.
         if let Some(viewport) = root.child().and_downcast::<gtk::Viewport>() {
             viewport.set_vscroll_policy(gtk::ScrollablePolicy::Natural);
-            // A click on a paragraph that the edge cuts takes the focus, and the
-            // viewport would scroll it into view whole: the text would move
-            // under the pointer. The focus is taken, the view stays.
-            let press = gtk::GestureClick::new();
-            press.set_button(0);
-            press.set_propagation_phase(gtk::PropagationPhase::Capture);
-            press.connect_pressed(move |_, _, _, _| {
-                viewport.set_scroll_to_focus(false);
-                let viewport = viewport.clone();
-                gtk::glib::idle_add_local_once(move || viewport.set_scroll_to_focus(true));
-            });
-            root.add_controller(press);
+            follow_the_focus_of_tab(&root, &viewport);
         }
 
         let adjustment = root.vadjustment();
@@ -317,13 +312,19 @@ impl SimpleComponent for Bridge {
         let last = Rc::new(Cell::new(adjustment.value()));
         adjustment.connect_value_changed({
             let (input, applying) = (sender.input_sender().clone(), Rc::clone(&applying));
+            let shared = Rc::clone(&shared);
             move |adjustment| {
                 let before = last.replace(adjustment.value());
                 let end = adjustment.upper() - adjustment.page_size();
                 let pulled = before > end + 0.5 && (adjustment.value() - end).abs() < 0.5;
-                let _ = input.send(Input::Scrolled {
-                    by_person: !applying.get() && !pulled,
-                });
+                let by_person = !applying.get() && !pulled;
+                if by_person {
+                    let mut shared = shared.borrow_mut();
+                    if shared.built {
+                        shared.view = Some(view_of(adjustment));
+                    }
+                }
+                let _ = input.send(Input::Scrolled { by_person });
             }
         });
         adjustment.connect_changed({
@@ -431,6 +432,26 @@ fn new_column() -> gtk::Box {
     column
 }
 
+/// The focus never moves the text: a click on a paragraph that the edge cuts, or
+/// a dialog that closes and gives the focus back to a paragraph that the person
+/// left pages behind, would lose the place of the reading. Only Tab, which goes
+/// from link to link, shows where it arrives.
+fn follow_the_focus_of_tab(root: &gtk::ScrolledWindow, viewport: &gtk::Viewport) {
+    viewport.set_scroll_to_focus(false);
+    let tab = gtk::EventControllerKey::new();
+    tab.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let viewport = viewport.clone();
+    tab.connect_key_pressed(move |_, key, _, _| {
+        if matches!(key, gtk::gdk::Key::Tab | gtk::gdk::Key::ISO_Left_Tab) {
+            viewport.set_scroll_to_focus(true);
+            let viewport = viewport.clone();
+            gtk::glib::idle_add_local_once(move || viewport.set_scroll_to_focus(false));
+        }
+        gtk::glib::Propagation::Proceed
+    });
+    root.add_controller(tab);
+}
+
 fn view_of(adjustment: &gtk::Adjustment) -> View {
     View {
         value: adjustment.value(),
@@ -445,7 +466,8 @@ fn say(shared: &Rc<RefCell<Shared>>, adjustment: &gtk::Adjustment, output: &relm
     let Some(item) = shared.item.filter(|_| shared.built) else {
         return;
     };
-    if let Some(position) = shared.tracker.due(view_of(adjustment)) {
+    let view = shared.view.unwrap_or_else(|| view_of(adjustment));
+    if let Some(position) = shared.tracker.due(view) {
         let _ = output.send(Output::Position {
             item,
             place: position.place,
@@ -522,6 +544,7 @@ impl Bridge {
         {
             let mut shared = self.shared.borrow_mut();
             shared.built = false;
+            shared.view = None;
             shared.tracker.reset();
         }
         self.waits.changed = None;
@@ -697,12 +720,12 @@ impl Bridge {
         };
         let end = (self.adjustment.upper() - self.adjustment.page_size()).max(0.0);
         let to = to.clamp(0.0, end);
-        if (to - self.adjustment.value()).abs() < 0.5 {
-            return;
+        if (to - self.adjustment.value()).abs() >= 0.5 {
+            self.applying.set(true);
+            self.adjustment.set_value(to);
+            self.applying.set(false);
         }
-        self.applying.set(true);
-        self.adjustment.set_value(to);
-        self.applying.set(false);
+        self.shared.borrow_mut().view = Some(view_of(&self.adjustment));
     }
 
     /// Where a block of the text starts in the scrolled text, and its height.

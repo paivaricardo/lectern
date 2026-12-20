@@ -102,8 +102,21 @@ impl Typing {
     /// Takes the focus out of the entry, to somewhere that no widget takes
     /// the letters.
     fn focus_nothing(&self) {
-        GtkWindowExt::set_focus(&self.window, None::<&gtk::Widget>);
+        // On the button of Main Menu: the window gives the focus back to where
+        // it was when it is left on nothing, and that was the entry.
+        let menu =
+            crate::testing::widget_inspection::find_all_descendants_by_type::<gtk::MenuButton>(
+                self.shell.model().list.widget(),
+            )
+            .into_iter()
+            .find(|button| button.icon_name().as_deref() == Some("open-menu-symbolic"))
+            .expect("the button of Main Menu");
+        menu.child_focus(gtk::DirectionType::TabForward);
         self.shell.process_events();
+        assert!(
+            GtkWindowExt::focus(&self.window).is_some_and(|focus| focus.is_ancestor(&menu)),
+            "the focus is on Main Menu's button"
+        );
     }
 }
 

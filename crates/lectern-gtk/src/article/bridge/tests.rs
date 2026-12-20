@@ -967,6 +967,26 @@ fn what_is_pending_goes_out_when_the_pane_leaves_the_screen() {
     assert_eq!(positions(bench.outputs()).len(), 1);
 }
 
+/// The window goes from one arrangement to the other: the text has its new
+/// height already, the view was not put back yet, and the pane is unmapped.
+#[gtk::test]
+fn what_is_pending_is_the_place_of_the_person_and_not_of_a_text_that_is_changing_its_shape() {
+    set_timing(60_000, 100_000);
+    let bench = bench();
+    bench.show(&long_article(200), None);
+    let adjustment = bench.adjustment();
+    bench.scroll_to(adjustment.upper() / 2.0);
+    let place = adjustment.value() / adjustment.upper();
+
+    adjustment.set_upper(adjustment.upper() * 2.0);
+    bench.window.set_visible(false);
+    bench.tester.process_events();
+
+    let said = places(bench.outputs());
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!((said[0] - place).abs() < 0.001, "{said:?} and not {place}");
+}
+
 #[gtk::test]
 fn the_view_goes_to_the_place_and_does_not_count_as_the_person_moving() {
     set_timing(40, 100_000);
@@ -993,11 +1013,20 @@ fn an_article_opens_at_its_place_to_the_pixel_however_long_it_is() {
 
     for (paragraphs, place) in [(50, 0.5), (400, 0.5), (400, 0.83)] {
         bench.show(&long_article(paragraphs), Some(place));
-        run_for(Duration::from_millis(200));
-        let off = adjustment.value() - place * adjustment.upper();
+        // All of it built and laid out, however long this machine takes.
+        wait_until("the whole text", || {
+            let model = bench.tester.model();
+            let last = model.column.last_child();
+            model.session.as_ref().is_some_and(|session| session.built)
+                && last.is_some_and(|last| last.height() > 0)
+        });
+        let off = || (adjustment.value() - place * adjustment.upper()).abs();
+        wait_until("the place", || off() < 1.0);
+        run_for(Duration::from_millis(50));
         assert!(
-            off.abs() < 1.0,
-            "{off} px off with {paragraphs} paragraphs at {place}"
+            off() < 1.0,
+            "{} px off with {paragraphs} paragraphs at {place}",
+            off()
         );
     }
     assert!(positions(bench.outputs()).is_empty());
@@ -1459,7 +1488,7 @@ fn the_person_who_scrolls_while_the_text_is_built_is_not_pulled_back_to_the_old_
 }
 
 #[gtk::test]
-fn a_click_on_a_paragraph_that_the_edge_cuts_does_not_move_the_text() {
+fn a_paragraph_that_takes_the_focus_does_not_move_the_text() {
     set_timing(60_000, 100_000);
     let bench = bench();
     bench.show(&long_article(40), None);
@@ -1480,15 +1509,6 @@ fn a_click_on_a_paragraph_that_the_edge_cuts_does_not_move_the_text() {
     );
     bench.scroll_to(top + 12.0);
     let before = bench.adjustment().value();
-    let press = bench
-        .tester
-        .widget()
-        .observe_controllers()
-        .into_iter()
-        .find_map(|item| item.ok()?.downcast::<gtk::GestureClick>().ok())
-        .expect("the press");
-
-    press.emit_by_name::<()>("pressed", &[&1_i32, &10.0_f64, &10.0_f64]);
     label.grab_focus();
     run_for(Duration::from_millis(100));
 
@@ -1497,14 +1517,43 @@ fn a_click_on_a_paragraph_that_the_edge_cuts_does_not_move_the_text() {
         "the text moved {} px",
         bench.adjustment().value() - before
     );
-    // And the view follows the focus again afterwards, as a keyboard needs.
+}
+
+/// Tab goes from link to link, and the person sees where it arrives; the rest
+/// of the time the focus does not move the text.
+#[gtk::test]
+fn the_view_follows_the_focus_for_tab_and_only_then() {
+    set_timing(60_000, 100_000);
+    let bench = bench();
+    bench.show(&long_article(40), None);
     let viewport = bench
         .tester
         .widget()
         .child()
         .and_downcast::<gtk::Viewport>()
         .expect("the viewport");
-    assert!(viewport.is_scroll_to_focus());
+    let press = |key: gtk::gdk::Key| {
+        for item in &bench.tester.widget().observe_controllers() {
+            if let Ok(keys) = item
+                .expect("a controller")
+                .downcast::<gtk::EventControllerKey>()
+            {
+                let _: bool = keys.emit_by_name(
+                    "key-pressed",
+                    &[&key.into_glib(), &0_u32, &gtk::gdk::ModifierType::empty()],
+                );
+            }
+        }
+    };
+    assert!(!viewport.is_scroll_to_focus());
+
+    for key in [gtk::gdk::Key::Tab, gtk::gdk::Key::ISO_Left_Tab] {
+        press(key);
+        assert!(viewport.is_scroll_to_focus(), "{key:?}");
+        wait_until("the end of the key", || !viewport.is_scroll_to_focus());
+    }
+    press(gtk::gdk::Key::a);
+    assert!(!viewport.is_scroll_to_focus(), "a letter");
 }
 
 #[gtk::test]

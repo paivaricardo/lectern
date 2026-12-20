@@ -34,6 +34,12 @@ pub fn sentence(error: &FacadeError) -> String {
     }
 }
 
+/// What the window of an app that could not start says when another Lectern has
+/// the library open, shows no window and does not answer.
+pub fn library_held() -> String {
+    gettext("Lectern is already running and is not answering. Log out, log in and try again.")
+}
+
 /// What the toast says of a connection that did not go through, and whether it
 /// offers Try Again (`preferences.md`, "Accounts"): when there was nobody to
 /// hear the token, and not when Instapaper heard it and refused it.

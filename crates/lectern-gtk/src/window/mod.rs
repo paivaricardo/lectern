@@ -8,9 +8,13 @@
 //! The screens never talk to each other: each says something in its `Output`,
 //! and the window turns it into the `Input` of whoever must hear it.
 
+pub mod browser;
+pub mod focus;
+pub mod launch;
 pub mod layouts;
 pub mod main_menu;
 pub mod restore;
+pub mod style;
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -36,6 +40,7 @@ use crate::contract::{
 use crate::core::{ask, listen, words};
 use crate::folders::{self, Folders};
 use crate::list::{self, List};
+use crate::modals::about::AboutDialog;
 use crate::preferences::{self, Preferences};
 use crate::reader::{self, Reader};
 use crate::sections::{self, Sections};
@@ -110,6 +115,18 @@ pub struct Window {
     /// Where the person was when each action that has an Undo happened.
     whereabouts: HashMap<UndoId, Whereabouts>,
     root: adw::ApplicationWindow,
+    /// Where the focus was last, to give it back when something takes it off
+    /// the screen (`focus`).
+    place: focus::Place,
+    /// The widget that had the focus and went off the screen, while it is
+    /// waited for (`Window::keep_the_focus`).
+    awaited: focus::Place,
+    /// For what the window says to itself after a few frames.
+    input: relm4::Sender<Msg>,
+    /// How many times the list was asked for the keyboard (`list::Input::Focus`):
+    /// the tests see the message through it.
+    #[cfg(test)]
+    list_asked: Cell<usize>,
     /// The area and the section, for the window to save when it closes: the
     /// handler of `close-request` reads them where the model is out of reach.
     remembered: Rc<Cell<(Area, View)>>,
@@ -177,6 +194,14 @@ pub enum Msg {
     PreferencesClosed,
     /// Try Again was pressed in the toast of a connection.
     TryAgain,
+    /// Something that may have taken the focus off the screen happened: a pane
+    /// went away, the focus was cleared, a dialog closed.
+    CheckFocus,
+    /// The focus was waited for, for a few frames, and it did not come back.
+    FocusLost,
+    /// The focus goes to the list, whatever the toolkit did with it on the way
+    /// (a section was entered).
+    FocusList,
 }
 
 impl SimpleComponent for Window {
@@ -256,19 +281,29 @@ impl SimpleComponent for Window {
         let input = sender.input_sender().clone();
         layouts.connect_page_changed(move |page| input.emit(Msg::PageChanged(page)));
 
+        let place = focus::nowhere();
+        focus::watch(
+            &root,
+            [sections.widget(), list.widget(), reader.widget()],
+            sender.input_sender(),
+            &place,
+        );
+
+        present_on_activate(&root);
+
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&layouts.view));
         root.set_content(Some(&toasts));
 
-        let input = sender.input_sender().clone();
-        catalog::install_window_actions(&root, move |id| input.emit(Msg::Action(id)));
-        let input = sender.input_sender().clone();
-        catalog::install_app_actions(&main_application(), move |id| input.emit(Msg::Action(id)));
-        catalog::install_keys(&root);
+        install_actions(&root, sender.input_sender());
         for id in ITEM_ACTIONS.into_iter().chain([Id::Undo]) {
             catalog::set_enabled(&root, id, false);
         }
 
+        // The style comes before the first frame, and the state of the window
+        // is kept from the first moment: the close request, the end of the
+        // application and the session that ends all lead to a save.
+        style::keep(&root, init.settings.clone());
         let remembered = Rc::new(Cell::new((init.area, init.view)));
         if let Some(settings) = init.settings {
             remember_at_close(&root, settings, Rc::clone(&remembered));
@@ -290,6 +325,11 @@ impl SimpleComponent for Window {
             errand: None,
             whereabouts: HashMap::new(),
             root: root.clone(),
+            place,
+            awaited: focus::nowhere(),
+            input: sender.input_sender().clone(),
+            #[cfg(test)]
+            list_asked: Cell::new(0),
             remembered,
             sections,
             list,
@@ -297,6 +337,9 @@ impl SimpleComponent for Window {
             folders,
             preferences,
         };
+        // The arrows work at once: the list takes the keyboard when it has its
+        // rows (it remembers the request until they come).
+        model.ask_the_list_for_the_keyboard();
         ComponentParts { model, widgets: () }
     }
 
@@ -320,7 +363,15 @@ impl SimpleComponent for Window {
                 self.list.emit(list::Input::Layout(layout));
                 self.reader.emit(reader::Input::Layout(layout));
             }
-            Msg::PageChanged(page) => self.page = page,
+            Msg::PageChanged(page) => {
+                self.page = page;
+                // The toolkit gives a page that comes the focus as it sees fit:
+                // a button of its header, from where the first arrow would go
+                // into the text.
+                if page == Page::Reader && self.layout == Layout::Pages {
+                    self.focus_reader();
+                }
+            }
             Msg::ShowPage(page) => self.layouts.show_page(page),
             Msg::Undo(id) => {
                 if let Some(id) = id {
@@ -343,7 +394,20 @@ impl SimpleComponent for Window {
                 select: Some(item),
                 search: None,
             }),
-            Msg::Sections(output) => self.on_sections(output),
+            Msg::Sections(output) => {
+                let entered = matches!(output, sections::Output::Entered);
+                self.on_sections(output);
+                if entered {
+                    // The pane closes and the person goes on in the list. The
+                    // toolkit moves the focus as it sees fit when the pane
+                    // that has it goes away (to the article, in the first
+                    // review), so the window says where it goes, afterwards.
+                    let input = sender.input_sender().clone();
+                    gtk::glib::idle_add_local_once(move || {
+                        let _ = input.send(Msg::FocusList);
+                    });
+                }
+            }
             Msg::List(output) => self.on_list(output),
             Msg::Reader(output) => self.on_reader(&output),
             Msg::Folders(folders::Output::Present) => {
@@ -361,22 +425,32 @@ impl SimpleComponent for Window {
                 }
             }
             Msg::TryAgain => self.preferences.emit(preferences::Input::TryAgain),
+            Msg::CheckFocus => self.keep_the_focus(),
+            Msg::FocusLost => self.end_the_wait(),
+            Msg::FocusList => self.ask_the_list_for_the_keyboard(),
         }
     }
 
     fn update_view(&self, _widgets: &mut Self::Widgets, _sender: ComponentSender<Self>) {}
 }
 
-/// The window opens at the size that `settings` holds, and writes there what it
-/// is when it closes.
-fn remember_at_close(
-    root: &adw::ApplicationWindow,
+/// What the window writes in the settings, and the one time that it does.
+struct Keeper {
     settings: gio::Settings,
+    /// The area and the section, which the model keeps up to date.
     remembered: Rc<Cell<(Area, View)>>,
-) {
-    restore::Restore::load(&settings).apply_size(root);
-    root.connect_close_request(move |window| {
-        let (area, view) = remembered.get();
+    /// The state was written: the window is on its way out, and what it reads
+    /// of itself from now on (a maximized window that is gone says that it is
+    /// not) is no longer the person's.
+    saved: Cell<bool>,
+}
+
+impl Keeper {
+    fn save(&self, window: &adw::ApplicationWindow) {
+        if self.saved.replace(true) {
+            return;
+        }
+        let (area, view) = self.remembered.get();
         let (width, height) = window.default_size();
         let state = restore::Restore {
             area,
@@ -387,10 +461,60 @@ fn remember_at_close(
         };
         // A state that cannot be saved is not worth stopping the window from
         // closing.
-        if let Err(error) = state.save(&settings) {
+        if let Err(error) = state.save(&self.settings) {
             tracing::warn!("the state of the window was not saved: {error}");
         }
+    }
+}
+
+/// Opening the app again brings its window to the front: the application
+/// activates, and the window it holds is presented. It is held weakly, so the
+/// application does not keep a window that was closed.
+fn present_on_activate(root: &adw::ApplicationWindow) {
+    let window = root.downgrade();
+    main_application().connect_activate(move |_| {
+        if let Some(window) = window.upgrade() {
+            window.present();
+        }
+    });
+}
+
+/// Every action, of the window and of the app, comes to the window as a message.
+fn install_actions(root: &adw::ApplicationWindow, input: &relm4::Sender<Msg>) {
+    let window = input.clone();
+    catalog::install_window_actions(root, move |id| window.emit(Msg::Action(id)));
+    let app = input.clone();
+    catalog::install_app_actions(&main_application(), move |id| app.emit(Msg::Action(id)));
+    catalog::install_keys(root);
+}
+
+/// The window opens at the size that `settings` holds, and writes there what it
+/// is when it closes: by the close button, Ctrl+W, Close Window and Ctrl+Q
+/// (which is Close Window), and, for the ways that end the application with
+/// no close request (the session that ends), when the application shuts down.
+fn remember_at_close(
+    root: &adw::ApplicationWindow,
+    settings: gio::Settings,
+    remembered: Rc<Cell<(Area, View)>>,
+) {
+    restore::Restore::load(&settings).apply_size(root);
+    let keeper = Rc::new(Keeper {
+        settings,
+        remembered,
+        saved: Cell::new(false),
+    });
+    let held = Rc::clone(&keeper);
+    root.connect_close_request(move |window| {
+        held.save(window);
         gtk::glib::Propagation::Proceed
+    });
+    // The application outlives the window's own handlers, so the window is
+    // held weakly: the state of one that is gone was saved by its close.
+    let window = root.downgrade();
+    main_application().connect_shutdown(move |_| {
+        if let Some(window) = window.upgrade() {
+            keeper.save(&window);
+        }
     });
 }
 
@@ -451,14 +575,134 @@ impl Window {
             Id::KeyboardShortcuts => {
                 catalog::shortcuts_dialog().present(Some(&self.root));
             }
-            // PART B: About opens the dialog of `modals::about`, Close Window
-            // closes, and Quit belongs to the application.
+            Id::About => self.show_about(),
+            // Quit is Close Window: the window saves its state when it closes,
+            // and the application ends with its last window.
+            Id::CloseWindow | Id::Quit => self.root.close(),
             _ => {}
         }
     }
 
+    /// Whether the keyboard is somewhere that can be used: on a widget that is
+    /// on screen. A focus on nothing, or on a page that went away, sends the
+    /// next key nowhere. (A widget that stops being used lets go of the focus
+    /// by itself: GTK clears it.)
+    fn focus_is_usable(&self) -> bool {
+        GtkWindowExt::focus(&self.root).is_some_and(|focus| focus.is_mapped())
+    }
+
+    /// Gives the focus back when it was left where there is nothing to see: to
+    /// where the person had it, if that is on screen, or else to the pane that
+    /// shows (the page when narrow, the list when the panes are side by side).
+    /// A dialog that is open needs no care: it makes what lies behind it
+    /// inert, so the focus cannot go there
+    /// (`the_window_leaves_the_focus_to_a_dialog_that_is_open` proves it).
+    ///
+    /// A widget that had the focus and is off the screen may be on its way from
+    /// one arrangement to the other, in a pane that is unmapped and mapped
+    /// again: it is waited for, for a few frames, before the pane that shows
+    /// takes its turn. GTK does not wait: it gives the focus to some button in
+    /// the meantime, and the list, asked too soon, would take the keyboard from
+    /// a search that the person is typing.
+    fn keep_the_focus(&self) {
+        if let Some(widget) = self.waited_for() {
+            if widget.is_mapped() {
+                self.awaited.set(None);
+                focus::give(&widget);
+            }
+            return;
+        }
+        if self.focus_is_usable() {
+            return;
+        }
+        match self.place.upgrade().filter(focus::can_take) {
+            Some(widget) if widget.is_mapped() => {
+                if focus::give(&widget) {
+                    return;
+                }
+            }
+            Some(widget) if widget.is_ancestor(&self.root) => {
+                self.awaited.set(Some(&widget));
+                let input = self.input.clone();
+                focus::after_a_passage(&self.root, move || {
+                    let _ = input.send(Msg::FocusLost);
+                });
+                return;
+            }
+            _ => {}
+        }
+        self.give_the_focus_to_the_pane();
+    }
+
+    /// The widget that had the focus before a passage and is waited for. A
+    /// dialog that opened in the meantime has the focus for itself.
+    fn waited_for(&self) -> Option<gtk::Widget> {
+        if self.root.visible_dialog().is_some() {
+            self.awaited.set(None);
+        }
+        self.awaited.upgrade()
+    }
+
+    /// The frames of a passage went by: the widget that was waited for is back,
+    /// or it is on a page that went away, and the pane that shows takes over.
+    fn end_the_wait(&self) {
+        let Some(widget) = self.waited_for() else {
+            return;
+        };
+        self.awaited.set(None);
+        if !(widget.is_mapped() && focus::give(&widget)) {
+            self.give_the_focus_to_the_pane();
+        }
+    }
+
+    /// The focus goes to the pane that shows: the page when narrow, the list
+    /// when the panes are side by side.
+    fn give_the_focus_to_the_pane(&self) {
+        match (self.layouts.layout(), self.layouts.page()) {
+            (Layout::Pages, Page::Sections) => {
+                focus::into(self.sections.widget());
+            }
+            (Layout::Pages, Page::Reader) => self.focus_reader(),
+            _ => self.ask_the_list_for_the_keyboard(),
+        }
+    }
+
+    /// The list takes the keyboard: the focus goes to its chosen row, or to the
+    /// first one. The window does not choose a widget of the list itself, or
+    /// the list would think that the person had put the focus elsewhere and
+    /// forget the request that waits for its rows.
+    fn ask_the_list_for_the_keyboard(&self) {
+        #[cfg(test)]
+        self.list_asked.set(self.list_asked.get() + 1);
+        self.awaited.set(None);
+        self.list.emit(list::Input::Focus);
+    }
+
+    /// About Lectern, over the window. The dialog presents itself when it is
+    /// built, except in the tests: it is presented here only if that did not
+    /// happen, and a dialog is never presented twice.
+    fn show_about(&self) {
+        let about = AboutDialog::builder().launch(()).detach();
+        let dialog = about.widget();
+        if self.root.visible_dialog().as_ref() != Some(dialog.upcast_ref()) {
+            dialog.present(Some(&self.root));
+        }
+    }
+
+    /// The actions of the item that is open can be done only where the person
+    /// sees it: in To Read, with an article chosen. In another area the list
+    /// shows another page and the reader the quiet empty one, so Delete and
+    /// Archive would act on an article that is not on screen.
+    fn refresh_item_actions(&self) {
+        let enabled = self.item.is_some() && self.area == Area::ToRead;
+        for id in ITEM_ACTIONS {
+            catalog::set_enabled(&self.root, id, enabled);
+        }
+    }
+
     /// What the core says that the window cares about: whether Undo has
-    /// something to undo, and the toast whose Undo went away.
+    /// something to undo, whether Sync Now can be done, and the toast whose
+    /// Undo went away.
     fn on_core(&mut self, event: &Event) {
         match event {
             Event::Undo(last) => catalog::set_enabled(&self.root, Id::Undo, last.is_some()),
@@ -523,6 +767,7 @@ impl Window {
         match output {
             sections::Output::AreaChosen(area) => {
                 self.area = area;
+                self.refresh_item_actions();
                 self.remembered.set((self.area, self.view));
                 self.list.emit(list::Input::Area(area));
                 self.reader.emit(reader::Input::Area(area));
@@ -561,7 +806,12 @@ impl Window {
             sections::Output::Drop { item, to } => {
                 self.folders.emit(folders::Input::Drop { item, to });
             }
-            sections::Output::Renamed(name) => self.list.emit(list::Input::Name(name)),
+            sections::Output::Renamed(name) => {
+                // The page of the list is called by it too: a folder that the
+                // app opens in has no other name until the sections say it.
+                self.layouts.name_list(&name);
+                self.list.emit(list::Input::Name(name));
+            }
             // TAR-070 opens the list of tags.
             sections::Output::ShowAllTags => {}
             sections::Output::MenuOpened(view) => {
@@ -583,9 +833,7 @@ impl Window {
         match output {
             list::Output::Selected(item) => {
                 self.item = item;
-                for id in ITEM_ACTIONS {
-                    catalog::set_enabled(&self.root, id, item.is_some());
-                }
+                self.refresh_item_actions();
                 self.reader.emit(reader::Input::Open(item));
             }
             list::Output::Updated(item) => {
@@ -595,6 +843,8 @@ impl Window {
             list::Output::Activated(_) => {
                 if self.layout == Layout::Pages {
                     self.layouts.show_page(Page::Reader);
+                } else {
+                    self.focus_reader();
                 }
             }
             list::Output::Searching(text) => self.search = text,
@@ -606,6 +856,20 @@ impl Window {
         }
     }
 
+    /// Enter on the list, with the panes side by side: the focus goes to the
+    /// article, so that the arrows and the space read it (`shell.md`, "To
+    /// Read's keys"). The article is the content of the reader's pane, not its
+    /// header, and the focus is its scrolled area, never the text (`focus`);
+    /// while the article is still coming, it is the page that shows instead.
+    fn focus_reader(&self) {
+        self.awaited.set(None);
+        let pane = self.reader.widget();
+        if !focus::into_the_article(pane) {
+            focus::into_the_empty_page(pane);
+            focus::into_the_article_when_it_comes(&self.root, pane);
+        }
+    }
+
     fn on_reader(&self, output: &reader::Output) {
         match output {
             reader::Output::Actions(actions::Output::Enabled(id, enabled)) => {
@@ -614,8 +878,9 @@ impl Window {
             reader::Output::Actions(actions::Output::Left(item)) => {
                 self.list.emit(list::Input::Left(*item));
             }
-            // PART B: the check of the address and the browser (TAR-069).
-            reader::Output::Link(_) => {}
+            reader::Output::Link(address) => {
+                browser::open(&self.root, address, &self.services.toasts);
+            }
             reader::Output::Titled(title) => self.layouts.name_reader(title),
         }
     }
@@ -741,9 +1006,19 @@ impl Window {
 }
 
 #[cfg(test)]
+mod dialog_key_tests;
+#[cfg(test)]
 mod errand_tests;
 #[cfg(test)]
 mod key_tests;
+#[cfg(test)]
+mod passage_tests;
+#[cfg(test)]
+mod picture_tests;
+#[cfg(test)]
+mod reading_tests;
+#[cfg(test)]
+mod rules_tests;
 #[cfg(test)]
 mod shell_tests;
 #[cfg(test)]

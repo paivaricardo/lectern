@@ -399,6 +399,21 @@ pub fn resize(window: &impl IsA<gtk::Window>, width: i32, height: i32) {
     wait_for_frames(window, 1);
 }
 
+/// Draws what is in `window`, or stops drawing it, for the tests that are about
+/// sizes, pages, keys and the focus, and that the display does not survive.
+///
+/// When the pane of the sections is hidden and shown, or hidden in the wide
+/// window and then collapsed by a narrower one, `gtk4-broadwayd` aborts with
+/// `decode_nodes: assertion failed: (node != NULL)`, in one test or another and
+/// not in every run: the frame names a node that the display has forgotten. GTK
+/// makes no node of a widget that is fully transparent; its size, the
+/// breakpoints, what is mapped and the focus are the real ones.
+pub fn draw_content(window: &adw::ApplicationWindow, drawn: bool) {
+    if let Some(content) = window.content() {
+        content.set_opacity(if drawn { 1.0 } else { 0.0 });
+    }
+}
+
 /// The style the pictures and the dark tests ask for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Look {
