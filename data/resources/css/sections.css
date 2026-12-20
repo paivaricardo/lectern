@@ -5,3 +5,41 @@
 
 /* The styles of the sections screen: only its own classes, named for the screen
    (.sections-...). Nothing in here may reach the widgets of another screen. */
+
+/* The density of the approved screenshots: the rows are 38 px (the sidebar of
+   libadwaita pads them to 44), and the titles of the sections are the caption
+   heading, dimmed. */
+.sections-sidebar .navigation-sidebar > row > box {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.sections-sidebar .navigation-sidebar > .header > box > .heading {
+  font-size: 82%;
+  opacity: var(--dim-opacity);
+  margin-left: 14px;
+}
+
+/* "Show All Tags (N)" is not a section: its row is dimmed (sidebar.rs). */
+row.sections-more label {
+  opacity: var(--dim-opacity);
+}
+
+/* Delete Folder is the last button of the menu of a folder, and the one
+   destructive entry. The popover is the widgets' own, so the sidebar carries a
+   class while that menu is the one that is open (sidebar.rs). */
+.sections-folder > popover.menu stack > box > box > box:last-child > box:last-child > modelbutton:last-child {
+  color: var(--destructive-color);
+}
+
+/* In page mode the rows are 50 px apart, as drawn: a row of 45 and the 5 that
+   libadwaita leaves between (its own are 55 apart). */
+.sections-sidebar.page list.boxed-list > row > box.header {
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.sections-sidebar.page list.boxed-list > row {
+  min-height: 45px;
+}
