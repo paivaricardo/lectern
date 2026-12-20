@@ -842,10 +842,10 @@ fn the_first_sync_fills_the_library_and_a_read_that_stops_keeps_its_place() {
     tour.wait("the cycle to end", Tour::idle);
     settle();
     assert_eq!(tour.titles(), inbox_after_the_first_sync(), "2: on screen");
-    assert_eq!(
-        tour.counts_on_screen(),
+    tour.eventually(
+        "2: on screen",
+        Tour::counts_on_screen,
         counts("4", "1", "1", "1"),
-        "2: on screen"
     );
     assert_eq!(
         tour.status_lines(),
@@ -981,10 +981,10 @@ fn archive_and_favorite_each_go_once_and_each_undo_goes_once() {
         shelf(&[LIGHTHOUSE, COAST, RIVER]),
         "archive: on screen"
     );
-    assert_eq!(
-        tour.counts_on_screen(),
+    tour.eventually(
+        "archive: on screen",
+        Tour::counts_on_screen,
         counts("3", "1", "2", "1"),
-        "archive: on screen"
     );
     assert!(
         tour.row(tide).expect("still there").item.archived,
@@ -1029,19 +1029,19 @@ fn archive_and_favorite_each_go_once_and_each_undo_goes_once() {
     tour.wait("favorite", |it| {
         it.row(river).is_ok_and(|row| row.item.liked)
     });
-    assert_eq!(
-        tour.counts_on_screen(),
+    tour.eventually(
+        "favorite: on screen",
+        Tour::counts_on_screen,
         counts("4", "2", "1", "1"),
-        "favorite: on screen"
     );
     press(Key::z, CTRL);
     tour.wait("not a favorite", |it| {
         it.row(river).is_ok_and(|row| !row.item.liked)
     });
-    assert_eq!(
-        tour.counts_on_screen(),
+    tour.eventually(
+        "undo favorite: on screen",
+        Tour::counts_on_screen,
         counts("4", "1", "1", "1"),
-        "undo favorite: on screen"
     );
     tour.sync_now();
     assert_eq!(
@@ -1091,11 +1091,9 @@ fn a_tag_and_a_move_each_go_once_and_each_undo_goes_once() {
     });
     press(Key::Escape, NONE);
     settle();
-    assert!(
-        tour.counts_on_screen().iter().any(|text| text == "rivers"),
-        "tag: on screen {:?}",
-        tour.sidebar()
-    );
+    tour.wait("tag: on screen", |it| {
+        it.counts_on_screen().iter().any(|text| text == "rivers")
+    });
     tour.sync_now();
     assert_eq!(
         tour.told(),
@@ -1172,10 +1170,10 @@ fn a_deletion_is_held_back_and_its_undo_after_it_was_sent_saves_the_article_agai
         shelf(&[LIGHTHOUSE, TIDE, COAST]),
         "delete: on screen"
     );
-    assert_eq!(
-        tour.counts_on_screen(),
+    tour.eventually(
+        "delete: on screen",
+        Tour::counts_on_screen,
         counts("3", "1", "1", "1"),
-        "delete: on screen"
     );
     assert!(tour.row(river).is_err(), "delete: in the library");
     tour.sync_now();
@@ -1317,10 +1315,10 @@ fn an_address_is_saved_and_goes_once_and_the_network_that_leaves_holds_each_chan
             it.row(tide)
                 .is_ok_and(|row| row.item.liked == (round % 2 == 0))
         });
-        assert_eq!(
-            tour.counts_on_screen()[3],
-            if round % 2 == 0 { "2" } else { "1" },
-            "offline {round}: on screen"
+        tour.eventually(
+            &format!("offline {round}: on screen"),
+            |it| vec![it.counts_on_screen().swap_remove(3)],
+            shelf(&[if round % 2 == 0 { "2" } else { "1" }]),
         );
         assert_eq!(
             tour.core.status().waiting,
@@ -1876,11 +1874,12 @@ fn the_account_changes_and_the_old_one_is_left_as_it_was_on_the_server() {
     settle();
 
     assert_eq!(tour.titles(), shelf(&[OTHER]), "replaced: on screen");
-    assert_eq!(
-        tour.counts_on_screen()[..4],
-        ["Inbox", "1", "Favorites", "Archive"],
-        "replaced: on screen: {:?}",
-        tour.sidebar()
+    // The lists hear of a cycle at most twice a second, so the count may come
+    // after the rows and the state of the sync.
+    tour.eventually(
+        "replaced: on screen",
+        |it| it.counts_on_screen().into_iter().take(4).collect(),
+        shelf(&["Inbox", "1", "Favorites", "Archive"]),
     );
     assert_eq!(
         tour.shelves(),
