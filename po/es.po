@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 01:12-0300\n"
+"POT-Creation-Date: 2026-12-20 01:38-0300\n"
 "PO-Revision-Date: 2026-12-10 22:33-0300\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
@@ -613,7 +613,7 @@ msgstr[0] "Hace {} semana"
 msgstr[1] "Hace {} semanas"
 
 #: crates/lectern-gtk/src/list/mod.rs:360
-#: crates/lectern-gtk/src/window/mod.rs:977
+#: crates/lectern-gtk/src/window/mod.rs:975
 msgid "Try Again"
 msgstr ""
 
@@ -704,7 +704,7 @@ msgstr ""
 #: crates/lectern-gtk/src/list/row.rs:409
 #: crates/lectern-gtk/src/list/row.rs:581
 #: crates/lectern-gtk/src/sections/menus.rs:32
-#: crates/lectern-gtk/src/sections/sidebar.rs:478
+#: crates/lectern-gtk/src/sections/sidebar.rs:510
 #, fuzzy
 msgid "Only in Lectern"
 msgstr "Lectern"
@@ -1066,35 +1066,39 @@ msgstr ""
 msgid "On Instapaper"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:597
-#: crates/lectern-gtk/src/sections/plan.rs:90
+#: crates/lectern-gtk/src/sections/mod.rs:607
+#: crates/lectern-gtk/src/sections/plan.rs:92
 msgid "Inbox"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:598
-#: crates/lectern-gtk/src/sections/plan.rs:93
+#: crates/lectern-gtk/src/sections/mod.rs:608
+#: crates/lectern-gtk/src/sections/plan.rs:95
 msgid "Favorites"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:599
-#: crates/lectern-gtk/src/sections/plan.rs:99
+#: crates/lectern-gtk/src/sections/mod.rs:609
+#: crates/lectern-gtk/src/sections/plan.rs:101
 msgid "Archive"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:613
+#: crates/lectern-gtk/src/sections/mod.rs:623
 msgid "Documents"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/plan.rs:119
+#: crates/lectern-gtk/src/sections/plan.rs:121
 msgid "Folders"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/plan.rs:160
+#: crates/lectern-gtk/src/sections/plan.rs:163
+msgid "Show Fewer Tags"
+msgstr ""
+
+#: crates/lectern-gtk/src/sections/plan.rs:165
 #, rust-format
 msgid "Show All Tags ({})"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/plan.rs:168
+#: crates/lectern-gtk/src/sections/plan.rs:174
 msgid "Tags"
 msgstr ""
 
@@ -1236,7 +1240,7 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
-#: crates/lectern-gtk/src/window/mod.rs:973
+#: crates/lectern-gtk/src/window/mod.rs:971
 msgid "Show"
 msgstr ""
 
