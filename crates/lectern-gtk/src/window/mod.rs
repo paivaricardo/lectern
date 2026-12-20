@@ -17,7 +17,7 @@ pub mod restore;
 pub mod style;
 
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 use gettextrs::gettext;
@@ -54,6 +54,8 @@ const TOAST_SECONDS: u32 = 5;
 /// The most undo entries whose whereabouts the window remembers: the core
 /// forgets the old ones, and the event `UndoGone` says which.
 const WHEREABOUTS_LIMIT: usize = 200;
+/// How many notices of the sync wait for a toast with an Undo to end.
+const WAITING_NOTICES: usize = 3;
 
 /// The actions that mean nothing without an open item: they start disabled,
 /// and the window enables them when the list reports one.
@@ -71,12 +73,19 @@ const ITEM_ACTIONS: [Id; 8] = [
 /// The toast on screen.
 struct Showing {
     toast: adw::Toast,
+    /// Which toast it is, to tell that it ended from that another did.
+    serial: u64,
     /// What its button takes back, which may stop being possible.
     undo: Option<UndoId>,
+    /// The action it is about, also when it can no longer be taken back.
+    about: Option<UndoId>,
     /// It is the toast of a disconnect, which cannot outlive its Undo.
     disconnect: bool,
     /// It is in the dialog of Preferences, and closes with it.
     in_preferences: bool,
+    /// The notice of the sync that it tells, to go back to the queue if
+    /// another toast takes its place.
+    found: Option<Found>,
 }
 
 /// What the window does in a section once the sections have shown it.
@@ -86,6 +95,23 @@ struct Errand {
     select: Option<crate::contract::ItemId>,
     /// The search to open again.
     search: Option<String>,
+}
+
+/// What the sync found, as the person is told.
+struct Found {
+    notice: Notice,
+    /// Another toast took its place once: it does not come back again, or a
+    /// person who archives one article after another would see it every time.
+    came_back: bool,
+}
+
+/// What the sync found while a toast with an Undo was on screen waits for
+/// that toast to end, and does not take its place (TAR-069).
+#[derive(Default)]
+struct Queue {
+    waiting: VecDeque<Found>,
+    /// The count of toasts shown, for their serials.
+    shown: u64,
 }
 
 /// The window and what it knows: where the person is, and the screens.
@@ -108,6 +134,8 @@ pub struct Window {
     page: Page,
     toasts: adw::ToastOverlay,
     showing: Option<Showing>,
+    /// The notices that wait for a toast with an Undo, and the toasts shown.
+    queue: Queue,
     /// Preferences is open, and the toasts are the dialog's.
     in_preferences: bool,
     /// What waits for the sections to say that they show its section.
@@ -172,6 +200,9 @@ pub enum Msg {
     /// Take an action back: the one named (the Undo button of its toast), or
     /// the last one (Ctrl+Z, `None`).
     Undo(Option<UndoId>),
+    /// A toast went away, however it did (its time, its button, a click on its
+    /// cross, another toast): the notices of the sync that waited may show.
+    ToastEnded(u64),
     /// The core undid something: `None` when there was nothing to undo.
     Undone(Result<Option<Undone>, FacadeError>),
     /// Go to an article in its section: the button of "Already in the
@@ -322,6 +353,7 @@ impl SimpleComponent for Window {
             layouts,
             toasts,
             showing: None,
+            queue: Queue::default(),
             in_preferences: false,
             errand: None,
             whereabouts: HashMap::new(),
@@ -346,9 +378,9 @@ impl SimpleComponent for Window {
 
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         match message {
-            Msg::Action(id) => self.route(id, &sender),
+            Msg::Action(id) => self.route(id),
             Msg::Notice(notice) => self.show_notice(&notice, &sender),
-            Msg::Core(event) => self.on_core(&event),
+            Msg::Core(event) => self.on_core(&event, &sender),
             Msg::LayoutChanged(layout) => {
                 self.layout = layout;
                 if layout == Layout::Pages {
@@ -383,7 +415,23 @@ impl SimpleComponent for Window {
                     ask(&sender, async move { Msg::Undone(task.await) });
                 }
             }
-            Msg::Undone(Ok(Some(done))) => self.on_undone(&done),
+            Msg::ToastEnded(serial) => self.on_toast_ended(serial, &sender),
+            Msg::Undone(Ok(Some(done))) => {
+                // "Article archived" is no longer true.
+                if self
+                    .showing
+                    .as_ref()
+                    .is_some_and(|showing| showing.about == Some(done.id))
+                {
+                    self.close_toast();
+                }
+                self.on_undone(&done);
+                // What the undo came to, when the person cannot see it: a
+                // toast with no button, which replaces the one on screen.
+                if let Some(text) = words::undone(&done) {
+                    self.show_notice(&Notice::plain(text), &sender);
+                }
+            }
             // Nothing to undo: the action is disabled then, and the key does
             // nothing.
             Msg::Undone(Ok(None)) => {}
@@ -409,7 +457,11 @@ impl SimpleComponent for Window {
                     });
                 }
             }
+            Msg::List(list::Output::Relayed(id)) => self.dispatch(id),
             Msg::List(output) => self.on_list(output),
+            Msg::Reader(reader::Output::Actions(actions::Output::Undo)) => {
+                sender.input(Msg::Undo(None));
+            }
             Msg::Reader(output) => self.on_reader(&output),
             Msg::Folders(folders::Output::Present) => {
                 self.folders.widget().present(Some(&self.root));
@@ -534,8 +586,19 @@ fn page_of(id: Id) -> Option<Page> {
 }
 
 impl Window {
+    /// An action was fired. What acts on the open article goes by the list
+    /// first, and so does Undo, which must not overtake the action it is for:
+    /// the queue of the list puts them after the choices that came before.
+    fn route(&self, id: Id) {
+        if ITEM_ACTIONS.contains(&id) || id == Id::Undo {
+            self.list.emit(list::Input::Relay(id));
+        } else {
+            self.dispatch(id);
+        }
+    }
+
     /// Sends an action to the screen that owns it.
-    fn route(&self, id: Id, sender: &ComponentSender<Self>) {
+    fn dispatch(&self, id: Id) {
         // An action that opens something in a pane acts on the pane that is
         // visible: with three pages, the person is taken to the page of that
         // pane first.
@@ -545,7 +608,7 @@ impl Window {
             }
         }
         match id.owner() {
-            Owner::Window => self.on_window_action(id, sender),
+            Owner::Window => self.on_window_action(id),
             // The status lives in the sections pane, which passes it on.
             Owner::Sections | Owner::Status => self.sections.emit(sections::Input::Action(id)),
             Owner::List => self.list.emit(list::Input::Action(id)),
@@ -571,11 +634,15 @@ impl Window {
     }
 
     /// The actions of the window itself.
-    fn on_window_action(&self, id: Id, sender: &ComponentSender<Self>) {
+    fn on_window_action(&self, id: Id) {
         match id {
             Id::ToggleSidebar => self.layouts.toggle_sections(),
             Id::Back => self.layouts.back(),
-            Id::Undo => sender.input(Msg::Undo(None)),
+            // After the command it is for, which the actions may not have sent
+            // yet: it comes back as `actions::Output::Undo`.
+            Id::Undo => self
+                .reader
+                .emit(reader::Input::Actions(actions::Input::Action(id))),
             Id::KeyboardShortcuts => {
                 catalog::shortcuts_dialog().present(Some(&self.root));
             }
@@ -707,7 +774,7 @@ impl Window {
     /// What the core says that the window cares about: whether Undo has
     /// something to undo, whether Sync Now can be done, and the toast whose
     /// Undo went away.
-    fn on_core(&mut self, event: &Event) {
+    fn on_core(&mut self, event: &Event, sender: &ComponentSender<Self>) {
         match event {
             Event::Undo(last) => catalog::set_enabled(&self.root, Id::Undo, last.is_some()),
             // What the sync found that the person should know: in a toast,
@@ -715,7 +782,27 @@ impl Window {
             // their own events.
             Event::Notice(found) => {
                 if let Some(text) = words::notice(found) {
-                    self.services.toasts.show(Notice::plain(text));
+                    let found = Found {
+                        notice: Notice::plain(text),
+                        came_back: false,
+                    };
+                    // A toast with an Undo is the person's own action, and
+                    // the Undo is the only way to take it back by the mouse:
+                    // the notice of the sync waits for it to end, as it does
+                    // for the notice before it. What the person does next
+                    // still takes its place at once.
+                    if (self.showing.as_ref())
+                        .is_some_and(|it| it.undo.is_some() || it.found.is_some())
+                    {
+                        if self.queue.waiting.len() < WAITING_NOTICES {
+                            self.queue.waiting.push_back(found);
+                        }
+                    } else {
+                        // Now, and not by the queue of the toasts: the toast
+                        // of an action may be there already, and this one
+                        // would take its Undo away.
+                        self.show_found(found, sender);
+                    }
                 }
             }
             Event::UndoGone(id) => {
@@ -764,6 +851,13 @@ impl Window {
     fn close_toast(&mut self) {
         if let Some(showing) = self.showing.take() {
             showing.toast.dismiss();
+            // The person may not have had the time to read it.
+            if let Some(found) = showing.found.filter(|found| !found.came_back) {
+                self.queue.waiting.push_front(Found {
+                    came_back: true,
+                    ..found
+                });
+            }
         }
     }
 
@@ -780,6 +874,7 @@ impl Window {
             }
             sections::Output::ViewChosen { view, name } => {
                 self.view = view;
+                self.tell_the_actions();
                 self.remembered.set((self.area, self.view));
                 self.layouts.name_list(&name);
                 self.list.emit(list::Input::Show { view, name });
@@ -836,6 +931,12 @@ impl Window {
     fn on_list(&mut self, output: list::Output) {
         match output {
             list::Output::Selected(item) => {
+                // The keys that waited for the article that left are not for
+                // one that the person chose by hand (TAR-069).
+                if self.list.model().chosen_by_the_person() {
+                    self.reader
+                        .emit(reader::Input::Actions(actions::Input::Picked));
+                }
                 self.item = item;
                 self.refresh_item_actions();
                 self.reader.emit(reader::Input::Open(item));
@@ -851,7 +952,10 @@ impl Window {
                     self.focus_reader();
                 }
             }
-            list::Output::Searching(text) => self.search = text,
+            list::Output::Searching(text) => {
+                self.search = text;
+                self.tell_the_actions();
+            }
             // Who takes the article is for `folders` to say, and the sidebar
             // to show.
             list::Output::Dragging(item) => self.folders.emit(folders::Input::Dragging(item)),
@@ -860,6 +964,8 @@ impl Window {
                 select: Some(item),
                 search: None,
             }),
+            // Sent on by `update`.
+            list::Output::Relayed(_) => {}
         }
     }
 
@@ -877,19 +983,42 @@ impl Window {
         }
     }
 
-    fn on_reader(&self, output: &reader::Output) {
+    fn on_reader(&mut self, output: &reader::Output) {
         match output {
             reader::Output::Actions(actions::Output::Enabled(id, enabled)) => {
                 catalog::set_enabled(&self.root, *id, *enabled);
             }
-            reader::Output::Actions(actions::Output::Left(item)) => {
-                self.list.emit(list::Input::Left(*item));
+            // A like has no toast, but its Undo goes back to where it
+            // happened all the same (TAR-069).
+            reader::Output::Actions(actions::Output::Liked(undo)) => {
+                self.remember_whereabouts(*undo);
             }
+            reader::Output::Actions(actions::Output::Left(item)) => {
+                if self.list.model().open_apart() == Some(*item) {
+                    self.reader
+                        .emit(reader::Input::Actions(actions::Input::Stayed(*item)));
+                } else {
+                    self.list.emit(list::Input::Left(*item));
+                }
+            }
+            // Asked by `update`.
+            reader::Output::Actions(actions::Output::Undo) => {}
             reader::Output::Link(address) => {
                 browser::open(&self.root, address, &self.services.toasts);
             }
             reader::Output::Titled(title) => self.layouts.name_reader(title),
         }
+    }
+
+    /// The actions leave an article in the list only where the core says that
+    /// it does not belong, and need the section on screen and a search to ask
+    /// (TAR-069).
+    fn tell_the_actions(&self) {
+        self.reader
+            .emit(reader::Input::Actions(actions::Input::Showing {
+                view: self.view,
+                searching: self.search.is_some(),
+            }));
     }
 
     /// Goes to the section of the errand, in To Read, and does there what it
@@ -925,14 +1054,29 @@ impl Window {
     /// row when one leaves, and its toast comes after that.
     fn on_undone(&mut self, done: &Undone) {
         let before = self.whereabouts.remove(&done.id);
+        // It is in front of the person, and of no row of this section.
+        let open = self.item.map(|item| item.id);
+        if open.is_some() && open == done.item && open == self.list.model().open_apart() {
+            return;
+        }
         // The account comes back, and the person stays where they are.
         if done.kind == UndoKind::Disconnect {
             return;
         }
-        let view = before
-            .as_ref()
-            .map(|before| before.view)
-            .or_else(|| done.place.as_ref().map(|place| view_of(place.destination)));
+        let place = done.place.as_ref().map(|place| view_of(place.destination));
+        // A search, Favorites and a tag show articles of many places. Inbox,
+        // Archive and a folder show their own: one that is elsewhere was open
+        // there without being of them (a result, after its search).
+        let view = match &before {
+            Some(before)
+                if before.search.is_none()
+                    && matches!(before.view, View::Inbox | View::Archive | View::Folder(_)) =>
+            {
+                place.or(Some(before.view))
+            }
+            Some(before) => Some(before.view),
+            None => place,
+        };
         let open = before.as_ref().and_then(|before| before.open);
         if let Some(view) = view {
             self.go_to(Errand {
@@ -957,11 +1101,18 @@ impl Window {
             .use_markup(false)
             .timeout(if notice.stays { 0 } else { TOAST_SECONDS })
             .build();
+        self.queue.shown += 1;
+        let serial = self.queue.shown;
+        let ended = sender.input_sender().clone();
+        toast.connect_dismissed(move |_| ended.emit(Msg::ToastEnded(serial)));
         let mut showing = Showing {
             toast: toast.clone(),
+            serial,
             undo: None,
+            about: None,
             disconnect: notice.disconnect.is_some(),
             in_preferences: self.in_preferences,
+            found: None,
         };
         let input = sender.input_sender().clone();
         match notice.button {
@@ -970,6 +1121,7 @@ impl Window {
                 toast.set_button_label(Some(&Id::Undo.label()));
                 toast.connect_button_clicked(move |_| input.emit(Msg::Undo(Some(undo))));
                 showing.undo = Some(undo);
+                showing.about = Some(undo);
             }
             Some(Button::Undo(_)) | None => {}
             Some(Button::Show { item, view }) => {
@@ -995,6 +1147,27 @@ impl Window {
         self.showing = Some(showing);
     }
 
+    /// A toast left the screen. It may be an old one that another replaced:
+    /// only when none is on screen do the notices that wait go.
+    fn on_toast_ended(&mut self, serial: u64, sender: &ComponentSender<Self>) {
+        if self.showing.as_ref().is_some_and(|it| it.serial == serial) {
+            self.showing = None;
+        }
+        if self.showing.is_none() {
+            if let Some(found) = self.queue.waiting.pop_front() {
+                self.show_found(found, sender);
+            }
+        }
+    }
+
+    /// Tells what the sync found.
+    fn show_found(&mut self, found: Found, sender: &ComponentSender<Self>) {
+        self.show_notice(&found.notice, sender);
+        if let Some(showing) = &mut self.showing {
+            showing.found = Some(found);
+        }
+    }
+
     fn remember_whereabouts(&mut self, undo: UndoId) {
         if self.whereabouts.len() >= WHEREABOUTS_LIMIT {
             let core = &self.core;
@@ -1011,6 +1184,10 @@ impl Window {
     }
 }
 
+#[cfg(test)]
+mod archive_tests;
+#[cfg(test)]
+mod crossing_tests;
 #[cfg(test)]
 mod dialog_key_tests;
 #[cfg(test)]
@@ -1031,3 +1208,5 @@ mod search_tests;
 mod shell_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod undo_tests;

@@ -26,6 +26,9 @@
 //!   from what the screens report ([`crate::contract::OpenItem`] and the
 //!   others).
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gettextrs::{gettext, pgettext};
 use relm4::{adw, gtk};
 
@@ -501,6 +504,19 @@ impl Id {
         }
     }
 
+    /// Whether a press of its key is one action, however long the key is held.
+    /// A keyboard repeats a key that is held some thirty times a second, and
+    /// the core answers faster than that: a Delete held for a second would
+    /// delete twenty articles, and an L held for four would fill the Undo
+    /// list and take the Undo of everything before it. The keys that only move
+    /// (J, K) go on.
+    pub fn once_a_press(self) -> bool {
+        matches!(
+            self,
+            Self::Archive | Self::Favorite | Self::Delete | Self::Undo | Self::OpenInBrowser
+        )
+    }
+
     /// A menu item with the label of this action.
     pub fn menu_item(self) -> gio::MenuItem {
         gio::MenuItem::new(Some(&self.label()), Some(&self.detailed_name()))
@@ -554,7 +570,70 @@ pub fn install_keys(window: &adw::ApplicationWindow) {
     if let Some(app) = window.application() {
         install_accels(&app);
     }
-    window.add_controller(typed_keys());
+    let down = Rc::new(KeyDown::default());
+    window.add_controller(down.controller());
+    // The release of a key goes to the window that has the keyboard by then
+    // (the browser that Ctrl+O opened): nothing is down in one that lost it.
+    let lost = Rc::clone(&down);
+    window.connect_is_active_notify(move |_| lost.forget());
+    window.add_controller(typed_keys(&down));
+}
+
+/// The key that is down, to tell the press of a key from its repeats: GTK
+/// sends both as the same event. Only the last key pressed repeats.
+#[derive(Debug, Default)]
+pub struct KeyDown {
+    code: Cell<Option<u32>>,
+    repeats: Cell<bool>,
+}
+
+impl KeyDown {
+    fn pressed(&self, code: u32) {
+        self.repeats
+            .set(self.code.replace(Some(code)) == Some(code));
+    }
+
+    fn released(&self, code: u32) {
+        if self.code.get() == Some(code) {
+            self.forget();
+        }
+    }
+
+    fn forget(&self) {
+        self.code.set(None);
+        self.repeats.set(false);
+    }
+
+    /// Watches the keys of a window before anything answers them. It stops
+    /// only the repeats of an accelerator that acts once a press: a letter is
+    /// left to the widget in focus, which may be an entry.
+    fn controller(self: &Rc<Self>) -> gtk::EventControllerKey {
+        let controller = gtk::EventControllerKey::new();
+        controller.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let down = Rc::clone(self);
+        controller.connect_key_pressed(move |_, key, code, state| {
+            down.pressed(code);
+            if down.repeats.get() && is_accelerator_once_a_press(key, state) {
+                glib::Propagation::Stop
+            } else {
+                glib::Propagation::Proceed
+            }
+        });
+        let down = Rc::clone(self);
+        controller.connect_key_released(move |_, _, code, _| down.released(code));
+        controller
+    }
+}
+
+/// Whether this is the accelerator of an action that acts once a press.
+fn is_accelerator_once_a_press(key: gtk::gdk::Key, state: gtk::gdk::ModifierType) -> bool {
+    let state = state & gtk::accelerator_get_default_mod_mask();
+    ALL.iter()
+        .filter(|def| def.id.once_a_press())
+        .flat_map(|def| def.id.accels())
+        .filter(|accel| delivery_of(accel) == Delivery::Accelerator)
+        .filter_map(|accel| gtk::accelerator_parse(*accel))
+        .any(|(wanted, modifiers)| wanted == key.to_lower() && modifiers == state)
 }
 
 /// Installs the accelerators of the catalog on `app`: the keys that no text
@@ -581,7 +660,7 @@ pub const TYPED_KEYS: &str = "lectern-typed-keys";
 /// open popover or in anything that edits text (`shell.md`, "To Read's
 /// keys": "never in an entry or an open popover"): a key that the entry does
 /// not take, such as `Ctrl+Z` with nothing to undo, would act on the article.
-pub fn typed_keys() -> gtk::ShortcutController {
+pub fn typed_keys(down: &Rc<KeyDown>) -> gtk::ShortcutController {
     let controller = gtk::ShortcutController::new();
     controller.set_name(Some(TYPED_KEYS));
     controller.set_propagation_phase(gtk::PropagationPhase::Bubble);
@@ -593,14 +672,19 @@ pub fn typed_keys() -> gtk::ShortcutController {
             let Some(trigger) = gtk::ShortcutTrigger::parse_string(accel) else {
                 continue;
             };
-            let name = def.id.detailed_name();
+            let id = def.id;
+            let name = id.detailed_name();
+            let down = Rc::clone(down);
             let action = gtk::CallbackAction::new(move |window, _| {
                 let focus = window
                     .root()
                     .and_then(|root| root.focus())
                     .filter(|_| window.is::<gtk::Window>());
-                if !focus.is_none_or(|focus| typed_keys_may_act(&focus)) {
+                if !focus.is_none_or(|focus| typed_key_may_act(id, &focus)) {
                     return glib::Propagation::Proceed;
+                }
+                if down.repeats.get() && id.once_a_press() {
+                    return glib::Propagation::Stop;
                 }
                 match window.activate_action(&name, None) {
                     Ok(()) => glib::Propagation::Stop,
@@ -623,6 +707,14 @@ pub fn typed_keys_may_act(focus: &gtk::Widget) -> bool {
         || focus.ancestor(gtk::TextView::static_type()).is_some();
     let in_popover = focus.ancestor(gtk::Popover::static_type()).is_some();
     !editing && !in_popover
+}
+
+/// The same, for one action. Delete is a key of the list and of the article:
+/// on a section it would read as Delete Folder (`shell.md`, "To Read's keys").
+fn typed_key_may_act(id: Id, focus: &gtk::Widget) -> bool {
+    let in_sections =
+        focus.is::<adw::Sidebar>() || focus.ancestor(adw::Sidebar::static_type()).is_some();
+    typed_keys_may_act(focus) && !(id == Id::Delete && in_sections)
 }
 
 /// Adds a stateless action to the application for each action of the app's

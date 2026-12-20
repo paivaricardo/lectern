@@ -10,6 +10,7 @@ use gettextrs::gettext;
 use lectern_core::content::ContentError;
 use lectern_core::facade::notice::{Change, Notice, Reason};
 use lectern_core::facade::state::Problem;
+use lectern_core::facade::undo::{UndoKind, UndoOutcome, Undone};
 use lectern_core::facade::FacadeError;
 use lectern_core::instapaper::ApiError;
 use lectern_core::library::LibraryError;
@@ -74,6 +75,78 @@ pub fn problem(problem: &Problem) -> Option<String> {
         Problem::Internal => Some(gettext(
             "Syncing stopped because of a problem in Lectern. Try again later.",
         )),
+    }
+}
+
+/// What to tell the person about what an undo came to (`Undone`), or `None`
+/// when everything is as it was and the person sees the article come back, so
+/// that no sentence is needed (TAR-069). It is a toast with no button: what it
+/// says cannot be undone.
+pub fn undone(done: &Undone) -> Option<String> {
+    /// What the entry was about: the sentence must never speak of an article
+    /// when it was about something else.
+    enum About {
+        Article,
+        Folder,
+        Tag,
+        Account,
+    }
+    let about = match done.kind {
+        UndoKind::DeleteFolder | UndoKind::RenameFolder | UndoKind::ReorderFolders => About::Folder,
+        UndoKind::RenameTag => About::Tag,
+        UndoKind::Disconnect => About::Account,
+        UndoKind::Save
+        | UndoKind::Move(_)
+        | UndoKind::Like(_)
+        | UndoKind::AddTag
+        | UndoKind::RemoveTag
+        | UndoKind::Delete => About::Article,
+    };
+    match (done.outcome, about) {
+        (UndoOutcome::Gone, _) => Some(gettext("That can no longer be undone")),
+
+        (UndoOutcome::AlreadyThere, About::Article) => {
+            Some(gettext("This article is already in Lectern"))
+        }
+        (UndoOutcome::OnlyHere, About::Article) => {
+            Some(gettext("Article restored, but only in Lectern"))
+        }
+        (UndoOutcome::SavedAgain, About::Article) => Some(gettext(
+            "Article saved again on Instapaper, without its highlights",
+        )),
+        (UndoOutcome::Kept, About::Article) => Some(gettext(
+            "Article kept, since it may have been on Instapaper before",
+        )),
+        (UndoOutcome::ChangedSince, About::Article) => Some(gettext(
+            "The article changed since then, so it stays as it is",
+        )),
+
+        (UndoOutcome::AlreadyThere, About::Folder) => {
+            Some(gettext("This folder is already in Lectern"))
+        }
+        (UndoOutcome::OnlyHere, About::Folder) => {
+            Some(gettext("Folder restored, but only in Lectern"))
+        }
+        (UndoOutcome::ChangedSince, About::Folder) => Some(gettext(
+            "The folder changed since then, so it stays as it is",
+        )),
+
+        (UndoOutcome::ChangedSince, About::Tag) => {
+            Some(gettext("The tag changed since then, so it stays as it is"))
+        }
+
+        // The rest cannot happen to a folder, a tag or the account (a tag has
+        // the name it had, a disconnect is put back or is gone), and an
+        // article sentence would be a lie: nothing is said.
+        (
+            UndoOutcome::Reverted
+            | UndoOutcome::AlreadyThere
+            | UndoOutcome::OnlyHere
+            | UndoOutcome::SavedAgain
+            | UndoOutcome::Kept
+            | UndoOutcome::ChangedSince,
+            _,
+        ) => None,
     }
 }
 
@@ -340,5 +413,115 @@ mod tests {
             told(FacadeError::InvalidToken),
             "a token that stopped working, and one that was refused when given"
         );
+    }
+
+    #[test]
+    fn every_outcome_of_an_undo_has_its_own_sentence_except_the_one_that_needs_none() {
+        use lectern_core::library::types::ItemId;
+
+        let done = |outcome| Undone {
+            // Nobody outside the core makes an `UndoId`: the list does.
+            id: lectern_core::facade::undo::UndoList::new()
+                .push(
+                    UndoKind::Delete,
+                    lectern_core::facade::undo::Step::Disconnect,
+                )
+                .id,
+            kind: UndoKind::Delete,
+            outcome,
+            item: Some(ItemId(1)),
+            place: None,
+        };
+        assert_eq!(undone(&done(UndoOutcome::Reverted)), None);
+        let told = [
+            (
+                UndoOutcome::AlreadyThere,
+                "This article is already in Lectern",
+            ),
+            (
+                UndoOutcome::OnlyHere,
+                "Article restored, but only in Lectern",
+            ),
+            (
+                UndoOutcome::SavedAgain,
+                "Article saved again on Instapaper, without its highlights",
+            ),
+            (
+                UndoOutcome::Kept,
+                "Article kept, since it may have been on Instapaper before",
+            ),
+            (
+                UndoOutcome::ChangedSince,
+                "The article changed since then, so it stays as it is",
+            ),
+            (UndoOutcome::Gone, "That can no longer be undone"),
+        ];
+        for (outcome, text) in told {
+            assert_eq!(undone(&done(outcome)).as_deref(), Some(text), "{outcome:?}");
+        }
+    }
+
+    #[test]
+    fn the_undo_of_a_folder_a_tag_or_the_account_never_speaks_of_an_article() {
+        use lectern_core::facade::undo::{Step, UndoList};
+
+        let told = |kind, outcome| {
+            undone(&Undone {
+                id: UndoList::new().push(kind, Step::Disconnect).id,
+                kind,
+                outcome,
+                item: None,
+                place: None,
+            })
+        };
+        for (kind, outcome, text) in [
+            (
+                UndoKind::DeleteFolder,
+                UndoOutcome::AlreadyThere,
+                "This folder is already in Lectern",
+            ),
+            (
+                UndoKind::DeleteFolder,
+                UndoOutcome::OnlyHere,
+                "Folder restored, but only in Lectern",
+            ),
+            (
+                UndoKind::RenameFolder,
+                UndoOutcome::ChangedSince,
+                "The folder changed since then, so it stays as it is",
+            ),
+            (
+                UndoKind::RenameTag,
+                UndoOutcome::ChangedSince,
+                "The tag changed since then, so it stays as it is",
+            ),
+        ] {
+            assert_eq!(told(kind, outcome).as_deref(), Some(text), "{kind:?}");
+        }
+        // Every outcome of every kind that is not an article: the sentence is
+        // about no article.
+        let all = [
+            UndoOutcome::Reverted,
+            UndoOutcome::AlreadyThere,
+            UndoOutcome::OnlyHere,
+            UndoOutcome::SavedAgain,
+            UndoOutcome::Kept,
+            UndoOutcome::Gone,
+            UndoOutcome::ChangedSince,
+        ];
+        for kind in [
+            UndoKind::DeleteFolder,
+            UndoKind::RenameFolder,
+            UndoKind::ReorderFolders,
+            UndoKind::RenameTag,
+            UndoKind::Disconnect,
+        ] {
+            for outcome in all {
+                if let Some(text) = told(kind, outcome) {
+                    assert!(!text.contains("rticle"), "{kind:?} {outcome:?}: {text}");
+                }
+            }
+        }
+        assert_eq!(told(UndoKind::RenameTag, UndoOutcome::AlreadyThere), None);
     }
 }

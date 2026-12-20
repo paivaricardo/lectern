@@ -57,6 +57,14 @@ const PAGE: u32 = 50;
 /// How soon the count of the header may be asked again, at most.
 const COUNTS_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
 
+/// Who moved the selection: the person (a click, J, K) or the list itself (an
+/// article left, the core changed the rows).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Chooser {
+    Person,
+    List,
+}
+
 /// The list pane.
 pub struct List {
     view: View,
@@ -83,6 +91,8 @@ pub struct List {
     listing: Listing,
     /// The article that was selected, as the person was told.
     reported: Option<ItemId>,
+    /// Who made the last choice that was told.
+    chooser: Chooser,
     /// What the person was told of it: its place in the section may change,
     /// its buttons too.
     open: Option<OpenItem>,
@@ -192,6 +202,12 @@ pub enum Input {
     Save(save::Input),
     /// An article left this section: select the next one.
     Left(ItemId),
+    /// A key of the open article, on its way: it comes back as
+    /// `Output::Relayed`, after the choices that were made before it. J and
+    /// Delete that arrive together (the window was busy) are in the window's
+    /// queue before the list has heard J: without this, Delete would fall on
+    /// the article that the person just left.
+    Relay(Id),
     /// What the search bar says, forwarded by the list's own bar.
     Query(String),
     /// The search bar opened or closed.
@@ -262,9 +278,26 @@ pub enum Output {
     /// the phone): the reader updates its buttons and keeps its place.
     /// `Selected` would reopen it from the top.
     Updated(OpenItem),
+    /// A key of the open article, after what was chosen before it
+    /// (`Input::Relay`).
+    Relayed(Id),
     /// An article is being dragged (the sidebar dims the folders that cannot
     /// take it), or the drag ended or was cancelled: `None`, always.
     Dragging(Option<ItemId>),
+}
+
+impl List {
+    /// Whether the choice told last was the person's: the keys that waited for
+    /// the article that left must not fall on one that was clicked (TAR-069).
+    pub(crate) fn chosen_by_the_person(&self) -> bool {
+        self.chooser == Chooser::Person
+    }
+
+    /// The article that stayed open after its search and is not of the section:
+    /// an action does not take it out of the list (TAR-068, TAR-069).
+    pub(crate) fn open_apart(&self) -> Option<ItemId> {
+        self.finding.guest.as_ref().map(|guest| guest.open.id)
+    }
 }
 
 #[cfg(test)]
@@ -419,6 +452,7 @@ impl SimpleComponent for List {
             rows,
             listing: Listing::new(init.view, PAGE),
             reported: None,
+            chooser: Chooser::List,
             open: None,
             wanted: None,
             looking: Latest::default(),
@@ -483,6 +517,8 @@ impl SimpleComponent for List {
             Input::Focus => self.focus_wanted = Some(Keyboard(self.rows.keyboard())),
             Input::Save(message) => self.save.emit(message),
             Input::Left(item) => self.left(item),
+            // The choice was told above.
+            Input::Relay(id) => sender.output(Output::Relayed(id)).unwrap_or(()),
 
             // The core, and its answers.
             Input::Core(event) => self.on_core(&event, &sender),
@@ -534,6 +570,7 @@ impl SimpleComponent for List {
                     if self.rows.selected_id() != Some(id) {
                         if let Ok(at) = usize::try_from(position) {
                             self.rows.select(at, false);
+                            self.rows.by_the_person();
                         }
                         self.chosen(&sender);
                     }
@@ -800,10 +837,19 @@ impl List {
     /// row while rows come and go; what is told is where it ended.
     fn chosen(&mut self, sender: &ComponentSender<Self>) {
         let now = self.rows.selected_id();
+        // Asked also when nothing is told: the list may have chosen the same
+        // article at another place (it was saved again), and that word must
+        // not be left for the person's next choice.
+        let by_itself = self.rows.take_by_itself();
         if now == self.reported {
             return;
         }
         self.reported = now;
+        self.chooser = if by_itself {
+            Chooser::List
+        } else {
+            Chooser::Person
+        };
         self.listing.select(now);
         if now.is_some() {
             // The person went elsewhere: what was waited for is not wanted.
@@ -926,6 +972,7 @@ impl List {
                 Some(at) if at + 1 < self.rows.len() => {
                     self.wanted = None;
                     self.rows.select(at + 1, true);
+                    self.rows.by_the_person();
                     return;
                 }
                 Some(_) if self.listing.held().next_page().is_some() => true,
@@ -939,6 +986,7 @@ impl List {
                     self.wanted = None;
                     if let Some(at) = self.rows.last_position() {
                         self.rows.select(at, true);
+                        self.rows.by_the_person();
                     }
                     return;
                 }

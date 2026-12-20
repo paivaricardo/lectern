@@ -60,11 +60,16 @@ pub(super) fn open_scripted(fixture: Fixture) -> (ComponentTester<Window>, std::
 }
 
 pub(super) fn open_on(core: AppCore, fixture: Fixture) -> ComponentTester<Window> {
+    open_in(core, fixture, crate::contract::INBOX)
+}
+
+/// The same, opening in another section.
+pub(super) fn open_in(core: AppCore, fixture: Fixture, view: View) -> ComponentTester<Window> {
     start_application();
     let tester = ComponentTester::<Window>::launch_keeping(
         Init {
             area: Area::ToRead,
-            view: crate::contract::INBOX,
+            view,
             core,
             settings: None,
         },

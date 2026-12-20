@@ -225,6 +225,10 @@ pub(super) fn press_to(
 }
 
 fn write_key(path: &std::ffi::OsStr, keyval: u32, state: gtk::gdk::ModifierType) {
+    write_line(path, &format!("{keyval} {}\n", state.bits()));
+}
+
+fn write_line(path: &std::ffi::OsStr, text: &str) {
     use std::io::Write;
 
     let mut file = std::fs::OpenOptions::new()
@@ -232,7 +236,52 @@ fn write_key(path: &std::ffi::OsStr, keyval: u32, state: gtk::gdk::ModifierType)
         .open(path)
         .expect("the file of the keys");
     // One write, so that the browser never reads half a line.
-    writeln!(file, "{keyval} {}", state.bits()).expect("write the key");
+    file.write_all(text.as_bytes()).expect("write the key");
+}
+
+/// The file of the keys, once a window of the test has the keyboard.
+fn keys_for_a_window() -> std::ffi::OsString {
+    wait_until("a window to have the keyboard", || {
+        gtk::Window::list_toplevels()
+            .into_iter()
+            .filter_map(|widget| widget.downcast::<gtk::Window>().ok())
+            .any(|window| window.is_active())
+    });
+    std::env::var_os("LECTERN_KEYS_FILE").expect("no fake browser: run the test with `make test`")
+}
+
+/// Holds a key down, as a person who leans on it does: the press, the repeats
+/// that a keyboard sends every 33 ms, with no release between them, and the
+/// release at the end.
+pub fn hold(key: gtk::gdk::Key, state: gtk::gdk::ModifierType, repeats: u32) {
+    let path = keys_for_a_window();
+    let keyval: u32 = gtk::glib::translate::IntoGlib::into_glib(key);
+    let line = |kind: &str| format!("{kind} {keyval} {}\n", state.bits());
+    write_line(&path, &line("d"));
+    run_for(Duration::from_millis(300));
+    for _ in 0..repeats {
+        write_line(&path, &line("d"));
+        run_for(Duration::from_millis(33));
+    }
+    write_line(&path, &line("u"));
+    run_for(Duration::from_millis(200));
+}
+
+/// Types keys that reach the window in one go, as when it was busy while the
+/// person typed them.
+pub fn press_together(keys: &[(gtk::gdk::Key, gtk::gdk::ModifierType)]) {
+    let path = keys_for_a_window();
+    let lines: Vec<String> = keys
+        .iter()
+        .map(|(key, state)| {
+            let keyval: u32 = gtk::glib::translate::IntoGlib::into_glib(*key);
+            format!("{keyval} {}\n", state.bits())
+        })
+        .collect();
+    write_line(&path, &lines.concat());
+    // The window is busy, and does not hear the keys one by one.
+    std::thread::sleep(Duration::from_millis(100));
+    run_for(Duration::from_millis(200));
 }
 
 /// Runs the main loop until nothing is waiting: the messages of the

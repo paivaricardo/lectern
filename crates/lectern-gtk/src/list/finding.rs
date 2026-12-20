@@ -40,7 +40,7 @@ use adw::prelude::*;
 
 use super::row::Context;
 use super::rows::{Callbacks, Rows};
-use super::{search, Input, List, Output};
+use super::{search, Chooser, Input, List, Output};
 use crate::actions::catalog::Id;
 use crate::contract::{Area, ItemId, OpenItem, View, INBOX};
 use crate::core::latest::{Latest, Ticket};
@@ -760,7 +760,15 @@ impl List {
                         self.result_chosen(sender);
                     }
                     None if !whole => self.more(sender),
-                    None => found.pending = None,
+                    None => {
+                        found.pending = None;
+                        // It was open over the results without being one of
+                        // them. If it still is, it stays; if not, the section
+                        // has it, as in `select_among_results`.
+                        if found.told.map(|open| open.id) != Some(item) {
+                            self.select_from_outside(item, sender);
+                        }
+                    }
                 }
             }
             Some(Pending::After(item)) => {
@@ -829,6 +837,7 @@ impl List {
         let choose = |at: usize| {
             if typing {
                 self.finding.rows.select(at, true);
+                self.finding.rows.by_the_person();
             } else {
                 self.finding.rows.choose(at);
             }
@@ -847,6 +856,8 @@ impl List {
 
     /// The person chose a result: the window is told, once for each choice.
     fn result_chosen(&mut self, sender: &ComponentSender<Self>) {
+        // Asked also when nothing is told, as in the section (`List::chosen`).
+        let by_itself = self.finding.rows.take_by_itself();
         let Some(item) = self.finding.rows.selected_id() else {
             return;
         };
@@ -864,6 +875,11 @@ impl List {
             .iter()
             .find(|row| row.item.id == item)
             .map(open_item);
+        self.chooser = if by_itself {
+            Chooser::List
+        } else {
+            Chooser::Person
+        };
         let _ = sender.output(Output::Selected(found.told));
     }
 
@@ -882,6 +898,7 @@ impl List {
         if self.finding.rows.selected_id() != Some(id) {
             if let Ok(at) = usize::try_from(position) {
                 self.finding.rows.select(at, false);
+                self.finding.rows.by_the_person();
             }
             self.result_chosen(sender);
         }

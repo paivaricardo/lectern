@@ -49,6 +49,9 @@ pub struct Rows {
     list: TypedListView<Entry, gtk::SingleSelection>,
     pub scroll: gtk::ScrolledWindow,
     context: Rc<Context>,
+    /// The list moved the selection by itself since it was last told (an
+    /// article left, the core changed the rows), and the person did not.
+    by_itself: std::cell::Cell<bool>,
 }
 
 impl Rows {
@@ -158,6 +161,7 @@ impl Rows {
             list,
             scroll,
             context,
+            by_itself: std::cell::Cell::new(false),
         }
     }
 
@@ -233,6 +237,19 @@ impl Rows {
         (selected != gtk::INVALID_LIST_POSITION).then_some(selected as usize)
     }
 
+    /// Whether the selection that was last told was the list's own move, and
+    /// not the person's (a click, J, K): the answer is forgotten once given.
+    pub fn take_by_itself(&self) -> bool {
+        self.by_itself.take()
+    }
+
+    /// The selection that was just moved by [`Rows::select`] was the person's
+    /// own after all: Enter on a row that was not the chosen one, End, J past
+    /// the rows that are here.
+    pub fn by_the_person(&self) {
+        self.by_itself.set(false);
+    }
+
     /// The article of the selected row.
     pub fn selected_id(&self) -> Option<ItemId> {
         let object = self.list.selection_model.selected_item()?;
@@ -250,6 +267,9 @@ impl Rows {
     /// keyboard goes with it only when it was in the list already: a sync that
     /// moves the selection must not take it from the search.
     pub fn select(&self, at: usize, scroll: bool) {
+        if self.selected() != Some(at) {
+            self.by_itself.set(true);
+        }
         self.select_with(at, scroll, self.has_focus());
     }
 
@@ -376,6 +396,9 @@ impl Rows {
     }
 
     pub fn unselect(&self) {
+        if self.selected().is_some() {
+            self.by_itself.set(true);
+        }
         self.list.selection_model.unselect_all();
     }
 

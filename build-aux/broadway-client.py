@@ -11,7 +11,9 @@ round trip and each surface the server sends, and announces a screen of
 1600 x 1200, so that windows up to that size are not cut. It also types: every
 line that a test appends to the keys file, `<keyval> <modifier state>`, becomes
 a key press and a key release on the display, which is the only way to see what
-a real keyboard does to a window (accelerators, entries, shortcuts).
+a real keyboard does to a window (accelerators, entries, shortcuts). A line that
+begins with "d" or "u" is the press or the release alone: presses with no
+release between them are what a key that is held sends.
 
 Usage: broadway-client.py PORT KEYS_FILE  (BW_WIDTH and BW_HEIGHT set the screen)
 """
@@ -199,6 +201,13 @@ while True:
                         send(2, where)
                     else:
                         send(3 if kind == "p" else 4, where + [1])
+                    continue
+                if line[0] in "du":
+                    kind, keyval, state = line.split()
+                    send(
+                        CMD_KEY_PRESS if kind == "d" else CMD_KEY_RELEASE,
+                        [int(keyval, 0), int(state, 0)],
+                    )
                     continue
                 keyval, state = line.split()
                 send(CMD_KEY_PRESS, [int(keyval, 0), int(state, 0)])

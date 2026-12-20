@@ -99,7 +99,7 @@ fn launch(
 }
 
 #[cfg(test)]
-pub(super) mod seam {
+pub(crate) mod seam {
     use std::cell::RefCell;
 
     use relm4::gtk::glib;

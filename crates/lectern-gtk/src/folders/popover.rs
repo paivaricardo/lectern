@@ -115,6 +115,14 @@ pub enum MoveInput {
     ),
 }
 
+#[cfg(test)]
+impl MoveToFolder {
+    /// The article that the popover would move, for the tests of the actions.
+    pub(crate) fn item(&self) -> Option<ItemId> {
+        self.item
+    }
+}
+
 #[relm4::component(pub)]
 impl SimpleComponent for MoveToFolder {
     type Init = MoveInit;

@@ -184,6 +184,15 @@ impl std::fmt::Debug for Input {
     }
 }
 
+#[cfg(test)]
+impl EditTags {
+    /// The article whose tags the popover would edit, for the tests of the
+    /// actions.
+    pub(crate) fn item(&self) -> Option<ItemId> {
+        self.item
+    }
+}
+
 #[relm4::component(pub)]
 impl SimpleComponent for EditTags {
     type Init = Init;

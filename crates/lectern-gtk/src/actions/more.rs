@@ -25,6 +25,14 @@ pub struct MoreActions {
     move_to_folder: Controller<MoveToFolder>,
 }
 
+#[cfg(test)]
+impl MoreActions {
+    /// The article that the Move to Folder… popover has heard of.
+    pub(super) fn popover_item(&self) -> Option<crate::contract::ItemId> {
+        self.move_to_folder.model().item()
+    }
+}
+
 /// What it takes to start it.
 #[derive(Debug)]
 pub struct Init {
@@ -51,6 +59,8 @@ impl SimpleComponent for MoreActions {
     view! {
         gtk::MenuButton {
             set_icon_name: "view-more-symbolic",
+            // Delete is in the destructive color (`actions.css`).
+            add_css_class: "actions-more",
             set_menu_model: Some(&menu()),
             #[watch]
             set_sensitive: model.item.is_some(),
@@ -85,8 +95,15 @@ impl SimpleComponent for MoreActions {
 
     fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
         match message {
-            Input::Item(item) => self.item = item,
+            Input::Item(item) => {
+                self.item = item;
+                // The popover moves the article that is open.
+                self.move_to_folder
+                    .emit(folders::MoveInput::Item(item.map(|item| item.id)));
+            }
             Input::Folders(message) => self.move_to_folder.emit(message),
+            // The key and the menu item reach the popover from the window
+            // (`Input::Folders`), once each: nothing to forward here.
             Input::Action(_) => {}
         }
     }
@@ -94,17 +111,28 @@ impl SimpleComponent for MoreActions {
 
 /// The menu of More Actions (`shell.md`, "Menus"): what has a button in the
 /// header is not repeated here. A dash divides the groups.
-fn menu() -> gio::Menu {
+pub(super) fn menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let browser = gio::Menu::new();
-    browser.append_item(&Id::OpenInBrowser.menu_item());
-    browser.append_item(&Id::CopyLink.menu_item());
+    browser.append_item(&item(Id::OpenInBrowser));
+    browser.append_item(&item(Id::CopyLink));
     menu.append_section(None, &browser);
     let organize = gio::Menu::new();
-    organize.append_item(&Id::MoveToFolder.menu_item());
+    organize.append_item(&item(Id::MoveToFolder));
     menu.append_section(None, &organize);
     let destroy = gio::Menu::new();
-    destroy.append_item(&Id::Delete.menu_item());
+    destroy.append_item(&item(Id::Delete));
     menu.append_section(None, &destroy);
     menu
+}
+
+/// A menu item that shows its key. Delete is a typed key, which the
+/// application does not install as an accelerator, so GTK would not write it
+/// beside the item: the `accel` attribute says it, for the eye only.
+fn item(id: Id) -> gio::MenuItem {
+    let item = id.menu_item();
+    if let Some(accel) = id.accels().first() {
+        item.set_attribute_value("accel", Some(&(*accel).to_variant()));
+    }
+    item
 }

@@ -5,3 +5,10 @@
 
 /* The styles of the actions screen: only its own classes, named for the screen
    (.actions-...). Nothing in here may reach the widgets of another screen. */
+
+/* Delete is the last entry of More Actions, and the one destructive one. The
+   popover is the widgets' own, so the style sheet picks the button, as
+   `sections.css` does for Delete Folder. */
+.actions-more > popover.menu stack > box > box > box:last-child > box:last-child > modelbutton:last-child {
+  color: var(--destructive-color);
+}
