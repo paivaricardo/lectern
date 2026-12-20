@@ -60,6 +60,9 @@ if name.startswith("unlisted"):
     sys.exit(0)
 if name.startswith("slowly"):
     time.sleep(0.3)
+if name.startswith("hangs"):
+    print("in an endless loop", flush=True)
+    time.sleep(100)
 if name.startswith("kills_once") or name.startswith("kills_always"):
     first = not os.path.exists(marker)
     open(marker, "w").close()
@@ -119,6 +122,7 @@ class Runner(unittest.TestCase):
             LECTERN_TEST_PROCESSES=str(shards),
             LECTERN_HEADLESS=self.headless,
             FAKE_STATE=self.folder.name,
+            LECTERN_TEST_LIMIT="1",
             **({"FAKE_REAPS": "1"} if reaps else {}),
         )
         done = subprocess.run(
@@ -165,6 +169,14 @@ class Runner(unittest.TestCase):
         self.assertIn("test aborts::two ... FAILED", output)
         self.assertIn("killed by signal", output)
         self.assertIn("4 passed; 1 failed", self.summary(output))
+
+    def test_a_test_that_never_ends_is_stopped_and_fails_and_the_others_run(self):
+        code, output = self.run_runner(["a::one", "hangs::two", "b::three", "c::four"], shards=2)
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("test hangs::two ... FAILED", output)
+        self.assertIn("did not end in 1 seconds", output)
+        self.assertIn("in an endless loop", output)
+        self.assertIn("3 passed; 1 failed", self.summary(output))
 
     def test_a_test_that_the_binary_lists_and_never_reports_does_not_pass(self):
         # Listed by the binary, but the run of it prints nothing and exits 0:

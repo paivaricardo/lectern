@@ -22,10 +22,13 @@ A shard whose display dies starts another display and goes on with the tests
 that had not reported. The test that was running when it died gets a second
 try; if it brings the display down again it is a failed test.
 
+A test that does not end in TEST_LIMIT seconds is stopped, and fails with its
+name: without it, one endless loop held the whole suite and said nothing.
+
 The output of each shard is printed whole, one after the other, and a last line
 sums them as libtest would. Every other test binary runs as it is.
 LECTERN_TEST_PROCESSES sets the number of shards (default 4; 1 runs the binary
-as it is).
+as it is), and LECTERN_TEST_LIMIT the seconds that a test may take (default 180).
 """
 
 import os
@@ -44,6 +47,8 @@ DISPLAY_DIED = 75
 TRIES_OF_A_TEST = 2
 # How many displays a shard may lose before it gives up on the tests left.
 DISPLAYS_OF_A_SHARD = 6
+# How many seconds a test may take. The longest takes some ten on a free machine.
+TEST_LIMIT = float(os.environ.get("LECTERN_TEST_LIMIT", "180"))
 # How much of the output of a failed test is shown.
 SHOWN_LINES = 300
 
@@ -114,11 +119,15 @@ def worker(binary, rest):
         if not display_is_alive():
             print("shard-tests: the display died before %s" % name, flush=True)
             sys.exit(DISPLAY_DIED)
-        done = subprocess.run(
-            [binary, "--exact", name] + rest,
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, errors="replace", check=False,
-        )
+        try:
+            done = subprocess.run(
+                [binary, "--exact", name] + rest,
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, errors="replace", check=False, timeout=TEST_LIMIT,
+            )
+        except subprocess.TimeoutExpired as stopped:
+            fail(name, "it did not end in %g seconds" % TEST_LIMIT, said(stopped.stdout))
+            continue
         output = done.stdout
         # A test that should panic is reported as `test NAME - should panic ... ok`;
         # the line printed here is the plain one, which is what the shard reads.
@@ -139,13 +148,23 @@ def worker(binary, rest):
             why = "the process left with status 0 before the test reported"
         else:
             why = "the process ended with status %d" % done.returncode
-        print("test %s ... FAILED" % name, flush=True)
-        print("---- %s: %s ----" % (name, why), flush=True)
-        # Indented, so that no line of it reads as a result: a test that says ok
-        # and then dies has its own "ok" in there.
-        shown = output.splitlines()[-SHOWN_LINES:]
-        print("\n".join("    " + line for line in shown), flush=True)
-        print("----", flush=True)
+        fail(name, why, output)
+
+
+def said(output):
+    """The text of what a stopped test printed, which may come as bytes or not at all."""
+    return output.decode(errors="replace") if isinstance(output, bytes) else output or ""
+
+
+def fail(name, why, output):
+    """Prints a failed test, its reason and the end of what it said."""
+    print("test %s ... FAILED" % name, flush=True)
+    print("---- %s: %s ----" % (name, why), flush=True)
+    # Indented, so that no line of it reads as a result: a test that says ok
+    # and then dies has its own "ok" in there.
+    shown = output.splitlines()[-SHOWN_LINES:]
+    print("\n".join("    " + line for line in shown), flush=True)
+    print("----", flush=True)
 
 
 def run_worker(index, binary, names, rest):
