@@ -5,3 +5,73 @@
 
 /* The styles of the tags screen: only its own classes, named for the screen
    (.tags-...). Nothing in here may reach the widgets of another screen. */
+
+/* The tag chip as approved (the mockup's `.chip`): a rectangle with a 6 px
+   radius, 20 px high, a tint of the text color and the caption size. The list
+   and the reader wear it too, and it is the only rule of `.tag-chip`. */
+.tag-chip {
+  border-radius: 6px;
+  padding: 0 7px;
+  min-height: 20px;
+  background-color: alpha(currentColor, 0.08);
+  font-size: 82%;
+  font-weight: 400;
+  line-height: 1;
+}
+
+/* The large chip of the popover: a button with the name and its "x", or the
+   name alone to add it. */
+button.tags-chip {
+  min-height: 34px;
+  min-width: 0;
+  padding: 0 9px;
+  border-radius: 6px;
+  background-image: none;
+  box-shadow: none;
+  font-size: 100%;
+  font-weight: 700;
+}
+
+button.tags-chip:hover {
+  background-color: alpha(currentColor, 0.14);
+}
+
+/* The suggestion the Up and Down keys chose, which Enter adds. */
+button.tags-chip.tags-chosen {
+  background-color: alpha(currentColor, 0.14);
+  outline: 2px solid alpha(@accent_color, 0.6);
+  outline-offset: -2px;
+}
+
+button.tags-chip image {
+  margin: 0 -3px;
+  opacity: 0.55;
+}
+
+.tags-chips flowboxchild {
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+.tags-none,
+.tags-hint {
+  opacity: 0.55;
+}
+
+.tags-hint {
+  margin: 2px 2px -4px;
+  font-size: 82%;
+}
+
+/* With more chips than fit, a faint shade at the edge that has more behind it
+   says so: GTK draws these two nodes only when the area can scroll that way. */
+.tags-scroll undershoot.top {
+  background-image: linear-gradient(to bottom, alpha(currentColor, 0.10), transparent);
+  min-height: 12px;
+}
+
+.tags-scroll undershoot.bottom {
+  background-image: linear-gradient(to top, alpha(currentColor, 0.10), transparent);
+  min-height: 12px;
+}
