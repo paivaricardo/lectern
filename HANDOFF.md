@@ -6,19 +6,19 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # HANDOFF
 
 The living record of the project, updated by the manager at the end of each cycle. Last
-update: 2026-12-20, 04:00. Whoever continues starts at the checkpoint below, then reads
+update: 2026-12-20, 05:00. Whoever continues starts at the checkpoint below, then reads
 [OPERACAO.md](OPERACAO.md) (how the work is run), [AGENTS.md](AGENTS.md) (the rules),
 [DESIGN.md](DESIGN.md) (the quality bar) and the hub of the planning vault that `AGENTS.md`
 names (the plan, in Portuguese).
 
-## Checkpoint of 2026-12-20, 04:00
+## Checkpoint of 2026-12-20, 05:00
 
-**The core is whole, every screen is written, and nine of the eleven are integrated.** On the
+**The core is whole, every screen is written, and ten of the eleven are integrated.** On the
 night of 2026-12-19 the owner asked for more fronts at once and went to sleep: what the design
 does not say is decided by the manager, the way that is easiest to undo, and told in the
 morning.
 
-`stage-3` is green: 1808 tests in the core, 1220 in the interface, 6 doctests; `make build`
+`stage-3` is green: 1808 tests in the core, 1340 in the interface, 6 doctests; `make build`
 too. `main` is untouched (`ff095d9`), and nothing was pushed.
 
 | Front | State | Branch |
@@ -28,18 +28,19 @@ too. `main` is untouched (`ff095d9`), and nothing was pushed.
 | TAR-070 the tags, 071 the folders, 072 save an article | Integrated | |
 | TAR-073 account, 074 state of the sync, 075 provisional reader | Integrated | |
 | TAR-083 to 086, the four proofs of Stage 4 | Integrated, only reports and tools | |
-| TAR-069 actions and Undo (critical) | Corrected; the reviewer confirms, and rehearses the merge with the other screens | `tar-069-item-actions` |
-| TAR-076 the article page | First review: corrections, with a tried patch; with its author | `tar-076-article-page` |
+| TAR-069 actions and Undo (critical) | Integrated, with the join that its reviewer rehearsed | |
+| TAR-076 the article page | Corrected, at `b90778a`, with the whole of `stage-3` inside; the reviewer confirms | `tar-076-article-page` |
+| TAR-077 the app against the design, in three parts | Started on top of `b90778a`: A the pictures, B a whole tour over the false Instapaper, C the keyboard, the names and the Portuguese | `tar-077-a-pictures`, `tar-077-b-tour`, `tar-077-c-keyboard` |
 
 Each branch has its worktree in `~/amb_code/worktrees/lectern/` and its plan in
 `plans/TAR-NNN.md`; what the manager decided for each is in the note of the task, in the
 vault. If the session falls, the conversations of the agents are lost: a new executor goes on
 from the last commit and the plan, and a new reviewer (Opus) reads the front whole. The
-patches of the reviewers are in `_build/` of the copies `review-069` and `review-076`.
+patches of the reviewer of TAR-076 are in `_build/` of the copy `review-076`.
 
 **After each merge:** the strings of the plan ("Strings") into `po/`, with `POTFILES.in`;
-`make lint test build`; the note closed. TAR-069 conflicts with `stage-3` in `folders/mod.rs`,
-`list/mod.rs` and `window/mod.rs`, and its reviewer leaves the join as a patch.
+`make lint test build`; the note closed. The three parts of TAR-077 do not touch `reader/` nor
+`article/` before TAR-076 is in `stage-3`; then each merges `stage-3`.
 
 **Waits for the owner**, and stops nothing:
 
@@ -65,7 +66,7 @@ tags, files and searches articles, online or not, in the approved design.
 | ----- | ------- | ----- |
 | 1 | Foundation: identity, license, SDK, CI, lints | Done, on `main` |
 | 2 | Design: mockups, specs, icons | Done and approved, on `main` as one commit |
-| 3 | The core and the screens of To Read (47 tasks) | 41 done |
+| 3 | The core and the screens of To Read (47 tasks) | 42 done |
 | 4 | The safe reader in WebKitGTK, typography, the dictionary (31 tasks) | The plan and the four proofs done; starts after TAR-080 |
 | 5 to 9 | Discover, annotations, My Documents, Books, Qt | Arcs only, no tasks |
 
