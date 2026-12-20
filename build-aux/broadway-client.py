@@ -143,6 +143,7 @@ def handle(data):
 
 send(CMD_SCREEN_SIZE_CHANGED, [width, height, 1])
 typed = 0
+entered = []
 while True:
     ready, _, _ = select.select([sock], [], [], 0.01)
     if ready:
@@ -185,6 +186,20 @@ while True:
     if len(text) > typed and text.endswith("\n"):
         for line in text[typed:].split("\n"):
             if line:
+                if line[0] in "mpr":
+                    kind, x, y = line.split()
+                    x, y = int(x), int(y)
+                    surface = max(surfaces)
+                    place = surfaces[surface]
+                    where = [surface, surface, place[0] + x, place[1] + y, x, y, 0]
+                    if not entered:
+                        send(0, where + [0])
+                        entered.append(1)
+                    if kind == "m":
+                        send(2, where)
+                    else:
+                        send(3 if kind == "p" else 4, where + [1])
+                    continue
                 keyval, state = line.split()
                 send(CMD_KEY_PRESS, [int(keyval, 0), int(state, 0)])
                 send(CMD_KEY_RELEASE, [int(keyval, 0), int(state, 0)])
