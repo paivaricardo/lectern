@@ -46,9 +46,11 @@ from the last commit and the plan, and a new reviewer (Opus) reads the front who
 - **The six old pictures** of `data/resources/screenshots/` (`main_view`, `dark_mode`,
   `filtered_view`, `add_bookmark`, `screenshot2`, `screenshot3`) are used by nothing now, and
   can go out by a commit: asked on 2026-12-20.
-- **The files of the old interface** (`app.rs`, `modals/`, `persistence/`, `date.rs`, the old
-  article page and `article_view/native_style.css`) can go out by a commit, as the new window
-  is in and `main.rs` opens it: the question was asked on 2026-12-19, at night.
+- **The files of the old interface** can go out by a commit, as the new window is in and
+  `main.rs` opens it: `app.rs`, `date.rs`, `persistence/`, the old card at the top of
+  `article/mod.rs` and `data/resources/article_view/native_style.css`. Checked on 2026-12-20:
+  nothing else uses them. `modals/` stays, as the new window opens its About, and so does the
+  rest of `article/`, the bridge of the reader. Asked on 2026-12-20.
 - **Before any install of the new version:** sign out in the old Lectern Devel and in
   Cauldron. It deletes their `tokens.json`, which holds the token in clear text. Then revoke
   their access at Instapaper. Both belong to TAR-079.
