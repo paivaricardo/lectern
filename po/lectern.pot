@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 00:36-0300\n"
+"POT-Creation-Date: 2026-12-20 01:12-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -615,7 +615,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/lectern-gtk/src/list/mod.rs:360
-#: crates/lectern-gtk/src/window/mod.rs:974
+#: crates/lectern-gtk/src/window/mod.rs:977
 msgid "Try Again"
 msgstr ""
 
@@ -983,6 +983,69 @@ msgstr ""
 msgid "The Text Is Damaged"
 msgstr ""
 
+#: crates/lectern-gtk/src/save/mod.rs:144
+#: crates/lectern-gtk/src/save/mod.rs:356
+msgid "Enter a web address"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/mod.rs:148
+msgid "Also goes to Instapaper"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/mod.rs:149
+msgid "Goes to Instapaper once it is connected again"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/mod.rs:179
+msgid "Save an Article"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/mod.rs:186
+msgid "Paste a link"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/mod.rs:191
+msgid "Link"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/mod.rs:221
+#: crates/lectern-gtk/src/save/mod.rs:235
+msgid "Save"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/mod.rs:223
+msgid "More Save Options"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/mod.rs:266
+msgid "Save Only in Lectern"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/notices.rs:30
+msgid "Article saved"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/notices.rs:31
+msgid "Article saved in Lectern"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/notices.rs:44
+msgid "Already in Inbox"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/notices.rs:45
+msgid "Already in the Archive"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/notices.rs:49
+#, rust-format
+msgid "Already in {}"
+msgstr ""
+
+#: crates/lectern-gtk/src/save/notices.rs:50
+msgid "Already in a folder"
+msgstr ""
+
 #: crates/lectern-gtk/src/sections/coming.rs:23
 msgid ""
 "Follow the sites you like and go through their new stories in one place."
@@ -1176,7 +1239,7 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
-#: crates/lectern-gtk/src/window/mod.rs:970
+#: crates/lectern-gtk/src/window/mod.rs:973
 msgid "Show"
 msgstr ""
 
