@@ -13,12 +13,12 @@ names (the plan, in Portuguese).
 
 ## Checkpoint of 2026-12-20, 05:00
 
-**The core is whole, every screen is written, and ten of the eleven are integrated.** On the
+**The core is whole and the eleven screens are integrated.** On the
 night of 2026-12-19 the owner asked for more fronts at once and went to sleep: what the design
 does not say is decided by the manager, the way that is easiest to undo, and told in the
 morning.
 
-`stage-3` is green: 1808 tests in the core, 1340 in the interface, 6 doctests; `make build`
+`stage-3` is green: 1808 tests in the core, 1509 in the interface, 6 doctests; `make build`
 too. `main` is untouched (`ff095d9`), and nothing was pushed.
 
 | Front | State | Branch |
@@ -29,18 +29,17 @@ too. `main` is untouched (`ff095d9`), and nothing was pushed.
 | TAR-073 account, 074 state of the sync, 075 provisional reader | Integrated | |
 | TAR-083 to 086, the four proofs of Stage 4 | Integrated, only reports and tools | |
 | TAR-069 actions and Undo (critical) | Integrated, with the join that its reviewer rehearsed | |
-| TAR-076 the article page | Corrected, at `b90778a`, with the whole of `stage-3` inside; the reviewer confirms | `tar-076-article-page` |
-| TAR-077 the app against the design, in three parts | Started on top of `b90778a`: A the pictures, B a whole tour over the false Instapaper, C the keyboard, the names and the Portuguese | `tar-077-a-pictures`, `tar-077-b-tour`, `tar-077-c-keyboard` |
+| TAR-076 the article page | Integrated | |
+| TAR-077 the app against the design, in three parts | Going on, each with its executor (Sonnet); one reviewer (Opus) at the end: A the pictures, B a whole tour over the false Instapaper, C the keyboard, the names and the Portuguese | `tar-077-a-pictures`, `tar-077-b-tour`, `tar-077-c-keyboard` |
 
 Each branch has its worktree in `~/amb_code/worktrees/lectern/` and its plan in
 `plans/TAR-NNN.md`; what the manager decided for each is in the note of the task, in the
 vault. If the session falls, the conversations of the agents are lost: a new executor goes on
-from the last commit and the plan, and a new reviewer (Opus) reads the front whole. The
-patches of the reviewer of TAR-076 are in `_build/` of the copy `review-076`.
+from the last commit and the plan, and a new reviewer (Opus) reads the front whole. The brief
+of TAR-077 is its note in the vault, with the table "Decided on the way" in the plans.
 
 **After each merge:** the strings of the plan ("Strings") into `po/`, with `POTFILES.in`;
-`make lint test build`; the note closed. The three parts of TAR-077 do not touch `reader/` nor
-`article/` before TAR-076 is in `stage-3`; then each merges `stage-3`.
+`make lint test build`; the note closed.
 
 **Waits for the owner**, and stops nothing:
 
@@ -66,7 +65,7 @@ tags, files and searches articles, online or not, in the approved design.
 | ----- | ------- | ----- |
 | 1 | Foundation: identity, license, SDK, CI, lints | Done, on `main` |
 | 2 | Design: mockups, specs, icons | Done and approved, on `main` as one commit |
-| 3 | The core and the screens of To Read (47 tasks) | 42 done |
+| 3 | The core and the screens of To Read (47 tasks) | 43 done |
 | 4 | The safe reader in WebKitGTK, typography, the dictionary (31 tasks) | The plan and the four proofs done; starts after TAR-080 |
 | 5 to 9 | Discover, annotations, My Documents, Books, Qt | Arcs only, no tasks |
 
@@ -144,11 +143,13 @@ Accepted limits and work for later, none of which loses data:
   directly, or the end of the session, loses the last second of reading. Two moves of a folder
   in the same instant go one step. A folder was dragged to only by simulated signals, never
   with a real pointer.
-- **Tests.** Broadway falls now and then in `sections::`; the runner repeats the test. Three
+- **Reader, until Stage 4.** A write of the progress that failed is tried again with another
+  position or when the article opens again, not at the close of the app; if the process ends
+  without closing the window, the scroll of the last second is lost.
+- **Tests.** Broadway falls now and then in `sections::`; the runner repeats the test. Two
   tests failed once each on a loaded machine, with no cause found:
-  `the_last_status_event_and_the_last_undo_event_are_the_last_state`,
-  `save::tests::an_address_that_failed…` (120 repetitions passed) and
-  `list … a_click_chooses_the_row_under_the_pointer…`. `make lint` and `make test` together on a
+  `the_last_status_event_and_the_last_undo_event_are_the_last_state` and
+  `save::tests::an_address_that_failed…` (120 repetitions passed). `make lint` and `make test` together on a
   fresh copy may quarrel over `config.rs`: run them again.
 - **Stage 4**, from the proofs: the `reqwest` of the core has no `gzip`; the lines of
   `design/spec/reader.md` to change are listed in `plans/TAR-085.md`; blank pages after a
