@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 02:26-0300\n"
+"POT-Creation-Date: 2026-12-20 03:00-0300\n"
 "PO-Revision-Date: 2026-12-10 22:33-0300\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
@@ -608,17 +608,20 @@ msgid "Create"
 msgstr ""
 
 #: crates/lectern-gtk/src/folders/words.rs:49
+#: crates/lectern-gtk/src/tags/rename.rs:72
 msgid "Rename"
 msgstr ""
 
 #: crates/lectern-gtk/src/folders/words.rs:53
 #: crates/lectern-gtk/src/preferences/accounts/mod.rs:694
 #: crates/lectern-gtk/src/preferences/accounts/mod.rs:710
+#: crates/lectern-gtk/src/tags/rename.rs:72
 msgid "Cancel"
 msgstr ""
 
 #. / The accessible name of the field of the dialogs.
 #: crates/lectern-gtk/src/folders/words.rs:58
+#: crates/lectern-gtk/src/tags/rename.rs:53
 msgid "Name"
 msgstr ""
 
@@ -690,12 +693,12 @@ msgid_plural "{} weeks ago"
 msgstr[0] "Hace {} semana"
 msgstr[1] "Hace {} semanas"
 
-#: crates/lectern-gtk/src/list/finding.rs:204
-#: crates/lectern-gtk/src/list/finding.rs:385
+#: crates/lectern-gtk/src/list/finding.rs:211
+#: crates/lectern-gtk/src/list/finding.rs:392
 msgid "Search Results"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/finding.rs:253
+#: crates/lectern-gtk/src/list/finding.rs:260
 #: crates/lectern-gtk/src/list/mod.rs:614
 #, rust-format
 msgid "{} article"
@@ -703,32 +706,32 @@ msgid_plural "{} articles"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/lectern-gtk/src/list/finding.rs:358
+#: crates/lectern-gtk/src/list/finding.rs:365
 msgid "Try a different search."
 msgstr ""
 
-#: crates/lectern-gtk/src/list/finding.rs:360
+#: crates/lectern-gtk/src/list/finding.rs:367
 msgid "Try a different search, or look in all of To Read from Inbox."
 msgstr ""
 
-#: crates/lectern-gtk/src/list/finding.rs:364
+#: crates/lectern-gtk/src/list/finding.rs:371
 msgid "No Results Found"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/finding.rs:394
+#: crates/lectern-gtk/src/list/finding.rs:401
 msgid "Search To Read"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/finding.rs:396
+#: crates/lectern-gtk/src/list/finding.rs:403
 #, rust-format
 msgid "Search {}"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/finding.rs:635
+#: crates/lectern-gtk/src/list/finding.rs:642
 msgid "No results"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/finding.rs:636
+#: crates/lectern-gtk/src/list/finding.rs:643
 #, rust-format
 msgid "{} result"
 msgid_plural "{} results"
@@ -1325,6 +1328,45 @@ msgid "Last synced {} day ago"
 msgid_plural "Last synced {} days ago"
 msgstr[0] "Hace {} día"
 msgstr[1] "Hace {} días"
+
+#: crates/lectern-gtk/src/tags/chip.rs:57
+#, fuzzy, rust-format
+msgid "Remove tag {}"
+msgstr "Ningún artículo abierto"
+
+#: crates/lectern-gtk/src/tags/chip.rs:58
+msgid "Remove Tag"
+msgstr ""
+
+#: crates/lectern-gtk/src/tags/editor.rs:113
+msgid "No tags yet"
+msgstr ""
+
+#: crates/lectern-gtk/src/tags/editor.rs:118
+#: crates/lectern-gtk/src/tags/editor.rs:120
+msgid "Add a tag"
+msgstr ""
+
+#: crates/lectern-gtk/src/tags/editor.rs:157
+msgid "Recent"
+msgstr ""
+
+#: crates/lectern-gtk/src/tags/editor.rs:275
+#, rust-format
+msgid "Create “{}”"
+msgstr ""
+
+#: crates/lectern-gtk/src/tags/mod.rs:594
+msgid "A tag with that name already exists."
+msgstr ""
+
+#: crates/lectern-gtk/src/tags/mod.rs:597
+msgid "That tag is no longer in your library."
+msgstr ""
+
+#: crates/lectern-gtk/src/tags/rename.rs:71
+msgid "Rename Tag"
+msgstr ""
 
 #: crates/lectern-gtk/src/window/launch.rs:272
 msgid "Lectern Could Not Start"
