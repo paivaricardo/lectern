@@ -7,6 +7,10 @@
 //! A screen edits only its own sheet, `data/resources/css/<screen>.css`,
 //! which already exists, is empty and is already listed in the resources, so
 //! that twelve authors never meet in a file.
+//!
+//! The sheet of the app is `data/resources/style.css`, served as `css/app.css`:
+//! under its own name `AdwApplication` would load it once more when it starts,
+//! after these, and a screen's sheet could not refine it any more.
 
 use anyhow::Context;
 use relm4::gtk::gio;
@@ -16,7 +20,7 @@ const BASE: &str = "/io/github/paivaricardo/Lectern/";
 
 /// The sheets, the app's first: a screen's sheet may refine it.
 pub const SHEETS: &[&str] = &[
-    "style.css",
+    "css/app.css",
     "css/window.css",
     "css/sections.css",
     "css/status.css",
@@ -44,4 +48,37 @@ pub fn css(resources: &gio::Resource) -> anyhow::Result<String> {
         css.push('\n');
     }
     Ok(css)
+}
+
+#[cfg(test)]
+mod tests {
+    use relm4::gtk;
+
+    use super::*;
+    use crate::testing::display::start_application;
+
+    #[gtk::test]
+    fn the_toolkit_finds_no_sheet_to_load_by_itself() {
+        start_application();
+        for sheet in [
+            "style.css",
+            "style-dark.css",
+            "style-hc.css",
+            "style-hc-dark.css",
+        ] {
+            let path = format!("{BASE}{sheet}");
+            assert!(
+                gio::resources_lookup_data(&path, gio::ResourceLookupFlags::NONE).is_err(),
+                "{sheet} would be loaded after the sheets of the screens"
+            );
+        }
+        assert!(
+            gio::resources_lookup_data(
+                &format!("{BASE}css/app.css"),
+                gio::ResourceLookupFlags::NONE
+            )
+            .is_ok(),
+            "the resources are there"
+        );
+    }
 }

@@ -7,8 +7,9 @@ SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
 -->
 <gresources>
   <gresource prefix="/io/github/paivaricardo/Lectern/">
-    <!-- see https://gtk-rs.org/gtk4-rs/git/docs/gtk4/struct.Application.html#automatic-resources -->
-    <file compressed="true">style.css</file>
+    <!-- Not under its own name: AdwApplication loads a "style.css" that it finds
+         here by itself, after the sheets of the screens, which would lose to it -->
+    <file compressed="true" alias="css/app.css">style.css</file>
     <file compressed="true">article_view/native_style.css</file>
     <!-- One sheet for each screen (TAR-064): a screen edits only its own -->
     <file compressed="true">css/window.css</file>
