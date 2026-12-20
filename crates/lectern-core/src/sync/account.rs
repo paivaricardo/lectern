@@ -160,8 +160,9 @@ pub async fn set_sync(library: &Library, on: bool) -> Result<(), SyncError> {
 }
 
 /// The account that the synced data of the library belongs to, connected or
-/// not.
-pub(super) fn account(connection: &Connection) -> Result<Option<UserId>, LibraryError> {
+/// not. The facade compares it with the one its lists were built for, to know
+/// when the articles on the screen are another account's.
+pub fn account(connection: &Connection) -> Result<Option<UserId>, LibraryError> {
     let account = connection
         .query_row(
             "SELECT account_id FROM sync_state WHERE service = 'instapaper'",
@@ -701,6 +702,48 @@ pub(super) fn pause_until(connection: &Connection, until: i64) -> Result<(), Lib
         [until],
     )?;
     Ok(())
+}
+
+/// How far ahead of now a pause may be, in seconds: a day, as the push has it.
+/// A time further ahead is of a clock that was ahead and was corrected.
+const LONGEST_PAUSE: i64 = 24 * 60 * 60;
+
+/// Until when a 429 asked Lectern to leave Instapaper alone, if it still does
+/// at `now`. The 429 of the push, of the pull and of the prefetch write it, so
+/// that a cycle that starts before it is over sends no request to Instapaper at
+/// all: the scheduler asks it before it pulls or asks for a text.
+pub async fn rate_limited_until(
+    library: &Library,
+    now: Timestamp,
+) -> Result<Option<Timestamp>, LibraryError> {
+    library
+        .call(move |connection| {
+            let until = paused_until(connection, now.as_second(), LONGEST_PAUSE)?;
+            Ok(until.and_then(|until| Timestamp::from_second(until).ok()))
+        })
+        .await
+}
+
+/// Leaves Instapaper alone until `until`, because the pull or the prefetch had
+/// a 429 (the push writes its own). It never shortens a pause that stands, and
+/// never goes further than a day from `now`. The account owns it, as with the
+/// push's: connecting, replacing or disconnecting clears it.
+pub async fn rate_limit(
+    library: &Library,
+    until: Timestamp,
+    now: Timestamp,
+) -> Result<(), LibraryError> {
+    library
+        .call(move |connection| {
+            let now = now.as_second();
+            let wanted = until.as_second().min(now.saturating_add(LONGEST_PAUSE));
+            let standing = paused_until(connection, now, LONGEST_PAUSE)?;
+            if wanted > now && standing.is_none_or(|standing| standing < wanted) {
+                pause_until(connection, wanted)?;
+            }
+            Ok(())
+        })
+        .await
 }
 
 /// Makes the next pull a complete one, in the transaction of whatever asks for
@@ -2374,6 +2417,69 @@ mod tests {
         assert_eq!(app.open().await?, Access::NoAccount);
         assert_eq!(app.keyring.stored().await, None);
         assert_eq!(app.status().await?, disconnected_status());
+        Ok(())
+    }
+
+    fn at(second: i64) -> Timestamp {
+        Timestamp::from_second(second).expect("a time")
+    }
+
+    #[tokio::test]
+    async fn a_pause_of_the_pull_is_found_until_it_is_over() -> TestResult {
+        let app = App::connected().await?;
+        let now = at(1_000_000);
+        assert_eq!(rate_limited_until(&app.library, now).await?, None);
+        rate_limit(&app.library, at(1_000_900), now).await?;
+        assert_eq!(
+            rate_limited_until(&app.library, now).await?,
+            Some(at(1_000_900))
+        );
+        assert_eq!(
+            rate_limited_until(&app.library, at(1_000_899)).await?,
+            Some(at(1_000_900))
+        );
+        assert_eq!(rate_limited_until(&app.library, at(1_000_900)).await?, None);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_pause_never_shortens_the_one_that_stands_and_never_passes_a_day() -> TestResult {
+        let app = App::connected().await?;
+        let now = at(1_000_000);
+        rate_limit(&app.library, at(1_003_000), now).await?;
+        rate_limit(&app.library, at(1_001_000), now).await?;
+        assert_eq!(
+            rate_limited_until(&app.library, now).await?,
+            Some(at(1_003_000)),
+            "a shorter one leaves the longer"
+        );
+        rate_limit(&app.library, at(1_005_000), now).await?;
+        assert_eq!(
+            rate_limited_until(&app.library, now).await?,
+            Some(at(1_005_000)),
+            "a longer one takes its place"
+        );
+        // A 429 that asks for a week is a day.
+        let far = at(1_000_000 + 7 * 24 * 3600);
+        rate_limit(&app.library, far, now).await?;
+        assert_eq!(
+            rate_limited_until(&app.library, now).await?,
+            Some(at(1_000_000 + 24 * 3600))
+        );
+        // One that is already over writes nothing.
+        let app = App::connected().await?;
+        rate_limit(&app.library, at(999_000), now).await?;
+        assert_eq!(rate_limited_until(&app.library, at(0)).await?, None);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn disconnecting_clears_the_pause_of_the_pull() -> TestResult {
+        let app = App::connected().await?;
+        let now = at(1_000_000);
+        rate_limit(&app.library, at(1_000_900), now).await?;
+        disconnect(&app.library).await?;
+        assert_eq!(rate_limited_until(&app.library, now).await?, None);
         Ok(())
     }
 

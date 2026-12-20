@@ -53,7 +53,15 @@
 //! the new home. A text of Instapaper is also what is stored when the user
 //! opened the item meanwhile: it is not written over, which keeps a paywalled
 //! preview from replacing a text.
+//!
+//! **What the page says of itself.** An item that lives only in Lectern comes
+//! with an address and, if it was shared or imported, no title and no author:
+//! the page that gives its text gives them too ([`Titles`]), and they are
+//! written in the same transaction as the text, **only where the item has
+//! none**: what the user typed, or what the save found, is never replaced. An
+//! item on Instapaper has what its bookmark has, and is not touched.
 
+use std::fmt;
 use std::sync::Arc;
 
 use jiff::Timestamp;
@@ -63,15 +71,16 @@ use url::Url;
 
 use super::policy::{answered, PARSE_FAILURES};
 use super::{Flags, Parse, ParseStop, Prefetcher};
-use crate::content::extract::extract;
+use crate::content::extract::{extract, Article};
 use crate::content::markdown::from_html;
 use crate::content::metrics::measure;
 use crate::content::ContentError;
 use crate::instapaper::types::{ArticleContent, BookmarkId, ParseRequest, UserId};
 use crate::instapaper::{ApiError, BookmarksApi};
 use crate::library::content::{self, Text};
+use crate::library::items::Details;
 use crate::library::settings::INSTAPAPER_SYNC;
-use crate::library::types::{Content, ContentSource, ItemId, Residence, TextDirection};
+use crate::library::types::{Content, ContentSource, Item, ItemId, Residence, TextDirection};
 use crate::library::{items, LibraryError};
 use crate::sync::account::connected;
 
@@ -84,6 +93,8 @@ pub(super) struct Target {
     pub(super) url: Option<String>,
     /// How many tries failed.
     pub(super) attempts: u32,
+    /// Whether the text it has gives way to the new one.
+    pub(super) replace: bool,
 }
 
 impl From<&content::Unfetched> for Target {
@@ -94,6 +105,7 @@ impl From<&content::Unfetched> for Target {
             remote_id: item.remote_id,
             url: item.url.clone(),
             attempts: item.attempts,
+            replace: false,
         }
     }
 }
@@ -170,10 +182,54 @@ pub(super) enum Failure {
     },
 }
 
+/// The title and the author that a page gave itself.
+#[derive(Clone, Default)]
+pub(super) struct Titles {
+    pub(super) title: Option<String>,
+    pub(super) author: Option<String>,
+}
+
+// What the page said of itself is the user's reading: not in a log.
+impl fmt::Debug for Titles {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Titles").finish_non_exhaustive()
+    }
+}
+
+impl Titles {
+    /// What the extraction found, with nothing that is blank.
+    fn of(article: &Article) -> Self {
+        let said = |text: &Option<String>| {
+            text.as_deref()
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .map(str::to_owned)
+        };
+        Self {
+            title: said(&article.title),
+            author: said(&article.author),
+        }
+    }
+
+    /// The details to write for `item`: only what the page has and the item
+    /// has not, and only for an item that lives in Lectern alone.
+    fn missing_in(self, item: &Item) -> Option<Details> {
+        if item.residence != Residence::Local {
+            return None;
+        }
+        let details = Details {
+            title: self.title.filter(|_| item.title.is_none()),
+            author: self.author.filter(|_| item.author.is_none()),
+            ..Details::default()
+        };
+        (details != Details::default()).then_some(details)
+    }
+}
+
 /// What the work for a text came to, when it did not fail.
 #[derive(Debug)]
 pub(super) enum Obtained {
-    Text(Content),
+    Text(Content, Titles),
     /// There is no text to be had, and `source` is who said so last.
     NoText(ContentSource),
 }
@@ -197,7 +253,7 @@ impl Prefetcher {
         let (url, then, asked) = match route {
             Route::Parse(parse, remote) => {
                 match self.parsed(parse, remote, target, flags).await {
-                    Ok(Some(content)) => return Ok(Obtained::Text(content)),
+                    Ok(Some(content)) => return Ok(Obtained::Text(content, Titles::default())),
                     Ok(None) => {}
                     // A body that is not worth converting is no reason not to
                     // try the page, if there is one.
@@ -212,7 +268,7 @@ impl Prefetcher {
             Route::Page(url, then) => (url, then, false),
         };
         let error = match self.page(url).await {
-            Ok(content) => return Ok(Obtained::Text(content)),
+            Ok((content, titles)) => return Ok(Obtained::Text(content, titles)),
             Err(error) => error,
         };
         let failed = |asked, parse| Failure::Content {
@@ -231,7 +287,7 @@ impl Prefetcher {
             return Err(failed(asked, None));
         }
         match self.parsed(parse, remote, target, flags).await {
-            Ok(Some(content)) => Ok(Obtained::Text(content)),
+            Ok(Some(content)) => Ok(Obtained::Text(content, Titles::default())),
             Ok(None) | Err(Failure::Content { .. }) => Err(failed(true, None)),
             Err(Failure::Api(trouble)) => Err(failed(false, Some(trouble))),
         }
@@ -338,21 +394,24 @@ impl Prefetcher {
     /// future's, as `extract` cannot be stopped nor take a turn into its
     /// thread: dropped during it, the future gives the turn back before the
     /// extraction ends.
-    pub(super) async fn page(&self, url: &str) -> Result<Content, ContentError> {
+    pub(super) async fn page(&self, url: &str) -> Result<(Content, Titles), ContentError> {
         let page = self.fetcher.fetch(url).await?;
         let permit = Arc::clone(&self.heavy)
             .acquire_owned()
             .await
             .map_err(closed)?;
         let article = extract(page).await?;
+        let titles = Titles::of(&article);
         let said = Said {
             source: ContentSource::Local,
             words: None,
             paywalled: false,
             direction: None,
         };
-        self.convert(article.html, Some(article.base), said, permit)
-            .await
+        let content = self
+            .convert(article.html, Some(article.base), said, permit)
+            .await?;
+        Ok((content, titles))
     }
 
     /// The HTML as a text of the library, on a thread for blocking work. The
@@ -426,7 +485,9 @@ pub(super) enum Check {
 pub(super) enum Act {
     /// Nothing: only the check.
     Look,
-    Store(Content),
+    /// The text, and what the page called itself, which an item of Lectern
+    /// that has no title or no author takes.
+    Store(Content, Titles),
     Mark(ContentSource, Timestamp),
     Postpone(Timestamp),
 }
@@ -451,6 +512,9 @@ pub(super) fn check(
             return Ok(Check::AccountOff);
         }
     }
+    if target.replace {
+        return Ok(Check::Go);
+    }
     Ok(match content::get(connection, target.id)? {
         Text::Ready(_) => Check::Had,
         Text::NotFetched | Text::Unavailable => Check::Go,
@@ -474,7 +538,13 @@ impl Prefetcher {
                 if checked == Check::Go {
                     match act {
                         Act::Look => {}
-                        Act::Store(content) => content::store(&transaction, target.id, &content)?,
+                        Act::Store(content, titles) => {
+                            content::store(&transaction, target.id, &content)?;
+                            let item = items::get(&transaction, target.id)?;
+                            if let Some(details) = titles.missing_in(&item) {
+                                items::set_details(&transaction, target.id, &details)?;
+                            }
+                        }
                         Act::Mark(source, at) => {
                             content::mark_unavailable(&transaction, target.id, source, at)?;
                         }

@@ -55,7 +55,7 @@ use jiff::SignedDuration;
 use url::Url;
 
 use super::policy::{decide_image, does_not_answer, kind, Decision};
-use super::{later, Flags, Prefetcher};
+use super::{later, Arrival, Flags, Prefetcher};
 use crate::content::ContentError;
 use crate::library::images::{self, Unfetched};
 use crate::library::LibraryError;
@@ -105,6 +105,9 @@ impl Prefetcher {
             return flags.stop_images(&error);
         }
         let mut wait: Option<SignedDuration> = None;
+        // Whether an image of the item was not in the cache and is now: only
+        // that is news for whoever shows the item.
+        let mut came = false;
         // The hosts that did not answer: asking each of their images would
         // hold the cycle, one timeout after the other.
         let mut silent = HashSet::new();
@@ -116,8 +119,9 @@ impl Prefetcher {
             if host.as_ref().is_some_and(|host| silent.contains(host)) {
                 continue;
             }
+            let there = flags.listens() && self.here(address).await;
             match self.cache.download(address).await {
-                Ok(_) => {}
+                Ok(_) => came |= !there && flags.listens(),
                 Err(ContentError::Io(kind)) => {
                     return flags.stop_images(&SyncError::Content(ContentError::Io(kind)));
                 }
@@ -132,7 +136,18 @@ impl Prefetcher {
                 }
             }
         }
-        self.pictures_told(item, wait).await
+        let id = item.id;
+        let end = self.pictures_told(item, wait).await;
+        if came && matches!(end, End::Done | End::Postponed) {
+            flags.arrive(id, Arrival::Images);
+        }
+        end
+    }
+
+    /// Whether the image at `address` is in the cache already. Never goes to
+    /// the network; a file that cannot be read is not there.
+    async fn here(&self, address: &str) -> bool {
+        matches!(self.cache.find(address).await, Ok(Some(_)))
     }
 
     /// Tells the library how it went for `item`: nothing is left to try, or

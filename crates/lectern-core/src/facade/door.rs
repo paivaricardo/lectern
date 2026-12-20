@@ -11,10 +11,6 @@
 //! (it builds the real parts, which a trait cannot name): it is
 //! `AppCore::open`.
 //!
-//! A method that part B has not written yet answers
-//! [`FacadeError::Unwritten`](super::FacadeError::Unwritten); the signature
-//! and what it promises are final.
-//!
 //! # What every method promises
 //!
 //! - **It does not wait.** It returns a [`Task`] or an [`Attempt`] whose work

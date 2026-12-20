@@ -157,6 +157,21 @@ const UPDATED_VALUES: &str = "
     CASE WHEN items.progress_at >= excluded.progress_at THEN items.progress_at
          ELSE COALESCE(excluded.progress_at, items.progress_at) END";
 
+/// What was seen of an item that a pull updates (it is no column of
+/// [`UPDATED`]: Instapaper knows only the place). The schema's triggers take
+/// it as far as the new place when that is further on. This is the other
+/// way: an article that was finished (a place of 1) and that a newer, lower
+/// place says was begun again, elsewhere, is no longer finished, and what
+/// was seen goes down to the place. Every other change of the place leaves
+/// it where it is.
+const SEEN_AFTER_PULL: &str = "
+    CASE WHEN items.progress >= 1.0
+              AND (CASE WHEN items.progress_at >= excluded.progress_at THEN items.progress
+                        ELSE COALESCE(excluded.progress, items.progress) END) < 1.0
+         THEN CASE WHEN items.progress_at >= excluded.progress_at THEN items.progress
+                   ELSE COALESCE(excluded.progress, items.progress) END
+         ELSE items.seen END";
+
 /// Stores `item`: inserts it, or updates the item that has its `remote_id`.
 /// An item without a remote id is always inserted.
 ///
@@ -186,7 +201,8 @@ pub fn upsert(connection: &Connection, item: &NewItem) -> Result<(ItemId, Upsert
                  published_at
              )
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
-             ON CONFLICT (remote_id) DO UPDATE SET ({UPDATED}) = ({UPDATED_VALUES})
+             ON CONFLICT (remote_id) DO UPDATE SET ({UPDATED}) = ({UPDATED_VALUES}),
+                 seen = {SEEN_AFTER_PULL}
              WHERE ({UPDATED}) IS NOT ({UPDATED_VALUES})"
         ))?
         .execute(params![
@@ -456,13 +472,21 @@ pub fn set_liked(connection: &Connection, id: ItemId, liked: bool) -> Result<(),
 /// This is the reader's own position, so it replaces the stored one whatever
 /// its time; a position that comes from Instapaper goes through [`upsert`],
 /// where the newer one wins.
+///
+/// What was seen goes as far as the place when that is further on (the
+/// schema's triggers), and stays when the place goes back, but for an article
+/// that was finished: a place below 1 on one that was at 1 says it is begun
+/// again, and what was seen goes down to the place. [`set_seen`] follows, with
+/// what the reader really saw.
 pub fn set_progress(
     connection: &Connection,
     id: ItemId,
     progress: Progress,
 ) -> Result<(), LibraryError> {
     found(connection.execute(
-        "UPDATE items SET progress = ?2, progress_at = ?3 WHERE id = ?1",
+        "UPDATE items SET progress = ?2, progress_at = ?3,
+             seen = CASE WHEN progress >= 1.0 AND ?2 < 1.0 THEN ?2 ELSE seen END
+         WHERE id = ?1",
         params![id, progress.percentage, Instant(progress.timestamp)],
     )?)
 }
@@ -744,9 +768,18 @@ pub fn merge(
                              ELSE COALESCE(duplicate.progress, items.progress) END,
              progress_at = CASE WHEN items.progress_at >= duplicate.progress_at THEN items.progress_at
                                 ELSE COALESCE(duplicate.progress_at, items.progress_at) END,
-             seen = CASE WHEN items.seen IS NULL THEN duplicate.seen
-                         WHEN duplicate.seen IS NULL THEN items.seen
-                         ELSE MAX(items.seen, duplicate.seen) END
+             seen = CASE
+                 -- A finished place that a newer, lower one replaces: the
+                 -- article is begun again, and what was seen is what the
+                 -- newer place had seen, not the end of the older.
+                 WHEN (items.progress >= 1.0 OR duplicate.progress >= 1.0)
+                      AND (CASE WHEN items.progress_at >= duplicate.progress_at THEN items.progress
+                                ELSE COALESCE(duplicate.progress, items.progress) END) < 1.0
+                 THEN CASE WHEN items.progress_at >= duplicate.progress_at THEN items.seen
+                           ELSE duplicate.seen END
+                 WHEN items.seen IS NULL THEN duplicate.seen
+                 WHEN duplicate.seen IS NULL THEN items.seen
+                 ELSE MAX(items.seen, duplicate.seen) END
          FROM items AS duplicate
          WHERE duplicate.id = ?1 AND items.id = ?2",
         [duplicate, kept],
@@ -1856,6 +1889,59 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
     }
 
     #[test]
+    fn a_finished_article_begun_again_elsewhere_is_no_longer_finished() -> TestResult {
+        let connection = library()?;
+        let new = |place| NewItem {
+            progress: place,
+            ..bookmark(500)
+        };
+        let id = store(&connection, &new(progress(1.0, 100)))?;
+        assert_eq!(get(&connection, id)?.seen, Some(1.0));
+        // An older place, or one of the same second, is not newer: it stays
+        // finished.
+        for second in [99, 100] {
+            upsert(&connection, &new(progress(0.05, second)))?;
+            let item = get(&connection, id)?;
+            assert_eq!(item.progress, progress(1.0, 100), "second {second}");
+            assert_eq!(item.seen, Some(1.0), "second {second}");
+        }
+        // A newer one that is not lower, or that says nothing, does not
+        // begin it again.
+        upsert(&connection, &new(None))?;
+        assert_eq!(get(&connection, id)?.seen, Some(1.0));
+        // A newer, lower one does.
+        upsert(&connection, &new(progress(0.05, 101)))?;
+        let item = get(&connection, id)?;
+        assert_eq!(item.progress, progress(0.05, 101));
+        assert_eq!(item.seen, Some(0.05));
+        // And it is the rule of a place that goes back only for the finished:
+        // from 0.5 to 0.3 what was seen stays.
+        upsert(&connection, &new(progress(0.5, 102)))?;
+        upsert(&connection, &new(progress(0.3, 103)))?;
+        assert_eq!(get(&connection, id)?.seen, Some(0.5));
+        Ok(())
+    }
+
+    #[test]
+    fn a_finished_article_that_the_reader_begins_again_is_no_longer_finished() -> TestResult {
+        let connection = library()?;
+        let id = store(&connection, &bookmark(500))?;
+        let read = |percentage, second| Progress {
+            percentage,
+            timestamp: at(second),
+        };
+        set_progress(&connection, id, read(1.0, 10))?;
+        assert_eq!(get(&connection, id)?.seen, Some(1.0));
+        set_progress(&connection, id, read(0.0, 11))?;
+        assert_eq!(get(&connection, id)?.seen, Some(0.0));
+        // Not finished: what was seen stays when the place goes back.
+        set_progress(&connection, id, read(0.8, 12))?;
+        set_progress(&connection, id, read(0.2, 13))?;
+        assert_eq!(get(&connection, id)?.seen, Some(0.8));
+        Ok(())
+    }
+
+    #[test]
     fn what_was_seen_goes_back_with_the_reader_but_never_behind_the_place() -> TestResult {
         let connection = library()?;
         let id = store(
@@ -2555,6 +2641,26 @@ SEARCH item_tags USING COVERING INDEX item_tags_by_tag (tag_id=?)";
                 progress(0.5, 10),
                 progress(0.2, 11),
                 Some(0.5),
+            ),
+            // The finished place is the older: the article was begun again.
+            (
+                progress(1.0, 10),
+                progress(0.2, 11),
+                progress(0.2, 11),
+                Some(0.2),
+            ),
+            (
+                progress(0.2, 11),
+                progress(1.0, 10),
+                progress(0.2, 11),
+                Some(0.2),
+            ),
+            // The finished place is the newer: it stays finished.
+            (
+                progress(1.0, 11),
+                progress(0.2, 10),
+                progress(1.0, 11),
+                Some(1.0),
             ),
             (None, progress(0.5, 10), progress(0.5, 10), Some(0.5)),
             (progress(0.2, 9), None, progress(0.2, 9), Some(0.2)),

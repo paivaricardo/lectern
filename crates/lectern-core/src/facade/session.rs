@@ -50,6 +50,14 @@ impl<A> Clone for Client<A> {
     }
 }
 
+/// The account that the articles belong to, as the core last looked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Owner {
+    NotLooked,
+    /// `None`: a library with no articles of an account.
+    Of(Option<UserId>),
+}
+
 /// The client, the token's state and the network. Whether the core is closing
 /// is [`Life`](super::locks::Life)'s.
 pub struct Session<A> {
@@ -57,6 +65,9 @@ pub struct Session<A> {
     token: Token,
     network: Network,
     generation: u64,
+    /// The account whose articles the lists, the list of Undo and the cache
+    /// of images were built for.
+    owner: Owner,
 }
 
 impl<A> Default for Session<A> {
@@ -66,6 +77,7 @@ impl<A> Default for Session<A> {
             token: Token::Checking,
             network: Network::Online,
             generation: 0,
+            owner: Owner::NotLooked,
         }
     }
 }
@@ -132,6 +144,17 @@ impl<A> Session<A> {
         }
     }
 
+    /// Says which account the synced articles of the library belong to now,
+    /// and whether that is **another** than the one the core had last looked
+    /// at, whose articles are on the screens. The first look is no change, and
+    /// neither is the first account that a library without one gets: there is
+    /// nothing of an old account to take away.
+    pub fn set_owner(&mut self, owner: Option<UserId>) -> bool {
+        let changed = matches!(self.owner, Owner::Of(Some(before)) if Some(before) != owner);
+        self.owner = Owner::Of(owner);
+        changed
+    }
+
     /// The token could not be read from the keyring.
     pub fn unreadable(&mut self, error: crate::secrets::SecretError) {
         self.token = Token::Unreadable(error);
@@ -190,6 +213,20 @@ mod tests {
         assert_eq!(session.token(), Token::Refused);
         session.unreadable(SecretError::Locked);
         assert_eq!(session.token(), Token::Unreadable(SecretError::Locked));
+    }
+
+    #[test]
+    fn another_owner_of_the_articles_is_a_change_and_the_first_look_is_not() {
+        let mut session = Session::<u8>::new();
+        assert!(!session.set_owner(Some(UserId(1))), "the first look");
+        assert!(!session.set_owner(Some(UserId(1))));
+        assert!(session.set_owner(Some(UserId(2))));
+        assert!(!session.set_owner(Some(UserId(2))));
+        // The first account of a library that had none takes nothing away.
+        let mut fresh = Session::<u8>::new();
+        assert!(!fresh.set_owner(None));
+        assert!(!fresh.set_owner(Some(UserId(5))));
+        assert!(fresh.set_owner(Some(UserId(6))));
     }
 
     #[test]

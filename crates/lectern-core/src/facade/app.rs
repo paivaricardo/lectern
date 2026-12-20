@@ -322,7 +322,7 @@ where
                 heavy: Mutex::new(None),
             }),
         };
-        lifecycle::start(&core);
+        lifecycle::start(&core).await;
         Ok(core)
     }
 }
@@ -387,17 +387,6 @@ impl<C: ApiConnector, S> Core<C, S> {
                 Ok(library.call(move |connection| read(connection)).await?)
             }),
             Err(error) => Attempt::ready(Err(error)),
-        }
-    }
-
-    /// The answer of a method that part B has not written: `Unwritten`, or
-    /// `Closed` when the core is closing, which beats it.
-    pub(super) fn unwritten<T, A>(&self, args: A) -> Result<T, FacadeError> {
-        drop(args);
-        if self.inner.life.is_closing() {
-            Err(FacadeError::Closed)
-        } else {
-            Err(FacadeError::Unwritten)
         }
     }
 
@@ -498,9 +487,9 @@ mod tests {
     use tokio::time::timeout;
 
     use super::*;
-    use crate::facade::events::{Event, Events};
+    use crate::facade::events::{Event, Events, SyncEvent};
     use crate::facade::input::Address;
-    use crate::facade::state::{Standing, Token};
+    use crate::facade::state::{Problem, Standing, Token};
     use crate::instapaper::fake::{FakeConnector, FakeInstapaper};
     use crate::library::items;
     use crate::library::settings::{SyncInterval, SYNC_INTERVAL};
@@ -517,7 +506,10 @@ mod tests {
         Arc::new(|| Timestamp::from_second(1_000_000).expect("a time"))
     }
 
-    /// A core with a library in memory and a fake Instapaper nobody calls.
+    /// A core with a library in memory and a fake Instapaper nobody calls. It
+    /// is offline, so that the engine, which starts with it, makes no cycle
+    /// and no event of its own: the tests of the engine say when the network
+    /// is there.
     async fn core() -> (TestCore, FakeInstapaper) {
         let fake = FakeInstapaper::new();
         let core = TestCore::open_with(
@@ -526,7 +518,7 @@ mod tests {
             fake.connector(),
             MemorySecretStore::default(),
             clock(),
-            Network::Online,
+            Network::Offline,
         )
         .await
         .expect("a core");
@@ -537,7 +529,13 @@ mod tests {
     async fn a_new_core_has_no_account_and_nothing_running() {
         let (core, fake) = core().await;
         let status = core.status();
-        assert_eq!(status, Status::nothing());
+        assert_eq!(
+            status,
+            Status {
+                network: Network::Offline,
+                ..Status::nothing()
+            }
+        );
         assert_eq!(status.standing(), Standing::NoAccount);
         assert_eq!(core.last_undo(), None);
         assert_eq!(fake.calls().len(), 0, "opening never calls Instapaper");
@@ -663,6 +661,56 @@ mod tests {
         assert_eq!(tags[0].tag.name, "rust");
         let none = core.tags("go".to_owned(), 5).await.expect("the tags");
         assert!(none.is_empty());
+    }
+
+    fn at(second: i64) -> Timestamp {
+        Timestamp::from_second(second).expect("a time")
+    }
+
+    /// A bookmark of Instapaper with its place at `percentage`, as of `second`.
+    fn saved(percentage: f64, second: i64) -> items::NewItem {
+        let mut new = items::NewItem::new(Origin::Instapaper, Residence::Instapaper, at(5));
+        new.remote_id = Some(crate::instapaper::types::BookmarkId(41));
+        new.url = Some("https://example.org/a".to_owned());
+        new.progress = Some(crate::library::types::Progress {
+            percentage,
+            timestamp: at(second),
+        });
+        new
+    }
+
+    #[tokio::test]
+    async fn an_article_finished_here_and_begun_again_elsewhere_is_no_longer_finished_in_the_list()
+    {
+        use crate::facade::row::Reading;
+        let (core, _fake) = core().await;
+        let library = core.library().expect("a library");
+        let id = library
+            .call(|connection| Ok(items::upsert(connection, &saved(1.0, 100))?.0))
+            .await
+            .expect("an article");
+        // The phone begins it again, later: the pull brings the newer place.
+        library
+            .call(|connection| items::upsert(connection, &saved(0.05, 200)).map(|_| ()))
+            .await
+            .expect("the pull");
+        // What the row of the list shows is read from the item as it is now
+        // (the list itself is the library side's).
+        let item = library
+            .call(move |connection| items::get(connection, id))
+            .await
+            .expect("the article");
+        let row = crate::facade::row::Row {
+            item,
+            tags: vec![],
+            text: crate::facade::row::TextState::NotDownloaded,
+            folder: None,
+        };
+        assert!(
+            matches!(row.reading(), Reading::Started { progress, .. } if progress < 0.1),
+            "{:?}",
+            row.reading()
+        );
     }
 
     #[tokio::test]
@@ -795,6 +843,7 @@ mod tests {
             Step::Like {
                 item: ItemId(item),
                 before: false,
+                trace: None,
             },
         )
     }
@@ -909,6 +958,7 @@ mod tests {
                             Step::Like {
                                 item: ItemId(1),
                                 before: false,
+                                trace: None,
                             },
                         );
                     });
@@ -937,10 +987,11 @@ mod tests {
         let (core, _fake) = core().await;
         let mut events = core.subscribe();
         assert_eq!(events.next().await, Some(Event::Reload));
-        assert!(core.update_status(|status| status.waiting = 3));
-        assert!(!core.update_status(|status| status.waiting = 3));
+        // Not `waiting`: the startup task reads that from the library.
+        assert!(core.update_status(|status| status.problem = Some(Problem::Offline)));
+        assert!(!core.update_status(|status| status.problem = Some(Problem::Offline)));
         assert_eq!(drained(&mut events).await.len(), 1);
-        assert_eq!(core.status().waiting, 3);
+        assert_eq!(core.status().problem, Some(Problem::Offline));
     }
 
     #[tokio::test]
@@ -948,6 +999,17 @@ mod tests {
         let (core, _fake) = core().await;
         let mut events = core.subscribe();
         assert_eq!(events.next().await, Some(Event::Reload));
+        // Coming back starts a cycle, which says how it went; wait for its end.
+        core.set_network(Network::Online);
+        loop {
+            let event = timeout(Duration::from_secs(10), events.next())
+                .await
+                .expect("an event");
+            if matches!(event, Some(Event::Sync(SyncEvent::Ended(_)))) {
+                break;
+            }
+        }
+        drained(&mut events).await;
         core.set_network(Network::Offline);
         core.set_network(Network::Offline);
         assert_eq!(core.status().network, Network::Offline);
@@ -957,11 +1019,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_closing_core_answers_closed_to_what_is_not_written_and_to_the_library() {
+    async fn a_closing_core_answers_closed_to_what_is_not_there_and_to_the_library() {
         let (core, _fake) = core().await;
         assert_eq!(
             core.set_liked(ItemId(1), true).await,
-            Err(FacadeError::Unwritten)
+            Err(FacadeError::Library(LibraryError::NotFound))
         );
         core.inner.life.begin_closing();
         assert_eq!(

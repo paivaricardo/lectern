@@ -120,9 +120,11 @@ use crate::library::{folders, tags, LibraryError};
 mod behavior;
 mod push;
 mod queue;
+mod trace;
 mod undo;
 
 pub use self::push::{after_pull, push, Notice, Pushed, Refusal, Stopped};
+pub use self::trace::{left, save_may_carry, trace, traced, untrace, Thing, Trace};
 pub use self::undo::{
     delete, delete_folder, undo_delete, undo_delete_folder, undo_save, Deleted, DeletedFolder,
     Restored, RestoredFolder, Unsave, Unsaved,

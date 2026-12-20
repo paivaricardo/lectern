@@ -28,13 +28,11 @@
 //!
 //! # What is written
 //!
-//! The contract is final: every public type, and every command and query as a
-//! method of [`door::Door`]. The queries that only read the library, the
-//! events, the order, the sync state and the locks are written and tested. The
-//! rest (part B of TAR-060) answers [`FacadeError::Unwritten`] until its file
-//! is written: [`lifecycle`] and the engine (`scheduler`, `accounts`,
-//! `session`) by one executor, the library's commands (`saving`, `items`,
-//! `tags_folders`, `undoing`, `reading`) by another, with no file in common.
+//! The contract is final and written: every public type, and every command and
+//! query as a method of [`door::Door`]. [`lifecycle`] and the engine
+//! (`scheduler`, `accounts`, `session`) are one half, the library's commands
+//! (`saving`, `items`, `tags_folders`, `undoing`, `reading`) the other, with no
+//! file in common.
 
 pub mod account;
 pub mod answer;
@@ -71,6 +69,16 @@ mod saving;
 mod scheduler;
 mod tags_folders;
 mod undoing;
+#[cfg(test)]
+mod undoing_phone;
+
+/// What the tests of the outbox use of the facade: the steps that the commands
+/// leave for the undo, and the undo of a step.
+#[cfg(test)]
+pub(crate) mod steps {
+    pub(crate) use super::items::{queue_like, queue_move, queue_tag, queue_untag};
+    pub(crate) use super::undoing::undo_outcome;
+}
 
 use std::io;
 
@@ -120,10 +128,6 @@ pub enum FacadeError {
     /// was running did not finish. Also what a work that panicked answers.
     #[error("the core is closed")]
     Closed,
-    /// The command is part of the contract and its body is not written yet.
-    /// Temporary: part B of TAR-060 deletes it with the last stub.
-    #[error("not written yet")]
-    Unwritten,
     #[error(transparent)]
     Library(#[from] LibraryError),
     #[error(transparent)]

@@ -208,11 +208,13 @@ pub enum SaveTo {
 /// A plain text or Markdown file, ready to be sent to Instapaper and read
 /// here.
 ///
-/// Its text is what the file says in UTF-8, with a byte that is not valid
-/// UTF-8 and the NUL character each turned into U+FFFD, before the text
-/// becomes Markdown: SQLite and the parser of Markdown both take a NUL for
-/// the end of the text. What is sent to Instapaper is that same text, so the
-/// two ends hold the same article.
+/// Its text is what the file says, as UTF-8; a file that is not valid UTF-8 is
+/// read as Windows-1252, the encoding that most such files are in (Latin-1
+/// with its extra letters and quotes), so that its accents are kept. The NUL
+/// character is turned into U+FFFD before the text becomes Markdown: SQLite
+/// and the parser of Markdown both take a NUL for the end of the text. What is
+/// sent to Instapaper is that same text, so the two ends hold the same
+/// article.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Document {
     name: String,
@@ -247,7 +249,7 @@ impl Document {
         }
         Ok(Self {
             name: name.to_owned(),
-            text: String::from_utf8_lossy(bytes).replace('\0', "\u{FFFD}"),
+            text: decoded(bytes).replace('\0', "\u{FFFD}"),
         })
     }
 
@@ -259,6 +261,18 @@ impl Document {
     /// The text of the file, as it is read and as it is sent.
     pub fn text(&self) -> &str {
         &self.text
+    }
+}
+
+/// The text of a file: UTF-8 if it is, Windows-1252 if it is not (no byte is
+/// refused by that one).
+fn decoded(bytes: &[u8]) -> String {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => text.to_owned(),
+        Err(_) => encoding_rs::WINDOWS_1252
+            .decode_without_bom_handling(bytes)
+            .0
+            .into_owned(),
     }
 }
 
@@ -472,11 +486,27 @@ mod tests {
     }
 
     #[test]
-    fn a_nul_and_a_broken_byte_become_the_replacement_character() {
-        let document = Document::new("notes.md", b"a\0b \xFF c").expect("a document");
-        assert_eq!(document.text(), "a\u{FFFD}b \u{FFFD} c");
+    fn a_nul_becomes_the_replacement_character() {
+        let document = Document::new("notes.md", b"a\0b c").expect("a document");
+        assert_eq!(document.text(), "a\u{FFFD}b c");
         assert_eq!(document.name(), "notes.md");
         assert!(!format!("{document:?}").contains("notes"));
+    }
+
+    #[test]
+    fn a_text_that_is_not_utf8_is_read_as_windows_1252_and_one_that_is_stays() {
+        let latin = Document::new("a.txt", b"cora\xe7\xe3o e a\xe7\xfacar \x80 \x93q\x94")
+            .expect("a document");
+        assert_eq!(
+            latin.text(),
+            "cora\u{e7}\u{e3}o e a\u{e7}\u{fa}car \u{20ac} \u{201c}q\u{201d}"
+        );
+        let utf8 =
+            Document::new("a.txt", "cora\u{e7}\u{e3}o \u{20ac}".as_bytes()).expect("a document");
+        assert_eq!(utf8.text(), "cora\u{e7}\u{e3}o \u{20ac}");
+        // A byte that Windows-1252 has no letter for is still a character.
+        let hole = Document::new("a.txt", b"a\x81b").expect("a document");
+        assert_eq!(hole.text(), "a\u{81}b");
     }
 
     #[test]

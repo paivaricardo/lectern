@@ -40,13 +40,16 @@
 //!
 //! # Sent, with no answer known
 //!
-//! A save, an upload, a creation and a delete are marked (`sent_at`) before
-//! they leave, so that a push cut short at any point, or an answer that never
-//! came, is told from a request that never left. The next push looks before it
-//! sends one again: for the bookmark that a whole pull brought, or for the name
-//! in the list of the folders or of the tags. A delete goes again as it is,
-//! since a bookmark that is gone is a 400. The other requests say how a thing
-//! is to be, so sending one twice does no harm, and they have no mark.
+//! A save, an upload, a creation, a delete, a move, a like and the tags are
+//! marked (`sent_at`) before they leave, so that a push cut short at any point,
+//! or an answer that never came, is told from a request that never left. The
+//! next push looks before it sends a save, an upload or a creation again: for
+//! the bookmark that a whole pull brought, or for the name in the list of the
+//! folders or of the tags. A delete goes again as it is,
+//! since a bookmark that is gone is a 400. A move, a like and the tags say how a
+//! thing is to be, so they go again as they are too: their mark is for the undo,
+//! which takes a row out of the queue only if it surely never left
+//! ([`untrace`](super::untrace)). The others have no mark.
 //!
 //! # The failures
 //!
@@ -294,6 +297,9 @@ impl Request {
                 | Self::CreateFolder(_)
                 | Self::Delete(_)
                 | Self::DeleteFolder(_)
+                | Self::Move(..)
+                | Self::Like(..)
+                | Self::Tags(..)
         )
     }
 }
@@ -310,6 +316,8 @@ struct Sending {
     named: Vec<(TagId, String)>,
     /// What `sent_at` was before it.
     sent_at: Option<i64>,
+    /// The same for the covered rows that were marked with it.
+    marks: Vec<(RowId, Option<i64>)>,
 }
 
 impl Sending {
@@ -320,6 +328,7 @@ impl Sending {
             covered: Vec::new(),
             named: Vec::new(),
             sent_at: row.sent_at,
+            marks: Vec::new(),
         }
     }
 
@@ -404,7 +413,7 @@ where
         match turn.next {
             Next::Send(sending) => {
                 let answer = sending.request.send(api).await;
-                answered = Some((sending, answer));
+                answered = Some((*sending, answer));
             }
             Next::End(pushed) => return Ok(pushed),
         }
@@ -418,7 +427,7 @@ struct Turn {
 }
 
 enum Next {
-    Send(Sending),
+    Send(Box<Sending>),
     End(Pushed),
 }
 
@@ -482,11 +491,19 @@ fn turn(
         Then::GoOn | Then::Again => (next(&mut transaction, &mut pass, now, &mut notices)?, None),
     };
     let next = match sending {
-        Some(sending) => {
+        Some(mut sending) => {
             if sending.request.is_marked() {
                 queue::set_sent(&transaction, sending.row, Some(now.as_second()))?;
             }
-            Next::Send(sending)
+            if matches!(sending.request, Request::Tags(..)) {
+                for id in sending.covered.clone() {
+                    if let Some(row) = queue::get(&transaction, id)? {
+                        sending.marks.push((id, row.sent_at));
+                        queue::set_sent(&transaction, id, Some(now.as_second()))?;
+                    }
+                }
+            }
+            Next::Send(Box::new(sending))
         }
         None => Next::End(report(&transaction, &pass, stopped, now)?),
     };

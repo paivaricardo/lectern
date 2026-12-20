@@ -27,7 +27,7 @@ use std::time::Duration;
 use super::input::Destination;
 use super::row::Placed;
 use crate::library::types::{FolderId, ItemId, TagId};
-use crate::sync::outbox::{Deleted, DeletedFolder, Unsave};
+use crate::sync::outbox::{Deleted, DeletedFolder, Trace, Unsave};
 
 /// How long an undo is kept at hand in the queue of changes before it may go
 /// to Instapaper. A courtesy of the queue, not a limit of Undo: after it, a
@@ -74,12 +74,24 @@ pub enum UndoOutcome {
     /// Put back, but only in Lectern: Instapaper has no more of it, or the
     /// account is another one.
     OnlyHere,
+    /// The article is back, with the id it had, its tags and its text, but
+    /// Instapaper has a new bookmark of it: the delete had reached it, so the
+    /// article was saved there again. The new bookmark has none of the
+    /// highlights of the old one, and is at the top of the list, as the API
+    /// takes no date. The screen can say so.
+    SavedAgain,
     /// A save was not undone: the article may have been on Instapaper before
     /// it, and it stays.
     Kept,
     /// What the entry was about is gone, and so is the undo. The entry is
     /// out of the list all the same.
     Gone,
+    /// The article is not as the command left it: it was changed since, here
+    /// or on another device (it was moved again, liked or unliked, its tag
+    /// taken off or put on). The undo would take that change away with the
+    /// command, so nothing changes, and the article stays as it is now. It is
+    /// given, with its place. The entry is out of the list.
+    ChangedSince,
 }
 
 /// What `undo` and `undo_last` answer.
@@ -100,20 +112,37 @@ pub struct Undone {
 ///
 /// Its `Debug` leaves out what is in it: a deleted article is the user's.
 pub enum Step {
-    /// `outbox::undo_save`.
-    Unsave(Unsave),
+    /// `outbox::undo_save`, for the article that the save made: if the undo
+    /// takes it away, it is the one that the screens are told has left.
+    Unsave {
+        item: ItemId,
+        unsave: Unsave,
+    },
     /// Put the article back in the place it was, by `outbox::put_back`.
+    ///
+    /// Each of the four steps that follow has the `trace` of what its command
+    /// did to the queue: with it the undo takes the command's row out if it
+    /// never left, and asks for the opposite only if it did. `None` queues the
+    /// opposite always.
     Move {
         item: ItemId,
+        /// Where the command put the article.
+        to: Destination,
         before: crate::library::items::Place,
+        trace: Option<Trace>,
     },
     Like {
         item: ItemId,
         before: bool,
+        trace: Option<Trace>,
     },
+    /// `created` is true when the command made the tag, as no tag had that
+    /// name: the undo then takes the tag away too, if nothing else uses it.
     AddedTag {
         item: ItemId,
         tag: TagId,
+        created: bool,
+        trace: Option<Trace>,
     },
     /// The tag leaves with its name: a pull may take the tag away from the
     /// library before the undo, and the undo then makes it again.
@@ -121,6 +150,7 @@ pub enum Step {
         item: ItemId,
         tag: TagId,
         name: String,
+        trace: Option<Trace>,
     },
     /// `outbox::undo_delete`, and the choice to keep the article in Lectern
     /// that the deleted article had (`items.stays_local`), which a restored
@@ -149,7 +179,7 @@ pub enum Step {
 impl fmt::Debug for Step {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
-            Self::Unsave(_) => "Unsave",
+            Self::Unsave { .. } => "Unsave",
             Self::Move { .. } => "Move",
             Self::Like { .. } => "Like",
             Self::AddedTag { .. } => "AddedTag",
@@ -298,6 +328,7 @@ mod tests {
             Step::Like {
                 item: ItemId(item),
                 before: false,
+                trace: None,
             },
         )
     }
@@ -414,6 +445,7 @@ mod tests {
             item: ItemId(1),
             tag: TagId(2),
             name: "Private plans".to_owned(),
+            trace: None,
         };
         let shown = format!("{step:?}");
         assert!(shown.contains("RemovedTag"));

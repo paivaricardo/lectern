@@ -37,7 +37,7 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 
 use rusqlite::{ffi, Connection};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 
 use super::{schema, LibraryError};
 
@@ -64,6 +64,22 @@ pub struct Library {
     jobs: mpsc::Sender<Job>,
     #[expect(dead_code, reason = "held for its drop, which waits for the thread")]
     thread: Arc<Thread>,
+    /// Told when the thread has closed the connection.
+    ended: watch::Receiver<bool>,
+}
+
+/// The end of the database's thread, to wait for: see [`Library::ended`]. It
+/// does not keep the library open.
+#[derive(Debug, Clone)]
+pub struct Ended(watch::Receiver<bool>);
+
+impl Ended {
+    /// Waits until the last clone of the library is gone and the connection is
+    /// closed, so that the file is free. Also ends if the thread is gone
+    /// without saying so.
+    pub async fn wait(mut self) {
+        let _ = self.0.wait_for(|ended| *ended).await;
+    }
 }
 
 impl Library {
@@ -143,6 +159,14 @@ impl Library {
         answered.await.map_err(|_| LibraryError::Closed)?
     }
 
+    /// The end of the database's thread, which comes when the last clone of
+    /// the library is dropped: wait for it **after** dropping the clones one
+    /// holds, to know that the file is free. A clone that is held while
+    /// waiting makes it wait for ever.
+    pub fn ended(&self) -> Ended {
+        Ended(self.ended.clone())
+    }
+
     /// Starts the database's thread, which opens the connection with `open`
     /// and readies it, then answers the calls.
     async fn start<O>(open: O) -> Result<Self, LibraryError>
@@ -151,6 +175,7 @@ impl Library {
     {
         let (jobs, queue) = mpsc::channel(QUEUE);
         let (ready, readied) = oneshot::channel();
+        let (says_ended, ended) = watch::channel(false);
         let handle = thread::Builder::new()
             .name(THREAD_NAME.to_owned())
             .spawn(
@@ -160,6 +185,7 @@ impl Library {
                         // the connection closes at once.
                         let _ = ready.send(Ok(()));
                         serve(connection, queue);
+                        says_ended.send_replace(true);
                     }
                     Err(error) => {
                         let _ = ready.send(Err(error));
@@ -180,6 +206,7 @@ impl Library {
         Ok(Self {
             jobs,
             thread: Arc::new(Thread(Some(handle))),
+            ended,
         })
     }
 }
@@ -678,6 +705,20 @@ mod tests {
             |row| row.get(0),
         )?;
         assert!(written);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn the_end_comes_when_the_last_clone_is_gone_and_not_before() -> TestResult {
+        let library = Library::open_in_memory().await?;
+        let clone = library.clone();
+        let ended = library.ended();
+        drop(library);
+        let early = tokio::time::timeout(Duration::from_millis(50), ended.clone().wait()).await;
+        assert!(early.is_err(), "a clone is still there");
+        // The thread joins in the drop of the last clone: the end is told.
+        drop(clone);
+        tokio::time::timeout(Duration::from_secs(5), ended.wait()).await?;
         Ok(())
     }
 

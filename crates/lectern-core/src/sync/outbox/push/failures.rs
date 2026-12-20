@@ -65,6 +65,9 @@ pub(super) fn settle_failure(
     let (failure, arrived) = classify(error);
     if !arrived && sending.request.is_marked() {
         queue::set_sent(transaction, sending.row, sending.sent_at)?;
+        for (id, sent_at) in &sending.marks {
+            queue::set_sent(transaction, *id, *sent_at)?;
+        }
         if sending.sent_at.is_none() {
             cancel_deleted_save(transaction, &sending)?;
         }

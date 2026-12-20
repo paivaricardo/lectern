@@ -45,14 +45,14 @@ use crate::sync::account;
 /// What the library and Instapaper were to each other when something was
 /// deleted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Moment {
-    account: Option<UserId>,
+pub(super) struct Moment {
+    pub(super) account: Option<UserId>,
     /// `sync_state.since`, which each whole pull moves.
-    since: Option<i64>,
+    pub(super) since: Option<i64>,
 }
 
 impl Moment {
-    fn now(connection: &Connection) -> Result<Self, LibraryError> {
+    pub(super) fn now(connection: &Connection) -> Result<Self, LibraryError> {
         Ok(Self {
             account: account::account(connection)?,
             since: connection
@@ -69,13 +69,13 @@ impl Moment {
 
 /// A row that left the queue, with its attachment.
 #[derive(Debug, Clone, PartialEq)]
-struct Kept {
-    row: Stored,
-    attachment: Option<Vec<u8>>,
+pub(super) struct Kept {
+    pub(super) row: Stored,
+    pub(super) attachment: Option<Vec<u8>>,
 }
 
 impl Kept {
-    fn of(connection: &Connection, row: Stored) -> Result<Self, LibraryError> {
+    pub(super) fn of(connection: &Connection, row: Stored) -> Result<Self, LibraryError> {
         Ok(Self {
             attachment: queue::attachment(connection, row.id)?,
             row,

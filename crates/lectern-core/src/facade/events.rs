@@ -76,12 +76,23 @@ pub enum SyncEvent {
 pub enum Came {
     /// The text of the article, which was not in the library: the row has
     /// words now (its footer changes), and `Core::text` answers it without
-    /// the network.
+    /// the network. The title and the author of an article of the user's own
+    /// may change with it, for they are taken from the page that was read: a
+    /// screen that shows them reads the row again, not only the footer.
     Text,
     /// Images of the text, which were not in the cache: the reader asks
     /// `Core::image` again for the ones that were missing. It does not ask for
     /// the text again, which has not changed.
     Images,
+}
+
+impl From<crate::sync::prefetch::Arrival> for Came {
+    fn from(arrival: crate::sync::prefetch::Arrival) -> Self {
+        match arrival {
+            crate::sync::prefetch::Arrival::Text => Self::Text,
+            crate::sync::prefetch::Arrival::Images => Self::Images,
+        }
+    }
 }
 
 /// What changed in the core.

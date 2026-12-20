@@ -18,6 +18,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicI64, AtomicUsize};
+use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
 use mockito::{Matcher, Mock, Server, ServerGuard};
@@ -315,6 +316,24 @@ impl App {
 
     async fn run<A: BookmarksApi + 'static>(&self, parse: Option<&Parse<A>>) -> Report {
         self.prefetcher.run(parse.cloned()).await
+    }
+
+    /// A cycle that says what arrived for which item, in the order it did.
+    async fn run_told<A: BookmarksApi + 'static>(
+        &self,
+        parse: Option<&Parse<A>>,
+    ) -> (Report, Vec<(ItemId, Arrival)>) {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let arrived: Arrived = {
+            let told = Arc::clone(&told);
+            Arc::new(move |item, what| told.lock().expect("the list").push((item, what)))
+        };
+        let report = self
+            .prefetcher
+            .run_with(parse.cloned(), Scope::All, Some(arrived))
+            .await;
+        let told = told.lock().expect("the list").clone();
+        (report, told)
     }
 
     /// A cycle with no account.
@@ -842,6 +861,218 @@ async fn the_text_of_a_page_is_measured_and_cites_its_images() -> TestResult {
     assert_eq!(content.language.as_deref(), Some("en"));
     assert_eq!(content.fetched_at, at(START));
     Ok(())
+}
+
+// --- Only what lives in Lectern ------------------------------------------------------
+
+impl App {
+    /// A cycle for the texts of what lives in Lectern alone, with no parse.
+    async fn run_only_here(&self) -> Report {
+        self.prefetcher
+            .run_with(None::<Parse<FakeInstapaper>>, Scope::OnlyHere, None)
+            .await
+    }
+}
+
+#[tokio::test]
+async fn a_cycle_only_for_what_lives_here_takes_the_texts_of_lectern_and_leaves_instapaper(
+) -> TestResult {
+    let mut app = App::new().await?;
+    let mine = app.serve("/mine", page("My page", ""), 1).await;
+    // The page of the item of Instapaper is not to be asked: its text is the
+    // parse's, and not before the token works.
+    let theirs = app.serve("/theirs", page("Their page", ""), 0).await;
+    let (here, there) = (
+        app.local(1, "/mine", |_| {}).await?,
+        app.on_instapaper(2, |item| item.url = Some(app.address("/theirs")))
+            .await?,
+    );
+
+    let report = app.run_only_here().await;
+
+    assert_eq!(report.texts_stored, 1);
+    assert_eq!((report.texts_postponed, report.texts_marked), (0, 0));
+    assert!(matches!(app.text(here).await?, Text::Ready(_)));
+    assert_eq!(app.text(there).await?, Text::NotFetched);
+    assert_eq!(app.tries(there, "text").await?, None, "nothing was charged");
+    assert_eq!(app.calls(), 0);
+    mine.assert_async().await;
+    theirs.assert_async().await;
+    // The token works again: the item of Instapaper gets its parse.
+    let parse = app.connect().await?;
+    let report = app.run(Some(&parse)).await;
+    assert_eq!(report.texts_stored, 1);
+    assert_eq!(app.ready(there).await?.source, ContentSource::Instapaper);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_cycle_only_for_what_lives_here_still_downloads_the_images_of_all() -> TestResult {
+    let mut app = App::new().await?;
+    let down = app.refuse("/a.png", 500, 1).await;
+    let id = app.on_instapaper(1, |_| {}).await?;
+    let html = citing(&app, &["/a.png"]);
+    app.parses_as(id, parsed(Some(&html))).await?;
+    // The text came while the token worked; the image did not.
+    let parse = app.connect().await?;
+    let report = app.run(Some(&parse)).await;
+    assert_eq!((report.texts_stored, report.images_postponed), (1, 1));
+    down.assert_async().await;
+    down.remove_async().await;
+    let picture = app.picture("/a.png", 1).await;
+    app.advance(HOUR + 1);
+
+    let report = app.run_only_here().await;
+
+    assert_eq!(report.images_done, 1);
+    assert!(app.has_image("/a.png").await?);
+    assert_eq!(app.pending(id).await?, None);
+    picture.assert_async().await;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_cycle_only_for_what_lives_here_keeps_the_items_that_were_spared_for_last() -> TestResult
+{
+    let app = App::new().await?;
+    app.local(1, "/mine", |_| {}).await?;
+    let there = app.on_instapaper(2, |_| {}).await?;
+    app.prefetcher.session.keep_last(&[there]);
+
+    app.run_only_here().await;
+
+    // The list was read to the end, and the item of Instapaper is on it: it
+    // stays in the set, though this cycle did not ask for it.
+    assert_eq!(app.prefetcher.session.kept_last(), [there]);
+    Ok(())
+}
+
+// --- What the page says of itself ---------------------------------------------------
+
+/// A page with its title, and its author in the head.
+fn page_by(title: &str, author: &str) -> String {
+    page(title, "").replace(
+        "</head>",
+        &format!("<meta name=\"author\" content=\"{author}\"></head>"),
+    )
+}
+
+impl App {
+    async fn item(&self, id: ItemId) -> Result<crate::library::types::Item, Box<dyn Error>> {
+        Ok(self
+            .library
+            .call(move |connection| items::get(connection, id))
+            .await?)
+    }
+}
+
+#[tokio::test]
+async fn an_item_of_lectern_with_no_title_and_no_author_takes_the_ones_of_its_page() -> TestResult {
+    let mut app = App::new().await?;
+    app.serve("/post", page_by("The walnut desk", "Ana Souza"), 1)
+        .await;
+    let id = app.local(1, "/post", |_| {}).await?;
+    assert_eq!(app.item(id).await?.title, None);
+
+    let report = app.run_alone().await;
+
+    assert_eq!(report.texts_stored, 1);
+    let item = app.item(id).await?;
+    assert_eq!(item.title.as_deref(), Some("The walnut desk"));
+    assert_eq!(item.author.as_deref(), Some("Ana Souza"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn what_the_item_has_is_never_replaced_by_what_its_page_says() -> TestResult {
+    let mut app = App::new().await?;
+    app.serve("/one", page_by("The page's title", "Page Author"), 1)
+        .await;
+    app.serve("/two", page_by("The page's title", "Page Author"), 1)
+        .await;
+    let (titled, authored) = (
+        app.local(1, "/one", |item| {
+            item.title = Some("My own title".to_owned());
+        })
+        .await?,
+        app.local(2, "/two", |item| item.author = Some("Me".to_owned()))
+            .await?,
+    );
+
+    app.run_alone().await;
+
+    let item = app.item(titled).await?;
+    assert_eq!(item.title.as_deref(), Some("My own title"));
+    assert_eq!(item.author.as_deref(), Some("Page Author"));
+    let item = app.item(authored).await?;
+    assert_eq!(item.title.as_deref(), Some("The page's title"));
+    assert_eq!(item.author.as_deref(), Some("Me"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_item_of_instapaper_keeps_what_its_bookmark_has_though_its_page_gave_the_text(
+) -> TestResult {
+    let mut app = App::new().await?;
+    app.serve("/post", page_by("The page's title", "Page Author"), 1)
+        .await;
+    let address = app.address("/post");
+    let id = app
+        .on_instapaper(1, |item| item.url = Some(address))
+        .await?;
+    app.fake.set_parse_unavailable(app.bookmark(id).await?);
+    let parse = app.connect().await?;
+
+    let report = app.run(Some(&parse)).await;
+
+    assert_eq!(report.texts_stored, 1);
+    assert_eq!(app.ready(id).await?.source, ContentSource::Local);
+    let item = app.item(id).await?;
+    assert_eq!((item.title, item.author), (None, None));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_page_with_no_title_and_no_author_leaves_the_item_as_it_is() -> TestResult {
+    let mut app = App::new().await?;
+    app.serve("/post", page("", ""), 1).await;
+    let id = app.local(1, "/post", |_| {}).await?;
+
+    app.run_alone().await;
+
+    let item = app.item(id).await?;
+    assert_eq!((item.title, item.author), (None, None));
+    assert!(matches!(app.text(id).await?, Text::Ready(_)));
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_item_that_opens_takes_the_title_of_its_page_too() -> TestResult {
+    let mut app = App::new().await?;
+    app.serve("/post", page_by("The walnut desk", "Ana Souza"), 1)
+        .await;
+    let id = app.local(1, "/post", |_| {}).await?;
+
+    let fetched = app
+        .prefetcher
+        .fetch_text(id, None::<&Parse<FakeInstapaper>>)
+        .await?;
+
+    assert_eq!(fetched, Fetched::Stored);
+    let item = app.item(id).await?;
+    assert_eq!(item.title.as_deref(), Some("The walnut desk"));
+    assert_eq!(item.author.as_deref(), Some("Ana Souza"));
+    Ok(())
+}
+
+#[test]
+fn what_a_page_called_itself_is_not_in_the_debug() {
+    let titles = Titles {
+        title: Some("A very private title".to_owned()),
+        author: Some("A private author".to_owned()),
+    };
+    let printed = format!("{titles:?}");
+    assert!(!printed.contains("private"), "{printed}");
 }
 
 // --- When there is no text ----------------------------------------------------
@@ -2968,6 +3199,181 @@ async fn the_cover_and_the_images_of_the_text_are_downloaded() -> TestResult {
     Ok(())
 }
 
+// --- What arrives, item by item -----------------------------------------------------
+
+#[tokio::test]
+async fn each_text_and_each_set_of_images_is_told_as_it_arrives() -> TestResult {
+    let mut app = App::new().await?;
+    let mocks = [
+        app.picture("/a.png", 1).await,
+        app.picture("/b.png", 1).await,
+    ];
+    let (one, two) = (
+        app.on_instapaper(1, |_| {}).await?,
+        app.on_instapaper(2, |_| {}).await?,
+    );
+    let html = citing(&app, &["/a.png"]);
+    app.parses_as(one, parsed(Some(&html))).await?;
+    let html = citing(&app, &["/b.png"]);
+    app.parses_as(two, parsed(Some(&html))).await?;
+    let parse = app.connect().await?;
+
+    let (report, told) = app.run_told(Some(&parse)).await;
+
+    assert_eq!((report.texts_stored, report.images_done), (2, 2));
+    // Each item's text comes before its images; the items run together, so
+    // the order between them is not fixed.
+    for id in [one, two] {
+        let of_item: Vec<_> = told.iter().filter(|(item, _)| *item == id).collect();
+        assert_eq!(
+            of_item,
+            [&(id, Arrival::Text), &(id, Arrival::Images)],
+            "{id:?}"
+        );
+    }
+    assert_eq!(told.len(), 4);
+    for mock in mocks {
+        mock.assert_async().await;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_text_with_no_image_is_told_as_a_text_only() -> TestResult {
+    let app = App::new().await?;
+    let id = app.on_instapaper(1, |_| {}).await?;
+    let parse = app.connect().await?;
+
+    let (report, told) = app.run_told(Some(&parse)).await;
+
+    assert_eq!(report.texts_stored, 1);
+    assert_eq!(told, [(id, Arrival::Text)]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_text_that_arrives_by_the_page_is_told_too() -> TestResult {
+    let mut app = App::new().await?;
+    app.serve("/page", page("A desk", ""), 1).await;
+    let id = app.local(1, "/page", |_| {}).await?;
+
+    let (report, told) = app.run_told(None::<&Parse<FakeInstapaper>>).await;
+
+    assert_eq!(report.texts_stored, 1);
+    assert_eq!(told, [(id, Arrival::Text)]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn nothing_is_told_of_what_was_there_already() -> TestResult {
+    let mut app = App::new().await?;
+    app.picture("/a.png", 1).await;
+    let id = app.on_instapaper(1, |_| {}).await?;
+    let html = citing(&app, &["/a.png"]);
+    app.parses_as(id, parsed(Some(&html))).await?;
+    let parse = app.connect().await?;
+    let (_, first) = app.run_told(Some(&parse)).await;
+    assert_eq!(first, [(id, Arrival::Text), (id, Arrival::Images)]);
+    // The text is stored again, so its images are pending again, and every
+    // one of them is in the cache.
+    app.library
+        .call(move |connection| {
+            let Text::Ready(text) = content::get(connection, id)? else {
+                return Err(LibraryError::NotFound);
+            };
+            content::store(connection, id, &text)
+        })
+        .await?;
+    assert!(app.pending(id).await?.is_some());
+
+    let (report, told) = app.run_told(Some(&parse)).await;
+
+    assert_eq!(report.images_done, 1);
+    assert_eq!(told, [], "the image was in the cache");
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_image_that_is_new_beside_one_that_was_there_is_told() -> TestResult {
+    let mut app = App::new().await?;
+    app.picture("/a.png", 1).await;
+    app.picture("/b.png", 1).await;
+    let id = app.on_instapaper(1, |_| {}).await?;
+    let html = citing(&app, &["/a.png", "/b.png"]);
+    app.parses_as(id, parsed(Some(&html))).await?;
+    let parse = app.connect().await?;
+    // One of the two came by another way, as a download of the reader's.
+    app.cache.download(&app.address("/a.png")).await?;
+
+    let (_, told) = app.run_told(Some(&parse)).await;
+
+    assert_eq!(told, [(id, Arrival::Text), (id, Arrival::Images)]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_image_that_failed_is_not_told_but_its_text_is() -> TestResult {
+    let mut app = App::new().await?;
+    app.refuse("/a.png", 500, 1).await;
+    let html = citing(&app, &["/a.png"]);
+    let id = app.on_instapaper(1, |_| {}).await?;
+    app.parses_as(id, parsed(Some(&html))).await?;
+    let parse = app.connect().await?;
+
+    let (report, told) = app.run_told(Some(&parse)).await;
+
+    assert_eq!((report.texts_stored, report.images_postponed), (1, 1));
+    assert_eq!(told, [(id, Arrival::Text)]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_image_that_came_is_told_though_another_of_the_item_failed() -> TestResult {
+    let mut app = App::new().await?;
+    app.picture("/a.png", 1).await;
+    app.refuse("/b.png", 500, 1).await;
+    let html = citing(&app, &["/a.png", "/b.png"]);
+    let id = app.on_instapaper(1, |_| {}).await?;
+    app.parses_as(id, parsed(Some(&html))).await?;
+    let parse = app.connect().await?;
+
+    let (report, told) = app.run_told(Some(&parse)).await;
+
+    assert_eq!(report.images_postponed, 1, "the item waits for the other");
+    assert_eq!(told, [(id, Arrival::Text), (id, Arrival::Images)]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_text_that_did_not_come_is_not_told() -> TestResult {
+    let app = App::new().await?;
+    // Neither the parse nor the page answers: the item waits.
+    app.on_instapaper(1, |item| item.url = Some(NOBODY.to_owned()))
+        .await?;
+    app.fake
+        .script_on(Endpoint::ParseBookmark, [Step::Fail(server_error())]);
+    let parse = app.connect().await?;
+
+    let (report, told) = app.run_told(Some(&parse)).await;
+
+    assert_eq!((report.texts_stored, report.texts_postponed), (0, 1));
+    assert_eq!(told, []);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_cycle_without_a_listener_is_the_same_cycle() -> TestResult {
+    let app = App::new().await?;
+    app.on_instapaper(1, |_| {}).await?;
+    let parse = app.connect().await?;
+
+    let report = app.run(Some(&parse)).await;
+
+    assert_eq!(report.texts_stored, 1);
+    assert!(report.is_complete());
+    Ok(())
+}
+
 #[tokio::test]
 async fn the_text_is_stored_before_the_images_and_stays_when_they_fail() -> TestResult {
     let mut app = App::new().await?;
@@ -3946,6 +4352,7 @@ fn waiting(n: i64) -> Target {
         remote_id: None,
         url: None,
         attempts: 0,
+        replace: false,
     }
 }
 

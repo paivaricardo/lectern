@@ -20,9 +20,9 @@
 //! ```
 //!
 //! What the screen asked is written down whatever the test scripts. A method
-//! that is not scripted forwards to the core, which answers `Unwritten` for the
-//! commands that other tasks have not written yet; the lists and the undo have
-//! an answer of their own (the `world` and `undoable` of the [`Script`]).
+//! that is not scripted forwards to the core of the fixture, a real one; the
+//! lists and the undo have an answer of their own (the `world` and `undoable`
+//! of the [`Script`]).
 //!
 //! A held answer is what shows "Connecting..." or "Downloading..." on the
 //! screen, and an `Attempt` that the screen dropped before its answer (the

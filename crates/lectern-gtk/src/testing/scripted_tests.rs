@@ -77,9 +77,8 @@ fn wait_for(what: &str, condition: impl Fn() -> bool) {
     panic!("gave up waiting for {what}");
 }
 
-/// Asks every method of the door once, the way a screen does. The commands
-/// that the core has not written answer `Unwritten`, and whatever each says is
-/// not the point.
+/// Asks every method of the door once, the way a screen does. Whatever each
+/// says is not the point.
 fn ask_every_method(fixture: &Fixture, core: &AppCore, an_id: UndoId) {
     let search = a_search(fixture);
     let place = Fraction::new(0.5).expect("a fraction");

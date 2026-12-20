@@ -27,9 +27,6 @@ pub fn sentence(error: &FacadeError) -> String {
         FacadeError::InvalidToken => gettext("Instapaper did not accept this token."),
         FacadeError::SyncOff => gettext("Turn on Sync with Instapaper to do that."),
         FacadeError::Closed => gettext("Lectern is closing."),
-        // The body of a command that is not written yet: a sentence for the
-        // developer, never reached in a release.
-        FacadeError::Unwritten => gettext("That is not ready yet."),
         FacadeError::Library(error) => library(*error),
         FacadeError::Api(error) => api(error),
         FacadeError::Content(error) => content(error),
@@ -201,7 +198,6 @@ mod tests {
             FacadeError::InvalidToken,
             FacadeError::SyncOff,
             FacadeError::Closed,
-            FacadeError::Unwritten,
             FacadeError::Library(LibraryError::NotFound),
             FacadeError::Library(LibraryError::Migration),
             FacadeError::Api(ApiError::Unauthorized),

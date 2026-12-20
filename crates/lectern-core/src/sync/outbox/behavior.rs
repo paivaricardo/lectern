@@ -29,6 +29,7 @@ mod histories;
 mod losses;
 mod pace;
 mod stops;
+mod traces;
 mod undo;
 mod week;
 
@@ -680,6 +681,10 @@ impl Kind {
                 | Self::CreateTag
                 | Self::CreateFolder
                 | Self::DeleteFolder
+                | Self::Move
+                | Self::Like
+                | Self::AddTag
+                | Self::RemoveTag
         )
     }
 

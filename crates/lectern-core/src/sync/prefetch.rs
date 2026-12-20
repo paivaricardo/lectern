@@ -105,15 +105,23 @@
 //!   and keeps the old futures queues cycles behind a long one. It drops the
 //!   one that is on, which has older lists than the pull that comes, or leaves
 //!   the call out while one is on.
+//! - [`run_with`](Prefetcher::run_with) instead of `run` when a screen
+//!   follows the cycle: it tells, item by item, the texts that were stored
+//!   and the images that came ([`Arrival`]), as they do, and nothing of what
+//!   was there already; and when the token of the account is refused, with
+//!   [`Scope::OnlyHere`]: the texts of the items that live in Lectern alone,
+//!   whose pages need no account, and the images of all of them.
 //! - [`fetch_text`](Prefetcher::fetch_text) when an item without a text
 //!   opens, then [`fetch_images`](Prefetcher::fetch_images) once it shows it.
 //! - [`clean_cache`](Prefetcher::clean_cache) before a sync starts, with no
 //!   [`run`](Prefetcher::run) or [`fetch_text`](Prefetcher::fetch_text) in
 //!   course.
-//! - What the page said of itself (a title, an author, a cover) is not kept:
-//!   the item has what its save and its pull gave it. The text of a page
-//!   that is a login or an error comes out as an article, as `extract.rs`
-//!   says; `content.words` is what tells it apart.
+//! - What the page said of itself is kept only for the title and the author
+//!   of an item that lives in Lectern alone and has none: the rest (a cover,
+//!   a description, a date) is not, and an item on Instapaper has what its
+//!   bookmark has. The text of a page that is a login or an error comes out
+//!   as an article, as `extract.rs` says; `content.words` is what tells it
+//!   apart.
 
 mod pictures;
 mod policy;
@@ -135,14 +143,14 @@ use tokio::task::JoinSet;
 use self::policy::{
     answer, backoff, cap, decide, decide_unanswered, kind, Answer, Decision, SILENCES,
 };
-use self::text::{Act, Check, Failure, Obtained, Target};
+use self::text::{Act, Check, Failure, Obtained, Target, Titles};
 use crate::content::fetch::Fetcher;
 use crate::content::images::ImageCache;
 use crate::content::ContentError;
 use crate::instapaper::types::UserId;
 use crate::instapaper::{ApiError, BookmarksApi};
 use crate::library::connection::Library;
-use crate::library::types::{Content, ContentSource, ItemId};
+use crate::library::types::{Content, ContentSource, ItemId, Residence};
 use crate::library::{content, images, items, LibraryError};
 use crate::sync::SyncError;
 
@@ -296,12 +304,52 @@ pub enum Pictures {
     Later,
 }
 
+/// What came of an item that was not in the library: [`Prefetcher::run_with`]
+/// tells it, item by item, as it comes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Arrival {
+    /// Its text, stored.
+    Text,
+    /// At least one image of it, downloaded now and not there before.
+    Images,
+}
+
+/// Which items a cycle takes the texts of.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Scope {
+    /// Every item that has no text.
+    #[default]
+    All,
+    /// Only the items that live in Lectern alone, which get their text from
+    /// their page: what a cycle can do while the parse of Instapaper is
+    /// not to be asked (its token is refused, or cannot be read), which
+    /// would send the items of Instapaper to their pages and store as theirs
+    /// a text that is not the one Instapaper counts the progress of. The
+    /// images are every item's, whatever the scope: they come from the
+    /// sites, and no account is asked. The items left out are not charged
+    /// anything and keep their place in the lists; the report of such a
+    /// cycle is of what it did, and does not say that the lists were done:
+    /// the caller knows which scope it asked for.
+    OnlyHere,
+}
+
+/// What a cycle calls when something arrives for an item: the item and what
+/// came. It is called from the tasks of the cycle, once the library has what
+/// came (for the text) or the file is in the cache (for the images), and it
+/// must not wait: a screen that reads the item again is told by an event, and
+/// does the reading elsewhere.
+pub type Arrived = Arc<dyn Fn(ItemId, Arrival) + Send + Sync>;
+
 /// What stops the work of a cycle, shared by the items in flight.
 #[derive(Default)]
 struct Flags {
     parse: Mutex<Option<ParseStop>>,
     silence: Mutex<Silence>,
     images_stopped: AtomicBool,
+    /// Who is told of what arrives, if anyone.
+    arrived: Option<Arrived>,
+    /// Whose text the cycle takes.
+    scope: Scope,
 }
 
 /// The requests of the parse that got no answer, and what each item that had
@@ -366,6 +414,18 @@ struct Settled {
 }
 
 impl Flags {
+    /// Whether anyone is told of what arrives.
+    fn listens(&self) -> bool {
+        self.arrived.is_some()
+    }
+
+    /// Tells that `what` arrived for `item`, if anyone listens.
+    fn arrive(&self, item: ItemId, what: Arrival) {
+        if let Some(arrived) = &self.arrived {
+            arrived(item, what);
+        }
+    }
+
     /// Records that the parse is left alone: the first reason stays.
     fn stop_parse(&self, why: ParseStop) {
         let mut stopped = self.parse.lock().unwrap_or_else(PoisonError::into_inner);
@@ -574,10 +634,33 @@ impl Prefetcher {
     where
         A: BookmarksApi + 'static,
     {
+        self.run_with(parse, Scope::All, None).await
+    }
+
+    /// The same as [`run`](Self::run), and `arrived` is called for each item
+    /// whose text was stored or that got an image it did not have, as soon as
+    /// it did: so a screen that shows the item can read it again while the
+    /// cycle goes on, not only at its end. A text that is stored and the
+    /// images that come after it are two calls. Nothing is called for what
+    /// was there already, so a cycle that finds everything in place says
+    /// nothing.
+    pub async fn run_with<A>(
+        &self,
+        parse: Option<Parse<A>>,
+        scope: Scope,
+        arrived: Option<Arrived>,
+    ) -> Report
+    where
+        A: BookmarksApi + 'static,
+    {
         // One cycle at a time: two of them would try the same items together,
         // and charge a failure twice. The second waits for the first.
         let _turn = self.session.cycle.lock().await;
-        let flags = Arc::new(Flags::default());
+        let flags = Arc::new(Flags {
+            arrived,
+            scope,
+            ..Flags::default()
+        });
         let mut report = Report::default();
         self.text_phase(parse.as_ref(), &flags, &mut report).await;
         if !matches!(report.stopped, Some(Stop::Library(_))) {
@@ -632,6 +715,14 @@ impl Prefetcher {
             let last_page = page.len() < PAGE as usize;
             after = page.last().cloned();
             listed.extend(page.iter().map(|item| item.id));
+            // Whose text this cycle takes. What was listed is the whole list,
+            // so that the set of the items kept for last is trimmed to it.
+            let page: Vec<_> = match flags.scope {
+                Scope::All => page,
+                Scope::OnlyHere => (page.into_iter())
+                    .filter(|item| item.residence == Residence::Local)
+                    .collect(),
+            };
             let (kept, page): (Vec<_>, Vec<_>) = page
                 .into_iter()
                 .partition(|item| rank.contains_key(&item.id));
@@ -804,11 +895,16 @@ impl Prefetcher {
         }
         let account = route.account();
         match self.obtain(&target, route, flags).await {
-            Ok(Obtained::Text(content)) => {
+            Ok(Obtained::Text(content, titles)) => {
                 let account = account.filter(|_| content.source == ContentSource::Instapaper);
-                let act = Act::Store(content);
-                self.recorded(&target, account, act, End::Stored, flags)
-                    .await
+                let act = Act::Store(content, titles);
+                let end = self
+                    .recorded(&target, account, act, End::Stored, flags)
+                    .await;
+                if end == End::Stored {
+                    flags.arrive(target.id, Arrival::Text);
+                }
+                end
             }
             Ok(Obtained::NoText(source)) => self.mark(&target, source, flags).await,
             Err(Failure::Content {
@@ -963,6 +1059,31 @@ impl Prefetcher {
     where
         A: BookmarksApi + 'static,
     {
+        self.fetch_one(id, parse, false).await
+    }
+
+    /// The same for an item that may have a text: it stays until the new one
+    /// takes its place, and stays if none comes.
+    pub async fn fetch_text_again<A>(
+        &self,
+        id: ItemId,
+        parse: Option<&Parse<A>>,
+    ) -> Result<Fetched, SyncError>
+    where
+        A: BookmarksApi + 'static,
+    {
+        self.fetch_one(id, parse, true).await
+    }
+
+    async fn fetch_one<A>(
+        &self,
+        id: ItemId,
+        parse: Option<&Parse<A>>,
+        replace: bool,
+    ) -> Result<Fetched, SyncError>
+    where
+        A: BookmarksApi + 'static,
+    {
         let item = self
             .library
             .call(move |connection| items::get(connection, id))
@@ -973,6 +1094,7 @@ impl Prefetcher {
             remote_id: item.remote_id,
             url: item.url,
             attempts: 0,
+            replace,
         };
         let Some(route) = target.route(parse) else {
             return Ok(Fetched::Nowhere);
@@ -996,7 +1118,9 @@ impl Prefetcher {
         // The silences of the parse mean nothing for one item.
         let flags = Flags::default();
         match self.obtain(&target, route, &flags).await {
-            Ok(Obtained::Text(content)) => self.stored(&target, account, content).await,
+            Ok(Obtained::Text(content, titles)) => {
+                self.stored(&target, account, content, titles).await
+            }
             Ok(Obtained::NoText(_)) => Ok(Fetched::NoText),
             Err(Failure::Content { error, .. }) => Err(error.into()),
             Err(Failure::Api(error)) => match (answer(&error), target.url.as_deref()) {
@@ -1008,7 +1132,7 @@ impl Prefetcher {
                 }
                 // The parse failed with this article, and the page may not.
                 (Answer::Count(_) | Answer::Silence, Some(url)) => match self.page(url).await {
-                    Ok(content) => self.stored(&target, None, content).await,
+                    Ok((content, titles)) => self.stored(&target, None, content, titles).await,
                     Err(error) => Err(error.into()),
                 },
                 _ => Err(error.into()),
@@ -1022,9 +1146,11 @@ impl Prefetcher {
         target: &Target,
         account: Option<UserId>,
         content: Content,
+        titles: Titles,
     ) -> Result<Fetched, SyncError> {
         let account = account.filter(|_| content.source == ContentSource::Instapaper);
-        match self.write(target, account, Act::Store(content)).await? {
+        let act = Act::Store(content, titles);
+        match self.write(target, account, act).await? {
             Check::Go => Ok(Fetched::Stored),
             Check::Had => Ok(Fetched::Had),
             Check::Gone | Check::Changed | Check::AccountOff => Ok(Fetched::Stale),

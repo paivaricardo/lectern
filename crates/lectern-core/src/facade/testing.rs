@@ -79,7 +79,9 @@ impl AppCore {
 }
 
 /// A core on an empty library in memory, born offline, for the tests of the
-/// files of this folder; and the fake behind it.
+/// files of this folder; and the fake behind it. Offline, so that the engine,
+/// which starts with the core, makes no cycle and no event of its own: the
+/// tests of the engine say when the network is there.
 #[cfg(test)]
 pub(super) async fn test_core() -> (Core<FakeConnector, MemorySecretStore>, FakeInstapaper) {
     let fake = FakeInstapaper::new();
@@ -90,7 +92,7 @@ pub(super) async fn test_core() -> (Core<FakeConnector, MemorySecretStore>, Fake
         fake.connector(),
         Arc::new(MemorySecretStore::default()),
         Arc::new(Timestamp::now),
-        Network::Online,
+        Network::Offline,
     )
     .await
     .expect("a core");
@@ -326,7 +328,7 @@ mod tests {
             .core
             .set_liked(crate::library::types::ItemId(1), true)
             .await;
-        assert!(answer.is_ok() || answer == Err(FacadeError::Unwritten));
+        assert!(answer.is_ok(), "{answer:?}");
     }
 
     #[tokio::test]

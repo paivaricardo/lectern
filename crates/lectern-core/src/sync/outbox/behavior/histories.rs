@@ -9,6 +9,9 @@
 use tokio::task::LocalSet;
 
 use super::*;
+use crate::facade::input::Destination as Wanted;
+use crate::facade::steps::{queue_like, queue_move, queue_tag, queue_untag, undo_outcome};
+use crate::facade::undo::{Step as Undoing, UndoOutcome};
 use crate::instapaper::fake::Step;
 use crate::instapaper::types::{MoveTarget, SaveRequest, TagName, TagRef, TagsRequest};
 use crate::instapaper::{ApiError, FoldersApi};
@@ -32,10 +35,14 @@ impl Dice {
 
 enum Undo {
     Save(Unsave),
-    Move(ItemId, Place),
-    Like(ItemId, bool),
-    AddTag(ItemId, TagId),
-    RemoveTag(ItemId, TagId),
+    /// A command on the place, the like or a tag, as the facade makes it, with
+    /// the rows of the queue before it and right after it.
+    Step {
+        item: ItemId,
+        step: Undoing,
+        before: Vec<String>,
+        after: Vec<String>,
+    },
     Delete(Box<Deleted>),
     Folder(Box<DeletedFolder>),
 }
@@ -45,6 +52,8 @@ const FOLDERS: [&str; 3] = ["Work", "Home", "Later"];
 
 struct History {
     app: App,
+    /// A push is on its way: the undo that comes now may meet a row that is.
+    flight: bool,
     dice: Dice,
     undo: Vec<Undo>,
     log: Vec<String>,
@@ -135,6 +144,7 @@ impl History {
                 pushed = &mut push => { pushed.map_err(text)?; false }
             };
             if arrived && !cut {
+                self.flight = true;
                 for _ in 0..=self.dice.roll(3) {
                     if self.dice.roll(3) == 0 {
                         self.take_back().await.map_err(text)?;
@@ -144,6 +154,7 @@ impl History {
                     let seconds = [0, 1, 20][self.dice.roll(3)];
                     self.app.advance(seconds);
                 }
+                self.flight = false;
                 before = self.kept().await.map_err(text)?;
                 held.release();
                 let pushed = push.await.map_err(text)?;
@@ -275,28 +286,19 @@ impl History {
         match what {
             3 | 4 => {
                 let to = match (self.dice.roll(3), folder) {
-                    (0, _) => Destination::Inbox,
-                    (1, Some(folder)) => Destination::Folder(folder),
-                    _ => Destination::Archive,
+                    (0, _) => Wanted::Inbox,
+                    (1, Some(folder)) => Wanted::Folder(folder),
+                    _ => Wanted::Archive,
                 };
                 self.log.push(format!("move {item:?} to {to:?}"));
-                match self
-                    .app
-                    .act(move |t, now| move_item(t, item, to, now))
-                    .await
-                {
-                    Ok(place) => self.undo.push(Undo::Move(item, place)),
-                    Err(LibraryError::LocalFolder) => {}
-                    Err(error) => return Err(error.into()),
-                }
+                self.command(item, move |t, now| queue_move(t, item, to, now))
+                    .await?;
             }
             5 => {
                 let liked = !self.app.item(item).await?.liked;
                 self.log.push(format!("like {item:?} {liked}"));
-                self.app
-                    .act(move |t, now| like(t, item, liked, now))
+                self.command(item, move |t, now| queue_like(t, item, liked, now))
                     .await?;
-                self.undo.push(Undo::Like(item, !liked));
             }
             6 => {
                 let percentage = f64::from(u8::try_from(1 + self.dice.roll(9))?) / 10.0;
@@ -312,25 +314,33 @@ impl History {
             }
             7 => {
                 self.log.push(format!("tag {item:?} {name}"));
-                let act = move |t: &mut Transaction<'_>, now| {
-                    let tag = match tags::find_by_name(t, name)? {
-                        Some(tag) => tag.id,
-                        None => create_tag(t, name, now)?,
-                    };
-                    add_tag(t, item, tag, now)?;
-                    Ok(tag)
-                };
-                let tag = self.app.act(act).await?;
-                self.undo.push(Undo::AddTag(item, tag));
+                // The tag is made first, with the row that makes it, as it is
+                // when it is there already: a tag that goes by its name alone
+                // in a request whose answer is lost is a known limit (see
+                // `push`), which a pull meets before the undo takes it off.
+                let tag = self
+                    .app
+                    .act(move |t, now| match tags::find_by_name(t, name)? {
+                        Some(tag) => Ok(tag.id),
+                        None => create_tag(t, name, now),
+                    })
+                    .await?;
+                self.command(item, move |t, now| {
+                    if tags::of_item(t, item)?.iter().any(|own| own.id == tag) {
+                        return Ok(None);
+                    }
+                    Ok(Some(queue_tag(t, item, tag, false, now)?))
+                })
+                .await?;
             }
             8 => {
                 let tags = self.app.act(move |t, _| tags::of_item(t, item)).await?;
                 if let Some(tag) = self.dice.pick(&tags).map(|tag| tag.id) {
                     self.log.push(format!("untag {item:?} {tag:?}"));
-                    self.app
-                        .act(move |t, now| remove_tag(t, item, tag, now))
-                        .await?;
-                    self.undo.push(Undo::RemoveTag(item, tag));
+                    self.command(item, move |t, now| {
+                        Ok(Some(queue_untag(t, item, tag, now)?))
+                    })
+                    .await?;
                 }
             }
             _ => {
@@ -340,6 +350,33 @@ impl History {
                 let deleted = self.app.act(act).await?;
                 self.undo.push(Undo::Delete(Box::new(deleted)));
             }
+        }
+        Ok(())
+    }
+
+    /// A command of the facade's: the step that undoes it, if it did anything,
+    /// and the rows of the queue before it and after it, read in its own
+    /// transaction, so that nothing else is in them.
+    async fn command<F>(&mut self, item: ItemId, make: F) -> TestResult
+    where
+        F: FnOnce(&mut Transaction<'_>, Timestamp) -> Result<Option<Undoing>, LibraryError>
+            + Send
+            + 'static,
+    {
+        let act = move |t: &mut Transaction<'_>, now| {
+            let before = outbox_rows(t)?;
+            let step = make(t, now)?;
+            Ok((step, before, outbox_rows(t)?))
+        };
+        match self.app.act(act).await {
+            Ok((Some(step), before, after)) => self.undo.push(Undo::Step {
+                item,
+                step,
+                before,
+                after,
+            }),
+            Ok((None, ..)) | Err(LibraryError::LocalFolder) => {}
+            Err(error) => return Err(error.into()),
         }
         Ok(())
     }
@@ -388,28 +425,57 @@ impl History {
         let Some(undo) = self.undo.pop() else {
             return Ok(());
         };
-        let app = &self.app;
+        let (app, flight) = (&self.app, self.flight);
         match undo {
             Undo::Save(undo) => {
                 self.log.push(format!("undo {undo:?}"));
                 app.act(move |t, now| undo_save(t, &undo, now)).await?;
             }
-            Undo::Move(item, place) => {
-                self.log.push(format!("undo the move of {item:?}"));
-                let act = move |t: &mut Transaction<'_>, now| put_back(t, item, place, now);
-                allow_gone(app.act(act).await)?;
-            }
-            Undo::Like(item, liked) => {
-                self.log.push(format!("undo the like of {item:?}"));
-                allow_gone(app.act(move |t, now| like(t, item, liked, now)).await)?;
-            }
-            Undo::AddTag(item, tag) => {
-                self.log.push(format!("undo the tag of {item:?}"));
-                allow_gone(app.act(move |t, now| remove_tag(t, item, tag, now)).await)?;
-            }
-            Undo::RemoveTag(item, tag) => {
-                self.log.push(format!("undo the untag of {item:?}"));
-                allow_gone(app.act(move |t, now| add_tag(t, item, tag, now)).await)?;
+            Undo::Step {
+                item,
+                step,
+                before,
+                after,
+            } => {
+                self.log.push(format!("undo {step:?}"));
+                let act = move |t: &mut Transaction<'_>, now| {
+                    let rows = outbox_rows(t)?;
+                    let carried = save_may_carry(t, item)?;
+                    let gone = matches!(&step, Undoing::RemovedTag { tag, .. } if tags::get(t, *tag).is_err());
+                    let outcome = undo_outcome(t, &step, now)?;
+                    Ok((rows, carried || gone || flight, outcome, outbox_rows(t)?))
+                };
+                let (rows, carried, outcome, done) = match app.act(act).await {
+                    Ok(done) => done,
+                    // What the undo is about is gone since (another app deleted
+                    // the folder), or the facade would take the entry out of
+                    // the list: nothing changed.
+                    Err(
+                        LibraryError::NotFound
+                        | LibraryError::LocalFolder
+                        | LibraryError::RemoteFolder
+                        | LibraryError::Duplicate,
+                    ) => return Ok(()),
+                    Err(error) => return Err(error.into()),
+                };
+                self.log.push(format!("{outcome:?}"));
+                // The rows are as the command left them, so that its row never
+                // left (and the save of the article did not leave with it): the
+                // undo takes it out, and what it took the place of comes back,
+                // and no row says how the article was. Nothing is there for
+                // another device's change to be undone by.
+                if rows == after && !carried {
+                    let expected = match outcome {
+                        UndoOutcome::Reverted => before,
+                        _ => rows,
+                    };
+                    if done != expected {
+                        return Err(format!(
+                            "the undo left the queue\n{done:#?}\ninstead of\n{expected:#?}"
+                        )
+                        .into());
+                    }
+                }
             }
             Undo::Delete(deleted) => {
                 let id = deleted_item(&deleted);
@@ -552,18 +618,23 @@ fn deleted_item(deleted: &Deleted) -> String {
     format!("{deleted:?}").chars().take(140).collect()
 }
 
-/// What an undo is about may be gone since: another app deleted it.
-fn allow_gone<T>(done: Result<T, LibraryError>) -> Result<(), LibraryError> {
-    match done.map(drop) {
-        Ok(()) | Err(LibraryError::NotFound | LibraryError::LocalFolder) => Ok(()),
-        Err(error) => Err(error),
-    }
+/// The rows of the queue, each as a line, whole.
+fn outbox_rows(connection: &Connection) -> Result<Vec<String>, LibraryError> {
+    Ok(connection
+        .prepare(
+            "SELECT json_array(id, item_id, remote_id, action, data, created_at, attempts,
+                               not_before, sent_at)
+             FROM outbox ORDER BY id",
+        )?
+        .query_map([], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 /// One history; answers its log when something went wrong.
 async fn run(seed: u64, mode: Mode) -> Result<(), String> {
     let mut history = History {
         app: App::new().await.map_err(|error| error.to_string())?,
+        flight: false,
         dice: Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1),
         undo: Vec::new(),
         log: Vec::new(),

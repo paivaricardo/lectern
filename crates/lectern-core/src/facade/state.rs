@@ -18,6 +18,7 @@ use std::io;
 
 use jiff::{SignedDuration, Timestamp};
 
+use crate::content::ContentError;
 use crate::instapaper::ApiError;
 use crate::library::settings::SyncInterval;
 use crate::library::LibraryError;
@@ -26,6 +27,7 @@ use crate::sync::account;
 use crate::sync::outbox::Stopped;
 use crate::sync::prefetch::{ParseStop, Stop};
 use crate::sync::pull::{self, Changes, End};
+use crate::sync::SyncError;
 
 // --- The network ------------------------------------------------------------
 
@@ -216,6 +218,21 @@ impl Problem {
                     .and_then(|wait| now.checked_add(wait).ok()),
             },
             _ => Self::ServerFailing,
+        }
+    }
+
+    /// Why a step of a cycle failed with an error instead of a stop: what the
+    /// push, the pull and the account's calls say. `None` when it is no
+    /// trouble of the cycle: no account is connected any more, which is what
+    /// the user did, and the keyring, which a cycle does not use.
+    pub fn of_error(error: &SyncError, now: Timestamp) -> Option<Self> {
+        match error {
+            SyncError::NotConnected | SyncError::Secret(_) => None,
+            SyncError::InvalidToken => Some(Self::TokenRefused),
+            SyncError::Api(error) => Some(Self::of_api(error, now)),
+            SyncError::Library(error) => Some(Self::Storage(*error)),
+            SyncError::Content(ContentError::Io(kind)) => Some(Self::Cache(*kind)),
+            SyncError::Content(_) => Some(Self::ServerFailing),
         }
     }
 
@@ -685,6 +702,33 @@ mod tests {
         assert_eq!((pulled.unconfirmed, pulled.missing), (4, 1));
         assert_eq!(pulled.end, Some(PullEnd::Cut));
         assert_eq!(Pulled::from(&pull::Report::default()).end, None);
+    }
+
+    #[test]
+    fn what_a_step_failed_with_is_the_problem_of_the_cycle() {
+        let now = Timestamp::from_second(1_000).expect("a time");
+        let of = |error| Problem::of_error(&error, now);
+        assert_eq!(of(SyncError::NotConnected), None);
+        assert_eq!(of(SyncError::Secret(SecretError::Locked)), None);
+        assert_eq!(of(SyncError::InvalidToken), Some(Problem::TokenRefused));
+        assert_eq!(
+            of(SyncError::Api(ApiError::Unauthorized)),
+            Some(Problem::TokenRefused)
+        );
+        assert_eq!(
+            of(SyncError::Library(LibraryError::Closed)),
+            Some(Problem::Storage(LibraryError::Closed))
+        );
+        assert_eq!(
+            of(SyncError::Content(ContentError::Io(
+                io::ErrorKind::StorageFull
+            ))),
+            Some(Problem::Cache(io::ErrorKind::StorageFull))
+        );
+        assert_eq!(
+            of(SyncError::Content(ContentError::Empty)),
+            Some(Problem::ServerFailing)
+        );
     }
 
     #[test]

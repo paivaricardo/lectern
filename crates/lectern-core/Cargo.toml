@@ -60,9 +60,10 @@ sha2 = "0.11.3"
 # The typed errors of the core.
 thiserror = "2.0.11"
 # Only what the core uses: channels (`sync`), waits and intervals (`time`),
-# and the tasks the facade and the prefetch spawn (`rt`). The runtime itself
-# belongs to the interface.
-tokio = { version = "1.54.1", default-features = false, features = ["rt", "sync", "time"] }
+# the tasks the facade and the prefetch spawn (`rt`), and `select!` (`macros`),
+# with which a cycle's downloads give way. The runtime itself belongs to the
+# interface.
+tokio = { version = "1.54.1", default-features = false, features = ["macros", "rt", "sync", "time"] }
 tracing = "0.1.44"
 url = "2.5.9"
 # The language of an article's text (TAR-043).
