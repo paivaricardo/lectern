@@ -6,41 +6,40 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # HANDOFF
 
 The living record of the project, updated by the manager at the end of each cycle. Last
-update: 2026-12-20, 00:50. Whoever continues starts at the checkpoint below, then reads
+update: 2026-12-20, 04:00. Whoever continues starts at the checkpoint below, then reads
 [OPERACAO.md](OPERACAO.md) (how the work is run), [AGENTS.md](AGENTS.md) (the rules),
 [DESIGN.md](DESIGN.md) (the quality bar) and the hub of the planning vault that `AGENTS.md`
 names (the plan, in Portuguese).
 
-## Checkpoint of 2026-12-20, 00:50
+## Checkpoint of 2026-12-20, 04:00
 
-**The core is whole and every front of it is integrated.** The screens are being written in
-parallel: on the night of 2026-12-19 the owner asked for more fronts at once, so the screens
-of cycles 6 and 7 of the board (DEC-067) began before those of cycle 5 were all merged. The
-owner sleeps: what the design does not say is decided by the manager, the way that is easiest
-to undo, and told in the morning.
+**The core is whole, every screen is written, and nine of the eleven are integrated.** On the
+night of 2026-12-19 the owner asked for more fronts at once and went to sleep: what the design
+does not say is decided by the manager, the way that is easiest to undo, and told in the
+morning.
 
-`stage-3` is green: 1808 tests in the core, 810 in the interface, 6 doctests; `make build`
+`stage-3` is green: 1808 tests in the core, 1220 in the interface, 6 doctests; `make build`
 too. `main` is untouched (`ff095d9`), and nothing was pushed.
 
 | Front | State | Branch |
 | ----- | ----- | ------ |
-| TAR-060 the facade and the engine of the sync | Integrated, `c1cdacb` | `tar-060-commands` |
-| TAR-064 the contract of the screens | Integrated, and corrected as the screens ask | `stage-3` |
+| The core, TAR-060 and those before it; TAR-064 the contract of the screens | Integrated | |
+| TAR-065 the window, 066 the sections, 067 the list, 068 the search | Integrated | |
+| TAR-070 the tags, 071 the folders, 072 save an article | Integrated | |
 | TAR-073 account, 074 state of the sync, 075 provisional reader | Integrated | |
 | TAR-083 to 086, the four proofs of Stage 4 | Integrated, only reports and tools | |
-| TAR-065 the window, 066 the sections, 067 the list | Integrated | |
-| TAR-072 save an article | Corrected, second look of the reviewer | `tar-072-save-article` |
-| TAR-068 search | Written, first review | `tar-068-search` |
-| TAR-069 actions and Undo (critical) | Written, first review; its author joins it with the window | `tar-069-item-actions` |
-| TAR-070 tags, 071 folders, 076 article page | Being written | `tar-070-tags`, `tar-071-folders`, `tar-076-article-page` |
+| TAR-069 actions and Undo (critical) | Corrected; the reviewer confirms, and rehearses the merge with the other screens | `tar-069-item-actions` |
+| TAR-076 the article page | First review: corrections, with a tried patch; with its author | `tar-076-article-page` |
 
 Each branch has its worktree in `~/amb_code/worktrees/lectern/` and its plan in
 `plans/TAR-NNN.md`; what the manager decided for each is in the note of the task, in the
 vault. If the session falls, the conversations of the agents are lost: a new executor goes on
-from the last commit and the plan, and a new reviewer (Opus) reads the front whole.
+from the last commit and the plan, and a new reviewer (Opus) reads the front whole. The
+patches of the reviewers are in `_build/` of the copies `review-069` and `review-076`.
 
-**The order of the merges:** save and search, then actions, then the others. After each: the strings of the plan ("Strings") into `po/`, with
-`POTFILES.in`; `make lint test build`; the note closed; the `target/` deleted.
+**After each merge:** the strings of the plan ("Strings") into `po/`, with `POTFILES.in`;
+`make lint test build`; the note closed. TAR-069 conflicts with `stage-3` in `folders/mod.rs`,
+`list/mod.rs` and `window/mod.rs`, and its reviewer leaves the join as a patch.
 
 **Waits for the owner**, and stops nothing:
 
@@ -66,7 +65,7 @@ tags, files and searches articles, online or not, in the approved design.
 | ----- | ------- | ----- |
 | 1 | Foundation: identity, license, SDK, CI, lints | Done, on `main` |
 | 2 | Design: mockups, specs, icons | Done and approved, on `main` as one commit |
-| 3 | The core and the screens of To Read (47 tasks) | 37 done |
+| 3 | The core and the screens of To Read (47 tasks) | 41 done |
 | 4 | The safe reader in WebKitGTK, typography, the dictionary (31 tasks) | The plan and the four proofs done; starts after TAR-080 |
 | 5 to 9 | Discover, annotations, My Documents, Books, Qt | Arcs only, no tasks |
 
@@ -75,7 +74,9 @@ tags, files and searches articles, online or not, in the approved design.
 ## Next steps, in order
 
 1. The open fronts of the checkpoint, each with its review.
-2. TAR-077, every screen against the design, and TAR-078, the new screenshots.
+2. TAR-077, every screen against the design, in three parts at once (the pictures, a whole
+   tour over the false Instapaper, the keyboard with the names and the Portuguese), and
+   TAR-078, the new screenshots.
 3. TAR-079, the owner's test, then TAR-080.
 4. Stage 4, from `main`: wave 1 is TAR-087, 088 and 090; the order is in the hub.
 
@@ -134,10 +135,20 @@ Accepted limits and work for later, none of which loses data:
   the real one.
 - **Rare shapes of HTML**, in `plans/TAR-040-review.md`: a heading followed by a footnote is
   lost, and others.
-- **Tests.** A spinner on screen holds a frame of the headless display for up to two minutes:
-  such pictures are `#[ignore]` and taken by hand. Broadway falls now and then in `sections::`;
-  the runner repeats the test. `the_last_status_event_and_the_last_undo_event_are_the_last_state`
-  failed once on a loaded machine.
+- **Names.** The core ignores the case of ASCII letters only, so "Ação" and "AÇÃO" are two
+  folders, or two tags.
+- **Screens.** Undo with no article to show, with another search open, leaves that search
+  open. A, or another section, before the core answered the action before it; Ctrl+Z together
+  with the first action: limits 10 and 11 of `plans/TAR-069.md`. `Application::quit()` called
+  directly, or the end of the session, loses the last second of reading. Two moves of a folder
+  in the same instant go one step. A folder was dragged to only by simulated signals, never
+  with a real pointer.
+- **Tests.** Broadway falls now and then in `sections::`; the runner repeats the test. Three
+  tests failed once each on a loaded machine, with no cause found:
+  `the_last_status_event_and_the_last_undo_event_are_the_last_state`,
+  `save::tests::an_address_that_failed…` (120 repetitions passed) and
+  `list … a_click_chooses_the_row_under_the_pointer…`. `make lint` and `make test` together on a
+  fresh copy may quarrel over `config.rs`: run them again.
 - **Stage 4**, from the proofs: the `reqwest` of the core has no `gzip`; the lines of
   `design/spec/reader.md` to change are listed in `plans/TAR-085.md`; blank pages after a
   table at the end, to see in TAR-097; in the first installed app, no line of the log may say
@@ -170,6 +181,8 @@ Traps of this repository:
 - Do not trust a green test that was never seen failing (LIC-006). Run `build-aux/mutate.py`
   on a committed tree, and do not pipe it when its exit code matters.
 - Do not capture logs in a test without a second subscriber (LIC-007).
+- Do not call `settle()` in a test with a spinner or a short timer on: the loop is never quiet
+  (LIC-011). Use `wait_until`, `run_for` or `settle_at_most`.
 - Do not upgrade `rusqlite` to 0.44 before `rusqlite_migration` accepts it.
 
 Tried, and it did not work:
