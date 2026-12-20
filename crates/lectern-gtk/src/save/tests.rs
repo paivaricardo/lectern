@@ -993,7 +993,8 @@ fn with_the_switch_on_plain_save_lives_on_instapaper_which_is_what_the_two_rules
     let toast = saved_through_the_screen(&rig, false);
 
     assert_eq!(toast, "Article saved");
-    assert_eq!(waiting(&rig), 1, "this one is queued to go");
+    // The status that the core publishes comes a moment after the toast.
+    wait_until("this one queued to go", || waiting(&rig) == 1);
     let item = rig.fixture.run(async {
         let core = rig.tester.model().services.core.clone();
         let address = Address::parse("https://example.org/a-new-one").expect("an address");
@@ -1076,7 +1077,8 @@ fn an_address_that_failed_under_plain_save_goes_where_save_goes_which_is_the_con
 
     assert_eq!(rig.toasts(2)[1].text, "Article saved");
     assert_eq!(rig.asked().last().map(|(_, to)| *to), Some(SaveTo::Synced));
-    assert_eq!(waiting(&rig), 1, "this one is queued to go");
+    // The status that the core publishes comes a moment after the toast.
+    wait_until("this one queued to go", || waiting(&rig) == 1);
     assert_eq!(residence_of_the_new_one(&rig), Residence::Instapaper);
 }
 
