@@ -44,13 +44,13 @@ from the last commit and the plan, and a new reviewer (Opus) reads the front who
 **Waits for the owner**, and stops nothing:
 
 - **The install of the new version** has the owner's OK of 2026-12-20, for after this: sign
-  out in the old Lectern Devel and in Cauldron. It deletes their `tokens.json`, which holds the token in clear text. Then revoke
-  their access at Instapaper. Both belong to TAR-079.
+  out in the old Lectern Devel and in Cauldron, which deletes their `tokens.json`, with the
+  token in clear text, and revoke their access at Instapaper. Both belong to TAR-079.
 - TAR-079, the owner's test: the script, in short parts, is in its note. TAR-080, Stage 3 to
   `main`, with the OK of that session. Measured on 2026-12-20: the whole history would bring
   107 MB, nearly all old images; one commit, 3.9 MB; one commit for each step (the first
-  parents of `stage-3` after `7032f2e`, 87 of them, each with its own tree), 4.8 MB. The manager recommends
-  the last.
+  parents of `stage-3` after `7032f2e`, 87 of them, each with its own tree), 4.8 MB. The
+  manager recommends the last.
 
 ## Overview
 
