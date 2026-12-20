@@ -113,7 +113,7 @@ use crate::instapaper::types::{
 };
 use crate::instapaper::{ApiError, InstapaperApi};
 use crate::library::connection::Library;
-use crate::library::items::{self, NewItem, Place};
+use crate::library::items::{self, Details, NewItem, Place};
 use crate::library::types::{FolderId, Item, ItemId, Origin, Progress, Residence, TagId};
 use crate::library::{content, folders, tags, LibraryError};
 use crate::net::RequestFailure;
@@ -160,6 +160,9 @@ pub struct Pushed {
     pub next: Option<Timestamp>,
     /// Why it stopped before the end of the queue, if it did.
     pub stopped: Option<Stopped>,
+    /// Whether an article that was saved took its title, or another of its
+    /// details, from the answer: the lists have to read it again.
+    pub named: bool,
 }
 
 /// Why a [`push`] stopped before the end of the queue.
@@ -360,6 +363,8 @@ struct Pass {
     looks: HashMap<RowId, u32>,
     /// Tags that the account has no more.
     gone_tags: HashSet<remote::TagId>,
+    /// What [`Pushed::named`] says.
+    named: bool,
 }
 
 /// What follows an answer.
@@ -401,6 +406,7 @@ where
         paused: 0,
         looks: HashMap::new(),
         gone_tags: HashSet::new(),
+        named: false,
     };
     let mut answered = None;
     loop {
@@ -606,6 +612,7 @@ fn report(
             .transpose()
             .map_err(|_| LibraryError::InvalidData)?,
         stopped,
+        named: pass.named,
     })
 }
 

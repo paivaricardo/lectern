@@ -1212,4 +1212,6 @@ mod shell_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tour_tests;
+#[cfg(test)]
 mod undo_tests;

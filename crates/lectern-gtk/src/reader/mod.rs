@@ -292,6 +292,11 @@ impl Reader {
         self.sheet.as_ref().and_then(Sheet::place)
     }
 
+    /// Whether the person has touched the article since it opened.
+    pub(crate) fn touched(&self) -> bool {
+        self.phone.is_touched()
+    }
+
     /// The scrolled area of the text.
     pub(crate) fn scroller(&self) -> gtk::ScrolledWindow {
         self.bridge.widget().clone()

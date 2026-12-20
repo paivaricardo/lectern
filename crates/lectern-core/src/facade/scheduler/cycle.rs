@@ -404,6 +404,9 @@ where
         move |notice| heard.tell(&notice),
     )
     .await?;
+    if pushed.named {
+        core.publish(Event::Articles(Articles::Unknown));
+    }
     Ok(pushed)
 }
 

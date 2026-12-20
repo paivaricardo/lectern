@@ -87,6 +87,34 @@ async fn an_action_put_off_is_not_undone_by_a_later_save_of_the_same_page() -> T
 }
 
 #[tokio::test]
+async fn a_save_takes_the_title_of_the_answer_and_replaces_none() -> TestResult {
+    let app = App::new().await?;
+    let known = remote::SaveRequest {
+        url: Some(PAGE.to_owned()),
+        title: Some("What Instapaper calls it".to_owned()),
+        ..remote::SaveRequest::default()
+    };
+    app.server.other_app().save_bookmark(&known).await?;
+    let (item, _) = app.save(PAGE).await?;
+    assert_eq!(app.item(item).await?.title, None);
+    app.push_all().await?;
+    let title = app.item(item).await?.title;
+    assert_eq!(title.as_deref(), Some("What Instapaper calls it"));
+
+    let other = "https://example.org/blank";
+    let blank = remote::SaveRequest {
+        url: Some(other.to_owned()),
+        title: Some("  ".to_owned()),
+        ..remote::SaveRequest::default()
+    };
+    app.server.other_app().save_bookmark(&blank).await?;
+    let (item, _) = app.save(other).await?;
+    app.push_all().await?;
+    assert_eq!(app.item(item).await?.title, None);
+    Ok(())
+}
+
+#[tokio::test]
 async fn the_mark_of_no_text_leaves_with_the_first_answer() -> TestResult {
     let app = App::new().await?;
     let (item, _) = app.save(PAGE).await?;

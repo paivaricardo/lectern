@@ -6,9 +6,9 @@
 use super::{
     account, content, folders, found, guarded, is_renamed_again, items, local_tag, queue, refuse,
     remote, settle_failure, tags, Action, Answer, ApiError, Bookmark, BookmarkId, Connection,
-    Destination, FolderId, Item, ItemId, LibraryError, NewItem, Notice, Origin, Pass, Place,
-    Progress, QueuedTag, Refusal, Request, Residence, Sending, Stored, TagId, Then, Timestamp,
-    Transaction,
+    Destination, Details, FolderId, Item, ItemId, LibraryError, NewItem, Notice, Origin, Pass,
+    Place, Progress, QueuedTag, Refusal, Request, Residence, Sending, Stored, TagId, Then,
+    Timestamp, Transaction,
 };
 
 // --- The answers ------------------------------------------------------------
@@ -207,8 +207,38 @@ pub(super) fn saved(
     leave(transaction, pass, sending)?;
     drop_deletes_of_another(transaction, kept, bookmark.id)?;
     queue::set_bookmark(transaction, kept, bookmark.id)?;
+    pass.named |= take_details(transaction, kept, bookmark)?;
     take_tags(transaction, kept, &sending.named, &bookmark.tags)?;
     Ok(Then::GoOn)
+}
+
+/// Gives an item what its bookmark says of the article, where the item has
+/// nothing: an address that was just saved has no title, and the pull that
+/// would bring it may be half an hour away, as the push that sent the save
+/// asks for none. Returns whether there was anything to give.
+fn take_details(
+    transaction: &Transaction<'_>,
+    item: ItemId,
+    bookmark: &Bookmark,
+) -> Result<bool, LibraryError> {
+    let here = items::get(transaction, item)?;
+    let missing = |here: Option<&String>, theirs: Option<&String>| {
+        theirs
+            .filter(|theirs| here.is_none() && !theirs.trim().is_empty())
+            .cloned()
+    };
+    let details = Details {
+        title: missing(here.title.as_ref(), bookmark.title.as_ref()),
+        author: missing(here.author.as_ref(), bookmark.author.as_ref()),
+        description: missing(here.description.as_ref(), bookmark.description.as_ref()),
+        image_url: missing(here.image_url.as_ref(), bookmark.image.as_ref()),
+        published_at: bookmark.pubtime.filter(|_| here.published_at.is_none()),
+    };
+    let any = details != Details::default();
+    if any {
+        items::set_details(transaction, item, &details)?;
+    }
+    Ok(any)
 }
 
 /// The article `item`, which is alive, has the bookmark: a delete of that
