@@ -14,7 +14,7 @@ use std::error::Error;
 use std::fmt::Write as _;
 use std::fs;
 use std::io;
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicI64, AtomicUsize};
@@ -3831,16 +3831,17 @@ async fn the_library_is_told_of_a_lost_cache_before_the_first_image_of_an_open_i
 #[tokio::test]
 async fn a_marker_that_cannot_be_written_does_not_tell_the_library_twice() -> TestResult {
     let dir = tempfile::tempdir()?;
-    let parent = dir.path().join("locked");
-    fs::create_dir(&parent)?;
-    let mut app = App::in_folder(dir, parent.join("images")).await?;
+    let folder = dir.path().join("images");
+    let mut app = App::in_folder(dir, folder.clone()).await?;
     app.refuse("/p1.png", 500, 1).await;
     let cover = app.address("/p1.png");
     let id = app
         .on_instapaper(1, |item| item.image_url = Some(cover))
         .await?;
     let parse = app.connect().await?;
-    fs::set_permissions(&parent, fs::Permissions::from_mode(0o555))?;
+    // A link to nowhere in the place of the folder: the marker is not there, and
+    // nobody can make it. Permissions would not do, as the CI runs as root.
+    symlink("nowhere", &folder)?;
 
     let first = app.run(Some(&parse)).await;
     assert!(matches!(first.stopped, Some(Stop::Cache(_))), "{first:?}");
@@ -3851,7 +3852,7 @@ async fn a_marker_that_cannot_be_written_does_not_tell_the_library_twice() -> Te
             images::postpone(connection, &item, at(START + 10))
         })
         .await?;
-    fs::set_permissions(&parent, fs::Permissions::from_mode(0o755))?;
+    fs::remove_file(&folder)?;
     app.advance(10);
 
     app.run(Some(&parse)).await;
