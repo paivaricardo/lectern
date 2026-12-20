@@ -76,6 +76,12 @@ pub enum Input {
     /// until it comes, until the person chooses another, or until it is known
     /// not to belong here.
     Select(ItemId),
+    /// Take the keyboard: the focus goes to the chosen row, or to the first
+    /// one, so that the arrows work at once. The rows may not be there yet (the
+    /// app has just opened, or the section was just entered): the list
+    /// remembers it until they come, and forgets it if the person has put the
+    /// focus somewhere else by then.
+    Focus,
     /// The window's arrangement changed.
     Layout(Layout),
     /// An action of this screen's was fired: Next and Previous Item, Search,
@@ -228,7 +234,8 @@ impl SimpleComponent for List {
             Input::Layout(layout) => self.layout = layout,
             Input::Action(Id::Search) => self.search.emit(search::Input::Toggle),
             Input::Action(Id::MainMenu) => self.main_menu.popup(),
-            Input::Action(_) => {}
+            // The rows, and the focus on them, come with TAR-067.
+            Input::Action(_) | Input::Focus => {}
             Input::Save(message) => self.save.emit(message),
             Input::Left(item) => {
                 if self.selected == Some(item) {
