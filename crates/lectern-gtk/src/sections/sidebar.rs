@@ -24,6 +24,7 @@ use super::plan::{Group, Kind, Row, Target};
 use super::Input;
 use crate::actions::catalog::Id;
 use crate::contract::{Destination, ItemId, View};
+use crate::folders::Accepting;
 
 /// The class of the sidebar, for `sections.css`.
 const CLASS: &str = "sections-sidebar";
@@ -31,6 +32,10 @@ const CLASS: &str = "sections-sidebar";
 const MORE: &str = "sections-more";
 /// The class that the sidebar has while the menu of a folder is open.
 const FOLDER_MENU: &str = "sections-folder";
+/// The class of a row that cannot take the article that is being dragged.
+const REFUSES: &str = "sections-refuses";
+/// The class of the row that the pointer is over, with an article that it takes.
+const DROP_HERE: &str = "sections-drop-here";
 
 /// The part of a group that tells its shape: its plus and the rows it leads
 /// to. (The title is the place of the section: the same section is always in
@@ -54,6 +59,8 @@ pub struct ToRead {
     leaving: Rc<Cell<bool>>,
     /// The words of the row of "Show All Tags", if there is one.
     show_all: RefCell<Option<String>>,
+    /// Who takes the article that is being dragged, once `folders` said.
+    accepting: Rc<RefCell<Option<Accepting>>>,
 }
 
 impl ToRead {
@@ -67,6 +74,7 @@ impl ToRead {
         let wanted: Rc<Cell<Option<View>>> = Rc::default();
 
         let leaving = Rc::new(Cell::new(false));
+        let accepting: Rc<RefCell<Option<Accepting>>> = Rc::default();
 
         let_go_when_leaving(&widget, &rows, &quiet, &wanted, &leaving);
 
@@ -136,33 +144,7 @@ impl ToRead {
             }
         });
 
-        // An article dropped on Inbox, the Archive or a folder.
-        widget.setup_drop_target(gdk::DragAction::MOVE, &[glib::Type::I64]);
-        widget.connect_drop_enter({
-            let rows = Rc::clone(&rows);
-            move |_, index| {
-                if destination(&rows.borrow(), index).is_some() {
-                    gdk::DragAction::MOVE
-                } else {
-                    gdk::DragAction::empty()
-                }
-            }
-        });
-        widget.connect_drop({
-            let (rows, input) = (Rc::clone(&rows), input.clone());
-            move |_, index, value, _| {
-                let (Some(to), Ok(item)) = (destination(&rows.borrow(), index), value.get::<i64>())
-                else {
-                    return false;
-                };
-                input
-                    .send(Input::Dropped {
-                        item: ItemId(item),
-                        to,
-                    })
-                    .is_ok()
-            }
-        });
+        take_articles(&widget, &rows, &accepting, input);
 
         Self {
             widget,
@@ -173,7 +155,24 @@ impl ToRead {
             wanted,
             leaving,
             show_all: RefCell::default(),
+            accepting,
         }
+    }
+
+    /// An article is being dragged, and `accepting` says who takes it; or the
+    /// drag ended (`None`). What refuses is dimmed, and refuses the drop.
+    pub fn accepting(&self, accepting: Option<Accepting>) {
+        *self.accepting.borrow_mut() = accepting;
+        self.mark_drag();
+        if self.accepting.borrow().is_none() {
+            outline(&self.widget, &self.rows.borrow(), None);
+        }
+    }
+
+    fn mark_drag(&self) {
+        let (sidebar, rows) = (self.widget.clone(), self.rows.borrow().clone());
+        let accepting = self.accepting.borrow().clone();
+        mark_drag(&sidebar, &rows, accepting.as_ref());
     }
 
     /// Shows `groups`, with the row of `view` selected.
@@ -188,6 +187,8 @@ impl ToRead {
         self.dim_show_all(groups);
         *self.shape.borrow_mut() = shape;
         *self.rows.borrow_mut() = groups.iter().flat_map(|group| group.rows.clone()).collect();
+        // The rows may be new ones, and a drag may be going on.
+        self.mark_drag();
         self.select(view);
         self.quiet.set(false);
     }
@@ -398,6 +399,150 @@ fn let_go_when_leaving(
     });
     // Back on screen before the main loop was idle.
     widget.connect_map(give_back);
+}
+
+/// An article dropped on Inbox, the Archive or a folder: the pointer is
+/// refused by the rows that cannot take it, once `accepting` is known, and the
+/// one that can is outlined.
+fn take_articles(
+    widget: &adw::Sidebar,
+    rows: &Rc<RefCell<Vec<Row>>>,
+    accepting: &Rc<RefCell<Option<Accepting>>>,
+    input: &relm4::Sender<Input>,
+) {
+    widget.setup_drop_target(gdk::DragAction::MOVE, &[glib::Type::I64]);
+    widget.connect_drop_enter({
+        let (rows, accepting) = (Rc::clone(rows), Rc::clone(accepting));
+        move |sidebar, index| {
+            let takes = destination(&rows.borrow(), index).is_some_and(|to| {
+                // Until `folders` has answered, the core is the one to refuse.
+                accepting
+                    .borrow()
+                    .as_ref()
+                    .is_none_or(|accepting| accepting.takes(to))
+            });
+            outline(sidebar, &rows.borrow(), takes.then_some(index));
+            if takes {
+                gdk::DragAction::MOVE
+            } else {
+                gdk::DragAction::empty()
+            }
+        }
+    });
+    // The pointer leaves the sidebar: nothing is outlined.
+    let motion = gtk::DropControllerMotion::new();
+    motion.connect_leave({
+        let (rows, widget) = (Rc::clone(rows), widget.downgrade());
+        move |_| {
+            if let Some(widget) = widget.upgrade() {
+                outline(&widget, &rows.borrow(), None);
+            }
+        }
+    });
+    widget.add_controller(motion);
+    widget.connect_drop({
+        let (rows, input, accepting) = (Rc::clone(rows), input.clone(), Rc::clone(accepting));
+        move |sidebar, index, value, _| {
+            let (Some(to), Ok(item)) = (destination(&rows.borrow(), index), value.get::<i64>())
+            else {
+                return false;
+            };
+            // Whatever the pointer said, a row that refuses the article does
+            // not take it.
+            let refuses = accepting
+                .borrow()
+                .as_ref()
+                .is_some_and(|accepting| accepting.refuses(to));
+            outline(sidebar, &rows.borrow(), None);
+            if refuses {
+                return false;
+            }
+            input
+                .send(Input::Dropped {
+                    item: ItemId(item),
+                    to,
+                })
+                .is_ok()
+        }
+    });
+}
+
+/// The row widgets of the sidebar, in the order of its items, each with the
+/// row of the plan that it shows: a widget that does not say the words of its
+/// row is not matched (the rows are `AdwSidebar`'s own, made when it wants).
+fn widgets_of(sidebar: &adw::Sidebar, rows: &[Row]) -> Vec<(usize, gtk::ListBoxRow)> {
+    fn walk(widget: &gtk::Widget, found: &mut Vec<gtk::ListBoxRow>) {
+        if let Some(row) = widget.downcast_ref::<gtk::ListBoxRow>() {
+            found.push(row.clone());
+            return;
+        }
+        let mut child = widget.first_child();
+        while let Some(next) = child {
+            walk(&next, found);
+            child = next.next_sibling();
+        }
+    }
+    fn says(widget: &gtk::Widget, text: &str) -> bool {
+        if widget
+            .downcast_ref::<gtk::Label>()
+            .is_some_and(|label| label.text() == text)
+        {
+            return true;
+        }
+        let mut child = widget.first_child();
+        while let Some(next) = child {
+            if says(&next, text) {
+                return true;
+            }
+            child = next.next_sibling();
+        }
+        false
+    }
+    let mut found = Vec::new();
+    walk(sidebar.upcast_ref(), &mut found);
+    found
+        .into_iter()
+        .enumerate()
+        .filter(|(at, widget)| {
+            rows.get(*at)
+                .is_some_and(|row| says(widget.upcast_ref(), &row.title))
+        })
+        .collect()
+}
+
+/// Dims the rows that cannot take the article being dragged, now and when the
+/// main loop is idle (the rows are made again at times).
+fn mark_drag(sidebar: &adw::Sidebar, rows: &[Row], accepting: Option<&Accepting>) {
+    let now = |sidebar: &adw::Sidebar, rows: &[Row], accepting: Option<&Accepting>| {
+        for (at, widget) in widgets_of(sidebar, rows) {
+            let refuses = accepting.is_some_and(|accepting| {
+                u32::try_from(at)
+                    .ok()
+                    .and_then(|at| destination(rows, at))
+                    .is_some_and(|to| accepting.refuses(to))
+            });
+            if refuses {
+                widget.add_css_class(REFUSES);
+            } else {
+                widget.remove_css_class(REFUSES);
+            }
+        }
+    };
+    now(sidebar, rows, accepting);
+    let (sidebar, rows, accepting) = (sidebar.clone(), rows.to_vec(), accepting.cloned());
+    glib::idle_add_local_once(move || now(&sidebar, &rows, accepting.as_ref()));
+}
+
+/// Outlines the row at `index`, and no other: the one under the pointer that
+/// takes the article.
+fn outline(sidebar: &adw::Sidebar, rows: &[Row], index: Option<u32>) {
+    for (at, widget) in widgets_of(sidebar, rows) {
+        if index.is_some_and(|index| index as usize == at) {
+            widget.add_css_class(DROP_HERE);
+        } else {
+            widget.remove_css_class(DROP_HERE);
+        }
+    }
 }
 
 /// Gives the row that says `title` the class that dims it, and takes the class

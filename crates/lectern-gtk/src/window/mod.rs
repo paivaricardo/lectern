@@ -414,6 +414,9 @@ impl SimpleComponent for Window {
             Msg::Folders(folders::Output::Present) => {
                 self.folders.widget().present(Some(&self.root));
             }
+            Msg::Folders(folders::Output::Accepting(accepting)) => {
+                self.sections.emit(sections::Input::Accepting(accepting));
+            }
             Msg::Preferences(preferences::Output::Connecting) => self.close_toast(),
             Msg::Preferences(preferences::Output::Present) => {
                 self.in_preferences = true;
@@ -849,6 +852,9 @@ impl Window {
                 }
             }
             list::Output::Searching(text) => self.search = text,
+            // Who takes the article is for `folders` to say, and the sidebar
+            // to show.
+            list::Output::Dragging(item) => self.folders.emit(folders::Input::Dragging(item)),
             list::Output::Found { item, view } => self.go_to(Errand {
                 view,
                 select: Some(item),

@@ -225,6 +225,8 @@ pub enum Input {
     More,
     /// The selection of the view changed, by the person or by the list.
     Chosen,
+    /// An article is being dragged, or the drag ended (`None`).
+    Dragging(Option<ItemId>),
     /// Enter, or a click or a tap on the row at this position.
     Activate(u32),
     /// End: the last article.
@@ -260,6 +262,9 @@ pub enum Output {
     /// the phone): the reader updates its buttons and keeps its place.
     /// `Selected` would reopen it from the top.
     Updated(OpenItem),
+    /// An article is being dragged (the sidebar dims the folders that cannot
+    /// take it), or the drag ended or was cancelled: `None`, always.
+    Dragging(Option<ItemId>),
 }
 
 #[cfg(test)]
@@ -314,6 +319,10 @@ impl SimpleComponent for List {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one widget after the other, in the order they are on the screen"
+    )]
     fn init(
         init: Self::Init,
         root: Self::Root,
@@ -360,6 +369,12 @@ impl SimpleComponent for List {
                 up: wiring(|| Input::GiveUp),
                 active: wiring(|| Input::NewDay),
                 near_end: wiring(|| Input::More),
+                dragging: {
+                    let sender = sender.input_sender().clone();
+                    Box::new(move |item| {
+                        let _ = sender.send(Input::Dragging(item));
+                    })
+                },
             },
         );
 
@@ -428,6 +443,7 @@ impl SimpleComponent for List {
         ComponentParts { model, widgets }
     }
 
+    #[expect(clippy::too_many_lines, reason = "one arm for each message")]
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>) {
         // The view chooses at once and its word (`Input::Chosen`) waits behind
         // the messages that were already there. It is heard before any of
@@ -461,6 +477,9 @@ impl SimpleComponent for List {
             Input::Action(Id::PreviousItem) => self.step(-1, &sender),
             // `Chosen` was heard above.
             Input::Action(_) | Input::Chosen => {}
+            Input::Dragging(item) => {
+                let _ = sender.output(Output::Dragging(item));
+            }
             Input::Focus => self.focus_wanted = Some(Keyboard(self.rows.keyboard())),
             Input::Save(message) => self.save.emit(message),
             Input::Left(item) => self.left(item),

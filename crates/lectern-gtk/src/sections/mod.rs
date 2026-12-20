@@ -115,6 +115,10 @@ pub enum Input {
     Layout(Layout),
     /// An action of this screen's was fired: the four areas.
     Action(Id),
+    /// An article is being dragged, and this says who takes it: the sidebar
+    /// dims the rows that refuse, and refuses the drop there. `None`: the
+    /// drag ended, or the answer is not known yet.
+    Accepting(Option<crate::folders::Accepting>),
 
     // What follows is this screen's own wiring: nobody else sends it.
     /// What the core says.
@@ -295,6 +299,7 @@ impl SimpleComponent for Sections {
             Input::Action(Id::AreaBooks) => self.choose_area(Area::Books, &sender),
             Input::Action(Id::SyncNow) => self.status.emit(status::Input::Action(Id::SyncNow)),
             Input::Action(_) => {}
+            Input::Accepting(accepting) => self.sidebar.accepting(accepting),
 
             Input::Core(event) => self.on_event(&event, &sender),
             Input::Sidebar(ticket, answer) => {

@@ -279,7 +279,9 @@ impl RelmListItem for Entry {
         self.shared.show();
     }
 
-    fn unbind(&mut self, _widgets: &mut Self::Widgets, _root: &mut Self::Root) {
+    fn unbind(&mut self, _widgets: &mut Self::Widgets, root: &mut Self::Root) {
+        // The widget may show another article next, which nobody drags.
+        root.remove_css_class(DRAGGED);
         *self.shared.bound.borrow_mut() = None;
         let mut thumb = self.shared.thumb.borrow_mut();
         thumb.0 = None;
@@ -332,6 +334,54 @@ fn mark(icon: &str, css: &str) -> gtk::Image {
         .css_classes([css])
         .visible(false)
         .build()
+}
+
+/// The class of a row whose article is being dragged.
+const DRAGGED: &str = "list-dragged";
+
+/// What a row says of the drag of its article: that it began and, once, that
+/// it ended, however it ended.
+///
+/// The article may leave the list in the middle (a sync), and its row with it:
+/// a row that is out of the window reaches nobody. So the end is told through
+/// the view that held the row when the drag began, or the sidebar would stay
+/// dimmed.
+#[derive(Clone)]
+struct DragTeller {
+    row: glib::WeakRef<gtk::Box>,
+    /// The view that was told of the beginning and not yet of the end.
+    told: Rc<RefCell<Option<glib::WeakRef<gtk::Widget>>>>,
+}
+
+impl DragTeller {
+    fn new(row: &gtk::Box) -> Self {
+        Self {
+            row: row.downgrade(),
+            told: Rc::default(),
+        }
+    }
+
+    fn begin(&self, item: ItemId) {
+        let Some(row) = self.row.upgrade() else {
+            return;
+        };
+        let Some(view) = row.ancestor(gtk::ListView::static_type()) else {
+            return;
+        };
+        row.add_css_class(DRAGGED);
+        let _ = view.activate_action("dragging.begin", Some(&item.0.to_variant()));
+        *self.told.borrow_mut() = Some(view.downgrade());
+    }
+
+    fn end(&self) {
+        if let Some(row) = self.row.upgrade() {
+            row.remove_css_class(DRAGGED);
+        }
+        let told = self.told.borrow_mut().take();
+        if let Some(view) = told.and_then(|view| view.upgrade()) {
+            let _ = view.activate_action("dragging.end", None);
+        }
+    }
 }
 
 impl RowView {
@@ -461,6 +511,29 @@ impl RowView {
         source_of_drag.connect_prepare({
             let id = Rc::clone(&id);
             move |_, _, _| Some(drag::provider(ItemId(id.get())))
+        });
+        // The sidebar dims the folders that cannot take it, while it is held:
+        // `Rows` answers these two actions (`dragging.begin`, `dragging.end`).
+        // The signals are heard with their values as they come (the drag
+        // itself is not needed), so that a test can say them.
+        let teller = DragTeller::new(&root);
+        source_of_drag.connect_local("drag-begin", false, {
+            let (id, teller) = (Rc::clone(&id), teller.clone());
+            move |_| {
+                teller.begin(ItemId(id.get()));
+                None
+            }
+        });
+        source_of_drag.connect_local("drag-cancel", false, {
+            let teller = teller.clone();
+            move |_| {
+                teller.end();
+                Some(false.to_value())
+            }
+        });
+        source_of_drag.connect_local("drag-end", false, move |_| {
+            teller.end();
+            None
         });
         root.add_controller(source_of_drag);
 

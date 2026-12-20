@@ -43,3 +43,15 @@ row.sections-more label {
 .sections-sidebar.page list.boxed-list > row {
   min-height: 45px;
 }
+
+/* An article is being dragged (`design/mockups/shell.html`, `.no-drop` and
+   `.drop-target`): the rows that cannot take it are dimmed, and the one under
+   the pointer that can is outlined (sidebar.rs). */
+row.sections-refuses {
+  opacity: 0.4;
+}
+
+row.sections-drop-here {
+  outline: 2px solid color-mix(in srgb, var(--accent-color) 60%, transparent);
+  outline-offset: -2px;
+}

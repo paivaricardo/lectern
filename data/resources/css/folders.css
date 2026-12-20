@@ -5,3 +5,54 @@
 
 /* The styles of the folders screen: only its own classes, named for the screen
    (.folders-...). Nothing in here may reach the widgets of another screen. */
+
+/* Move to Folder…: 280 px of content in the popover, a bold heading, rows of 32 px with
+   the check on the right, and a quiet line when some folders were left out. */
+/* The class is on the popover: "contents" is what is inside it. */
+.folders-move > contents {
+  min-width: 280px;
+  padding: 8px;
+}
+
+.folders-heading {
+  margin: 4px 6px 10px;
+  font-weight: 700;
+}
+
+.folders-search {
+  margin: 0 0 6px;
+}
+
+.folders-choices {
+  background: transparent;
+}
+
+.folders-choice {
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 9px;
+}
+
+.folders-choice:hover,
+.folders-choice.folders-reach {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.folders-choice:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent-bg-color) 60%, transparent);
+  outline-offset: -2px;
+}
+
+.folders-note {
+  margin: 12px 6px;
+}
+
+.folders-hint {
+  margin: 8px 6px 4px;
+  font-size: 82%;
+}
+
+/* The line of the name dialog that says what the core refused. */
+.folders-problem {
+  margin-top: 6px;
+}

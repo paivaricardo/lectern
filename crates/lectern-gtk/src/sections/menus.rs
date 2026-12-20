@@ -20,8 +20,9 @@ use crate::actions::catalog::Id;
 ///   connected: "On Instapaper" or "Only in Lectern". It explains why only one
 ///   has Rename Folder…, which is absent from the other and not insensitive,
 ///   since nothing the reader does could turn it on.
-/// - Delete Folder comes last, apart from the rest when there is something
-///   before it.
+/// - Move Up and Move Down come after it, in a section of their own; the
+///   folders screen makes them insensitive at the ends.
+/// - Delete Folder comes last, apart from the rest.
 /// - A tag has Rename Tag….
 pub fn fill(menu: &gio::Menu, row: &Row, connected: bool) {
     menu.remove_all();
@@ -35,17 +36,22 @@ pub fn fill(menu: &gio::Menu, row: &Row, connected: bool) {
                 }
             });
             let first = gio::Menu::new();
+            let order = gio::Menu::new();
+            order.append_item(&Id::MoveUp.menu_item());
+            order.append_item(&Id::MoveDown.menu_item());
             let delete = Id::DeleteFolder.menu_item();
             if only_here {
                 first.append_item(&Id::RenameFolder.menu_item());
                 menu.append_section(title.as_deref(), &first);
+                menu.append_section(None, &order);
                 let last = gio::Menu::new();
                 last.append_item(&delete);
                 menu.append_section(None, &last);
             } else {
-                // The title and Delete Folder share a section, as drawn.
+                // The title, the order and Delete Folder, as drawn.
+                menu.append_section(title.as_deref(), &order);
                 first.append_item(&delete);
-                menu.append_section(title.as_deref(), &first);
+                menu.append_section(None, &first);
             }
         }
         Kind::Tag => {
@@ -116,7 +122,13 @@ mod tests {
     fn a_folder_on_instapaper_has_only_delete_and_says_where_it_lives() {
         assert_eq!(
             menu_of(Kind::Folder { only_here: false }, true),
-            ["# On Instapaper", "win.delete-folder"]
+            [
+                "# On Instapaper",
+                "win.move-up",
+                "win.move-down",
+                "---",
+                "win.delete-folder"
+            ]
         );
     }
 
@@ -128,6 +140,9 @@ mod tests {
                 "# Only in Lectern",
                 "win.rename-folder",
                 "---",
+                "win.move-up",
+                "win.move-down",
+                "---",
                 "win.delete-folder"
             ]
         );
@@ -137,11 +152,18 @@ mod tests {
     fn without_an_account_there_is_no_title_since_nothing_is_marked() {
         assert_eq!(
             menu_of(Kind::Folder { only_here: true }, false),
-            ["win.rename-folder", "---", "win.delete-folder"]
+            [
+                "win.rename-folder",
+                "---",
+                "win.move-up",
+                "win.move-down",
+                "---",
+                "win.delete-folder"
+            ]
         );
         assert_eq!(
             menu_of(Kind::Folder { only_here: false }, false),
-            ["win.delete-folder"]
+            ["win.move-up", "win.move-down", "---", "win.delete-folder"]
         );
     }
 

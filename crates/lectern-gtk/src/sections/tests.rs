@@ -1425,11 +1425,18 @@ fn delete_folder_is_the_one_entry_of_the_menu_in_the_destructive_color_in_both_m
             .map(|(name, _)| name.clone())
             .collect::<Vec<_>>()
     };
-    assert_eq!(names(&local), ["Rename Folder…", "Delete Folder"]);
-    assert_eq!(names(&instapaper), ["Delete Folder"]);
-    assert_eq!(local[1].1, red, "Delete Folder is red");
+    assert_eq!(
+        names(&local),
+        ["Rename Folder…", "Move Up", "Move Down", "Delete Folder"]
+    );
+    assert_eq!(
+        names(&instapaper),
+        ["Move Up", "Move Down", "Delete Folder"]
+    );
+    assert_eq!(local[3].1, red, "Delete Folder is red");
     assert_ne!(local[0].1, red, "Rename Folder… is not");
-    assert_eq!(instapaper[0].1, red, "also in the folder on Instapaper");
+    assert_ne!(local[1].1, red, "Move Up is not");
+    assert_eq!(instapaper[2].1, red, "also in the folder on Instapaper");
 }
 
 #[gtk::test]

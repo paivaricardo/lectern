@@ -16,7 +16,7 @@ use std::rc::Rc;
 
 use relm4::adw;
 use relm4::gtk::prelude::*;
-use relm4::gtk::{self, glib};
+use relm4::gtk::{self, gio, glib};
 use relm4::typed_view::list::TypedListView;
 
 use super::row::{Context, Entry};
@@ -40,6 +40,8 @@ pub struct Callbacks {
     pub active: Box<dyn Fn()>,
     /// The person came close to the last row loaded.
     pub near_end: Box<dyn Fn()>,
+    /// An article is being dragged, or the drag ended (`None`), however it did.
+    pub dragging: Box<dyn Fn(Option<ItemId>)>,
 }
 
 /// The rows on screen.
@@ -105,6 +107,24 @@ impl Rows {
             .hscrollbar_policy(gtk::PolicyType::Never)
             .child(&list.view)
             .build();
+
+        // What a row says when its article is dragged (`row.rs`).
+        let dragging: Rc<dyn Fn(Option<ItemId>)> = Rc::from(callbacks.dragging);
+        let group = gio::SimpleActionGroup::new();
+        let begin = gio::SimpleAction::new("begin", Some(glib::VariantTy::INT64));
+        begin.connect_activate({
+            let dragging = Rc::clone(&dragging);
+            move |_, item| {
+                if let Some(item) = item.and_then(glib::Variant::get::<i64>) {
+                    dragging(Some(ItemId(item)));
+                }
+            }
+        });
+        let end = gio::SimpleAction::new("end", None);
+        end.connect_activate(move |_, _| dragging(None));
+        group.add_action(&begin);
+        group.add_action(&end);
+        scroll.insert_action_group("dragging", Some(&group));
 
         // Told at every move and every change of size while the end is near:
         // `Listing::more` answers once for a page that is on its way, and
