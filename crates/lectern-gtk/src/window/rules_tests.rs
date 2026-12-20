@@ -13,7 +13,9 @@ use super::style::Style;
 use super::tests::{open, window_of};
 use super::*;
 use crate::contract::{FolderId, ItemId};
-use crate::testing::display::{resize, start_application, wait_for_frames, wait_until};
+use crate::testing::display::{
+    draw_content, resize, start_application, wait_for_frames, wait_until,
+};
 use crate::testing::fixture::Fixture;
 use crate::testing::ComponentTester;
 
@@ -120,6 +122,78 @@ fn delete_typed_in_discover_does_nothing_to_the_article_left_behind() {
         script.on.delete.times() == 0,
         "Delete reached the core in Discover"
     );
+}
+
+// --- Save an Article ----------------------------------------------------------------
+
+/// The "+" of the header of the list.
+fn save_button(shell: &ComponentTester<Window>) -> gtk::MenuButton {
+    all_of::<gtk::MenuButton>(shell.model().list.widget())
+        .into_iter()
+        .find(|button| button.icon_name().as_deref() == Some("list-add-symbolic"))
+        .expect("the button of Save")
+}
+
+/// What Ctrl+N does now: whether the popover opens. It is closed again.
+fn ctrl_n_opens(shell: &ComponentTester<Window>) -> bool {
+    use crate::testing::display::press;
+    use gtk::gdk::{Key, ModifierType};
+
+    press(Key::n, ModifierType::CONTROL_MASK);
+    shell.process_events();
+    let popover = save_button(shell).popover().expect("a popover");
+    let opened = popover.is_mapped();
+    popover.popdown();
+    wait_until("the popover to close", || !popover.is_mapped());
+    opened
+}
+
+#[gtk::test]
+fn save_an_article_is_in_to_read_only_by_the_key_and_by_the_button() {
+    let shell = open();
+    let window = window_of(&shell);
+    assert!(save_button(&shell).is_visible());
+    assert!(ctrl_n_opens(&shell));
+
+    for area in [Area::Discover, Area::Documents, Area::Books] {
+        shell.send_input(Msg::Sections(sections::Output::AreaChosen(area)));
+        shell.process_events();
+        assert!(!save_button(&shell).is_visible(), "{area:?}");
+        assert!(!enabled(&window, Id::SaveArticle), "{area:?}");
+        assert!(!ctrl_n_opens(&shell), "{area:?}");
+    }
+
+    shell.send_input(Msg::Sections(sections::Output::AreaChosen(Area::ToRead)));
+    shell.process_events();
+    assert!(save_button(&shell).is_visible());
+    assert!(ctrl_n_opens(&shell));
+}
+
+#[gtk::test]
+fn an_app_that_opens_in_another_area_offers_no_save_until_to_read_comes() {
+    start_application();
+    let fixture = Fixture::new();
+    let shell = ComponentTester::<Window>::launch_keeping(
+        Init {
+            area: Area::Discover,
+            view: crate::contract::INBOX,
+            core: fixture.core(),
+            settings: None,
+        },
+        fixture,
+    );
+    let window = window_of(&shell);
+    draw_content(&window, false);
+    window.present();
+    wait_until("the window", || window.is_mapped());
+    shell.process_events();
+    assert!(!save_button(&shell).is_visible());
+    assert!(!enabled(&window, Id::SaveArticle));
+
+    shell.send_input(Msg::Sections(sections::Output::AreaChosen(Area::ToRead)));
+    shell.process_events();
+    assert!(save_button(&shell).is_visible());
+    assert!(enabled(&window, Id::SaveArticle));
 }
 
 // --- Enter on the list ----------------------------------------------------------

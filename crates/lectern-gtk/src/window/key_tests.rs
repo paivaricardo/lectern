@@ -207,20 +207,26 @@ fn a_letter_with_nothing_open_does_nothing() {
 fn the_keys_with_a_modifier_still_act_in_the_search() {
     let typing = Typing::new();
 
-    press(Key::n, CTRL);
     press(Key::_1, CTRL);
     press(Key::r, CTRL);
     press(Key::F9, NONE);
 
     assert_eq!(
         typing.fired(),
-        [
-            Id::SaveArticle,
-            Id::AreaDiscover,
-            Id::SyncNow,
-            Id::ToggleSidebar
-        ]
+        [Id::AreaDiscover, Id::SyncNow, Id::ToggleSidebar]
     );
+    assert_eq!(typing.entry.text(), "", "no letter reached the entry");
+}
+
+#[gtk::test]
+fn ctrl_n_acts_in_the_search_too() {
+    // By itself: the popover that it opens takes the keys that follow, and the
+    // key is To Read's only, so it cannot come after Ctrl+1.
+    let typing = Typing::new();
+
+    press(Key::n, CTRL);
+
+    assert_eq!(typing.fired(), [Id::SaveArticle]);
     assert_eq!(typing.entry.text(), "", "no letter reached the entry");
 }
 
@@ -229,8 +235,9 @@ fn the_typed_keys_wait_for_the_widget_in_focus_and_the_others_do_not() {
     // What a popover with an entry needs, since its keys go the same way as
     // the search's: the window takes a letter only in the bubble phase, after
     // the widget in focus, and an accelerator of the application is offered
-    // to the window before it. (A popover has a surface of its own, where the
-    // fake browser has no way to type: the order is proved here instead.)
+    // to the window before it. (The keys do reach a popover on Broadway, with
+    // `press`: `save::tests` types Return, the keypad's Enter and Esc into
+    // Save's. This test proves the order itself, in the controllers.)
     let shell = open();
     let window = window_of(&shell);
 

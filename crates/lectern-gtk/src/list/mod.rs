@@ -1037,6 +1037,8 @@ impl List {
     /// What the pane shows: the rows, the empty state of the section when it
     /// has none, or the page of an area that has no list yet.
     fn sync_pages(&mut self) {
+        // Save an Article is To Read's only (`shell.md`, the panes).
+        self.save.widget().set_visible(self.area == Area::ToRead);
         if self.area != Area::ToRead {
             self.coming.set_child(Some(&coming::page(self.area)));
             self.pages.set_visible_child_name(COMING);

@@ -299,6 +299,7 @@ impl SimpleComponent for Window {
         for id in ITEM_ACTIONS.into_iter().chain([Id::Undo]) {
             catalog::set_enabled(&root, id, false);
         }
+        catalog::set_enabled(&root, Id::SaveArticle, init.area == Area::ToRead);
 
         // The style comes before the first frame, and the state of the window
         // is kept from the first moment: the close request, the end of the
@@ -768,6 +769,8 @@ impl Window {
             sections::Output::AreaChosen(area) => {
                 self.area = area;
                 self.refresh_item_actions();
+                // What is saved goes to To Read: the key is of that area only.
+                catalog::set_enabled(&self.root, Id::SaveArticle, area == Area::ToRead);
                 self.remembered.set((self.area, self.view));
                 self.list.emit(list::Input::Area(area));
                 self.reader.emit(reader::Input::Area(area));

@@ -35,6 +35,9 @@ use crate::library::types::{FolderId, Item};
 ///
 /// - the blanks around it go, and a missing scheme is `https://` when the text
 ///   begins like a host (`example.org/page`);
+/// - a blank inside is refused: two links pasted at once, or a link and its
+///   title, are not one address. The standard would take the line break out
+///   and join them, and the page saved would be one that nobody wrote;
 /// - only `http` and `https` are web addresses;
 /// - the scheme and the host are in lower case, a default port and an empty
 ///   path are written as the URL standard says;
@@ -55,6 +58,9 @@ impl Address {
     /// says none.
     pub fn parse(typed: &str) -> Result<Self, ContentError> {
         let text = typed.trim();
+        if text.contains(char::is_whitespace) {
+            return Err(ContentError::NotWebAddress);
+        }
         let mut url = match Url::parse(text).ok().filter(is_web) {
             Some(url) => url,
             // `localhost:8080/page` has a scheme, "localhost", for the parser.
@@ -89,8 +95,7 @@ fn is_web(url: &Url) -> bool {
 fn begins_like_a_host(text: &str) -> bool {
     let host = text.split(['/', '?', '#']).next().unwrap_or_default();
     let name = host.split(':').next().unwrap_or_default();
-    !text.contains(char::is_whitespace)
-        && !host.contains('@')
+    !host.contains('@')
         && !name.is_empty()
         && (name.contains('.') || name.eq_ignore_ascii_case("localhost"))
 }
@@ -379,6 +384,9 @@ mod tests {
             "   ",
             "hello",
             "two words.org",
+            "https://example.org/a https://example.org/b",
+            "https://example.org/a\nhttps://example.org/b",
+            "https://example.org/a The title of the page",
             "ftp://example.org/file",
             "mailto:ana@example.org",
             "javascript:alert(1)",
