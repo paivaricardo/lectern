@@ -32,12 +32,14 @@ libadwaita = { version = "0.9.2", features = ["v1_10"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 anyhow = "1.0.102"
-reqwest = { version = "0.13.4", features = ["blocking"], default-features = true }
 url = "2.5.8"
 scraper = "0.29.0"
 html-escape = "0.3"
 # The clock and the text of a date; the instants and dates are the core's.
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+# Reads the Markdown of an article for the provisional reader (TAR-075): the
+# core's version and features, so that the lock keeps one.
+pulldown-cmark = { version = "0.13.6", default-features = false }
 lectern-core = { path = "../lectern-core" }
 
 # Declared only for their features (see above).

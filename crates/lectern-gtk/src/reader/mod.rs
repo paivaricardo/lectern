@@ -219,14 +219,13 @@ impl SimpleComponent for Reader {
             Input::Action(_) => {}
             Input::Actions(message) => self.actions.emit(message),
             Input::More(message) => self.more.emit(message),
-            Input::Bridge(bridge::Output::Position { place, seen }) => {
-                if let (Some(open), Some(place), Some(seen)) =
-                    (self.item, Fraction::new(place), Fraction::new(seen))
-                {
+            Input::Bridge(bridge::Output::Position { item, place, seen }) => {
+                // On the item of the message, not the one that is open now.
+                if let (Some(place), Some(seen)) = (Fraction::new(place), Fraction::new(seen)) {
                     // Progress is kept for later: no toast if it fails.
                     self.services
                         .core
-                        .record_progress(open.id, place, seen)
+                        .record_progress(item, place, seen)
                         .detach();
                 }
             }
@@ -277,6 +276,7 @@ impl Reader {
                     .ok()
                     .and_then(|row| row.item.progress.map(|progress| progress.percentage));
                 self.bridge.emit(bridge::Input::Show {
+                    item: loaded.item,
                     document: text.clone(),
                     place,
                 });
