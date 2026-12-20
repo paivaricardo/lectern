@@ -1550,8 +1550,7 @@ async fn the_ends_of_the_cycles_come_in_the_order_of_their_beginnings_when_the_n
             }
         }
     });
-    let mut crossed = Vec::new();
-    for round in 0..300 {
+    for _ in 0..300 {
         let mut held = rig.fake.hold_next(Endpoint::SyncBookmarks);
         rig.core.sync_now().await.expect("asked");
         arrived(&mut held).await;
@@ -1564,15 +1563,12 @@ async fn the_ends_of_the_cycles_come_in_the_order_of_their_beginnings_when_the_n
         })
         .await;
         drop(held);
-        tokio::time::sleep(Duration::from_millis(2)).await;
-        let round_events = std::mem::take(&mut *locked(&seen));
-        if round_events != "SESE" {
-            crossed.push((round, round_events));
-        }
     }
+    // The stream ends with the core, so nothing of it is still on its way.
     rig.core.close().await.expect("closed");
     reader.await.expect("read");
-    assert!(crossed.is_empty(), "out of order: {crossed:?}");
+    let seen = locked(&seen).clone();
+    assert_eq!(seen, "SE".repeat(600), "out of order");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
