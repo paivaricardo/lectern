@@ -158,11 +158,8 @@ fn a_paywalled_text_in_pictures() {
     photograph(&bench, "reader-paywalled-end");
 }
 
-/// The page that waits. Its spinner never stops, and the headless display then
-/// holds a frame for seconds: taken by hand with
-/// `make test TEST_ARGS='-p lectern-gtk downloading -- --ignored'`.
+/// The page that waits, with its spinner.
 #[gtk::test]
-#[ignore = "a spinner on the headless display takes minutes: by hand"]
 fn the_page_that_downloads_in_pictures() {
     super::WAIT.set(Duration::from_millis(20));
     let (bench, row) = article();
