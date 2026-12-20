@@ -1322,7 +1322,8 @@ fn the_answer_of_an_old_rename_does_not_close_the_dialog_that_works() {
     wait_until("the second question", || gate.waiting() == 2);
 
     gate.answer(None);
-    rig.settle();
+    // Not `settle`: the spinner of the dialog turns, and the loop is never quiet.
+    run_for(std::time::Duration::from_millis(150));
 
     assert!(rig.is_dialog_open(), "the answer was not for this dialog");
     assert!(!rig.rename_button().is_sensitive(), "it still works");

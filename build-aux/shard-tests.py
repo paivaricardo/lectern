@@ -49,6 +49,8 @@ TRIES_OF_A_TEST = 2
 DISPLAYS_OF_A_SHARD = 6
 # How many seconds a test may take. The longest takes some ten on a free machine.
 TEST_LIMIT = float(os.environ.get("LECTERN_TEST_LIMIT", "180"))
+# A test that takes longer than this, in seconds, is named in the output.
+SLOW_TEST = 5
 # How much of the output of a failed test is shown.
 SHOWN_LINES = 300
 
@@ -119,6 +121,7 @@ def worker(binary, rest):
         if not display_is_alive():
             print("shard-tests: the display died before %s" % name, flush=True)
             sys.exit(DISPLAY_DIED)
+        started = time.time()
         try:
             done = subprocess.run(
                 [binary, "--exact", name] + rest,
@@ -128,6 +131,9 @@ def worker(binary, rest):
         except subprocess.TimeoutExpired as stopped:
             fail(name, "it did not end in %g seconds" % TEST_LIMIT, said(stopped.stdout))
             continue
+        took = time.time() - started
+        if took > SLOW_TEST:
+            print("shard-tests: %s took %.0f s" % (name, took), flush=True)
         output = done.stdout
         # A test that should panic is reported as `test NAME - should panic ... ok`;
         # the line printed here is the plain one, which is what the shard reads.

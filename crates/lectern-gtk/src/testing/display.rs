@@ -242,8 +242,9 @@ fn write_key(path: &std::ffi::OsStr, keyval: u32, state: gtk::gdk::ModifierType)
 /// [`wait_for_frames`]): a layout, a size, a style or an animation needs
 /// [`wait_until`] or [`wait_for_frames`], not this.
 ///
-/// It needs 30 ms with nothing to run, which never come while a timer shorter
-/// than that is on: the test fails and says so, after the patience of a wait.
+/// It needs 30 ms with nothing to run, which never come while a spinner turns
+/// or a timer shorter than that is on: the test fails and says so, after the
+/// patience of a wait. There, [`wait_until`] or [`run_for`].
 pub fn settle() {
     settle_for(PATIENCE);
 }
@@ -256,7 +257,7 @@ pub(super) fn settle_for(patience: Duration) {
     while quiet_since.elapsed() < Duration::from_millis(30) {
         assert!(
             Instant::now() < end,
-            "the main loop is never quiet: is there a timer that runs all the time?"
+            "the main loop is never quiet: is there a spinner, or a timer that runs all the time?"
         );
         if context.iteration(false) {
             quiet_since = Instant::now();
