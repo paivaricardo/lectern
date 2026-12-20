@@ -13,13 +13,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gtk::gdk::{Key, ModifierType};
+use lectern_core::facade::state::{Account, Status, Token};
 use relm4::{adw, gtk};
 
-use super::tests::{open, window_of};
+use super::tests::{open, open_on, window_of};
 use super::*;
 use crate::actions::catalog;
 use crate::contract::ItemId;
 use crate::testing::display::{press, resize, type_char, wait_for_frames, wait_until};
+use crate::testing::fixture::Fixture;
 use crate::testing::widget_inspection::find_descendant_by_type;
 use crate::testing::ComponentTester;
 
@@ -40,7 +42,19 @@ struct Typing {
 
 impl Typing {
     fn new() -> Self {
-        let shell = open();
+        // With an account: without one Sync Now is off, and so is its key.
+        let fixture = Fixture::new();
+        let (core, script) = fixture.scripted();
+        *script.status.lock().expect("a lock") = Some(Status {
+            account: Account::Connected {
+                username: None,
+                sync: true,
+                last_sync: None,
+                token: Token::Working,
+            },
+            ..Status::nothing()
+        });
+        let shell = open_on(core, fixture);
         let window = window_of(&shell);
         resize(&window, 1024, 768);
 

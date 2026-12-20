@@ -9,6 +9,7 @@
 use gettextrs::gettext;
 use lectern_core::content::ContentError;
 use lectern_core::facade::notice::{Change, Notice, Reason};
+use lectern_core::facade::state::Problem;
 use lectern_core::facade::FacadeError;
 use lectern_core::instapaper::ApiError;
 use lectern_core::library::LibraryError;
@@ -47,6 +48,29 @@ pub fn connection(error: &FacadeError) -> (String, bool) {
             (gettext("Instapaper is not answering"), true)
         }
         other => (sentence(other), false),
+    }
+}
+
+/// Why a cycle that the person asked for did not do all it could, in a
+/// sentence of its own, or `None` when the screens already say it: no network
+/// is the banner's, a token that stopped is the bar's, and the parser's quota
+/// is for Preferences. A cycle that nobody asked for says nothing at all (the
+/// caller's rule); this is the words for the one that was asked.
+pub fn problem(problem: &Problem) -> Option<String> {
+    match problem {
+        Problem::TokenRefused | Problem::ParseQuota => None,
+        // The network is there and Instapaper is not: the banner says nothing.
+        Problem::Offline => Some(gettext("Lectern could not reach Instapaper.")),
+        Problem::Suspended => Some(api(&ApiError::Forbidden {
+            message: String::new(),
+        })),
+        Problem::RateLimited { .. } => Some(api(&ApiError::RateLimited { retry_after: None })),
+        Problem::ServerFailing => Some(api(&ApiError::InvalidResponse)),
+        Problem::Storage(error) => Some(library(*error)),
+        Problem::Cache(kind) => Some(sentence(&FacadeError::Io(*kind))),
+        Problem::Internal => Some(gettext(
+            "Syncing stopped because of a problem in Lectern. Try again later.",
+        )),
     }
 }
 
@@ -242,6 +266,34 @@ mod tests {
             }),
             None
         );
+    }
+
+    #[test]
+    fn a_cycle_that_was_asked_for_and_failed_says_why_except_what_the_screens_already_say() {
+        use std::io::ErrorKind;
+
+        let told = [
+            Problem::Offline,
+            Problem::Suspended,
+            Problem::RateLimited { until: None },
+            Problem::ServerFailing,
+            Problem::Storage(LibraryError::NotFound),
+            Problem::Cache(ErrorKind::StorageFull),
+            Problem::Internal,
+        ];
+        for one in &told {
+            let text = problem(one).expect("words for it");
+            assert!(text.ends_with('.'), "{one:?}: {text}");
+            assert!(!text.contains('{') && !text.contains("::"), "{text}");
+        }
+        for one in [Problem::TokenRefused, Problem::ParseQuota] {
+            assert_eq!(problem(&one), None, "{one:?}");
+        }
+        // Told apart: what the person can do about each is not the same.
+        let all: Vec<_> = told.iter().filter_map(problem).collect();
+        for (at, one) in all.iter().enumerate() {
+            assert!(!all[at + 1..].contains(one), "{one}");
+        }
     }
 
     #[test]

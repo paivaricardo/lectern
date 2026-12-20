@@ -37,7 +37,7 @@ pub(super) fn open_scripted(fixture: Fixture) -> (ComponentTester<Window>, std::
     (open_on(core, fixture), script)
 }
 
-fn open_on(core: AppCore, fixture: Fixture) -> ComponentTester<Window> {
+pub(super) fn open_on(core: AppCore, fixture: Fixture) -> ComponentTester<Window> {
     start_application();
     let tester = ComponentTester::<Window>::launch_keeping(
         Init {

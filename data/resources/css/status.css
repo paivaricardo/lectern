@@ -5,3 +5,14 @@
 
 /* The styles of the status screen: only its own classes, named for the screen
    (.status-...). Nothing in here may reach the widgets of another screen. */
+
+/* The bar at the bottom of the sections pane (shell.md, "The area status"):
+   46 px in all. In GTK min-height does not count the padding, so it is 34 of
+   content and 6 above and below. A hairline above it, 20 px before the text and
+   6 around the button. The text is .caption (82 %) and the second line dimmed
+   and tabular (.dimmed and .numeric). */
+.status-bar {
+  min-height: 34px;
+  padding: 6px 6px 6px 20px;
+  box-shadow: inset 0 1px @sidebar_border_color;
+}
