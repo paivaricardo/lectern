@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 01:38-0300\n"
+"POT-Creation-Date: 2026-12-20 02:07-0300\n"
 "PO-Revision-Date: 2026-12-10 22:33-0300\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
@@ -223,8 +223,8 @@ msgid "On an archived article, Move to Inbox"
 msgstr ""
 
 #: crates/lectern-gtk/src/actions/catalog.rs:267
-#: crates/lectern-gtk/src/list/row.rs:411
-#: crates/lectern-gtk/src/list/row.rs:579
+#: crates/lectern-gtk/src/list/row.rs:433
+#: crates/lectern-gtk/src/list/row.rs:611
 msgid "Favorite"
 msgstr ""
 
@@ -612,17 +612,61 @@ msgid_plural "{} weeks ago"
 msgstr[0] "Hace {} semana"
 msgstr[1] "Hace {} semanas"
 
-#: crates/lectern-gtk/src/list/mod.rs:360
-#: crates/lectern-gtk/src/window/mod.rs:975
-msgid "Try Again"
+#: crates/lectern-gtk/src/list/finding.rs:204
+#: crates/lectern-gtk/src/list/finding.rs:385
+msgid "Search Results"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/mod.rs:562
+#: crates/lectern-gtk/src/list/finding.rs:253
+#: crates/lectern-gtk/src/list/mod.rs:595
 #, rust-format
 msgid "{} article"
 msgid_plural "{} articles"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/lectern-gtk/src/list/finding.rs:358
+msgid "Try a different search."
+msgstr ""
+
+#: crates/lectern-gtk/src/list/finding.rs:360
+msgid "Try a different search, or look in all of To Read from Inbox."
+msgstr ""
+
+#: crates/lectern-gtk/src/list/finding.rs:364
+msgid "No Results Found"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/finding.rs:394
+msgid "Search To Read"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/finding.rs:396
+#, rust-format
+msgid "Search {}"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/finding.rs:635
+msgid "No results"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/finding.rs:636
+#, rust-format
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/lectern-gtk/src/list/mod.rs:367
+#: crates/lectern-gtk/src/window/mod.rs:974
+msgid "Try Again"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/place.rs:61
+#: crates/lectern-gtk/src/sections/mod.rs:608
+#: crates/lectern-gtk/src/sections/plan.rs:101
+msgid "Archive"
+msgstr ""
 
 #: crates/lectern-gtk/src/list/day.rs:27
 msgctxt "a date in a row of the list, this year"
@@ -696,44 +740,44 @@ msgid ""
 "appears here."
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:407
-#: crates/lectern-gtk/src/list/row.rs:580
+#: crates/lectern-gtk/src/list/row.rs:429
+#: crates/lectern-gtk/src/list/row.rs:612
 msgid "Archived"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:409
-#: crates/lectern-gtk/src/list/row.rs:581
+#: crates/lectern-gtk/src/list/row.rs:431
+#: crates/lectern-gtk/src/list/row.rs:613
 #: crates/lectern-gtk/src/sections/menus.rs:32
 #: crates/lectern-gtk/src/sections/sidebar.rs:510
 #, fuzzy
 msgid "Only in Lectern"
 msgstr "Lectern"
 
-#: crates/lectern-gtk/src/list/row.rs:474
+#: crates/lectern-gtk/src/list/row.rs:498
 msgid "Untitled"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:501
+#: crates/lectern-gtk/src/list/row.rs:525
 msgid "Not downloaded"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:512
+#: crates/lectern-gtk/src/list/row.rs:536
 msgid "Finished"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:606
+#: crates/lectern-gtk/src/list/row.rs:639
 #, rust-format
 msgctxt "list row, reading time left"
 msgid "{} min left"
 msgstr ""
 
-#: crates/lectern-gtk/src/list/row.rs:608
+#: crates/lectern-gtk/src/list/row.rs:641
 #, fuzzy, rust-format
 msgctxt "list row, reading time"
 msgid "{} min"
 msgstr "Hace {} semana"
 
-#: crates/lectern-gtk/src/list/row.rs:621
+#: crates/lectern-gtk/src/list/row.rs:654
 #, rust-format
 msgctxt "list row, share read"
 msgid "{}%"
@@ -1066,22 +1110,17 @@ msgstr ""
 msgid "On Instapaper"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:607
+#: crates/lectern-gtk/src/sections/mod.rs:606
 #: crates/lectern-gtk/src/sections/plan.rs:92
 msgid "Inbox"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:608
+#: crates/lectern-gtk/src/sections/mod.rs:607
 #: crates/lectern-gtk/src/sections/plan.rs:95
 msgid "Favorites"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/mod.rs:609
-#: crates/lectern-gtk/src/sections/plan.rs:101
-msgid "Archive"
-msgstr ""
-
-#: crates/lectern-gtk/src/sections/mod.rs:623
+#: crates/lectern-gtk/src/sections/mod.rs:622
 msgid "Documents"
 msgstr ""
 
@@ -1240,7 +1279,7 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
-#: crates/lectern-gtk/src/window/mod.rs:971
+#: crates/lectern-gtk/src/window/mod.rs:970
 msgid "Show"
 msgstr ""
 

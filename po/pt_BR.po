@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 01:38-0300\n"
+"POT-Creation-Date: 2026-12-20 02:07-0300\n"
 "PO-Revision-Date: 2026-12-11 00:37-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -226,8 +226,8 @@ msgid "On an archived article, Move to Inbox"
 msgstr "Em um artigo arquivado, Mover para a Caixa de entrada"
 
 #: crates/lectern-gtk/src/actions/catalog.rs:267
-#: crates/lectern-gtk/src/list/row.rs:411
-#: crates/lectern-gtk/src/list/row.rs:579
+#: crates/lectern-gtk/src/list/row.rs:433
+#: crates/lectern-gtk/src/list/row.rs:611
 msgid "Favorite"
 msgstr "Favoritar"
 
@@ -624,17 +624,63 @@ msgid_plural "{} weeks ago"
 msgstr[0] "{} semana atrás"
 msgstr[1] "{} semanas atrás"
 
-#: crates/lectern-gtk/src/list/mod.rs:360
-#: crates/lectern-gtk/src/window/mod.rs:975
-msgid "Try Again"
-msgstr "Tentar novamente"
+#: crates/lectern-gtk/src/list/finding.rs:204
+#: crates/lectern-gtk/src/list/finding.rs:385
+msgid "Search Results"
+msgstr "Resultados da busca"
 
-#: crates/lectern-gtk/src/list/mod.rs:562
+#: crates/lectern-gtk/src/list/finding.rs:253
+#: crates/lectern-gtk/src/list/mod.rs:595
 #, rust-format
 msgid "{} article"
 msgid_plural "{} articles"
 msgstr[0] "{} artigo"
 msgstr[1] "{} artigos"
+
+#: crates/lectern-gtk/src/list/finding.rs:358
+msgid "Try a different search."
+msgstr "Tente uma busca diferente."
+
+#: crates/lectern-gtk/src/list/finding.rs:360
+msgid "Try a different search, or look in all of To Read from Inbox."
+msgstr ""
+"Tente uma busca diferente, ou procure em todo o Para ler, a partir da Caixa "
+"de entrada."
+
+#: crates/lectern-gtk/src/list/finding.rs:364
+msgid "No Results Found"
+msgstr "Nenhum resultado"
+
+#: crates/lectern-gtk/src/list/finding.rs:394
+msgid "Search To Read"
+msgstr "Buscar em Para ler"
+
+#: crates/lectern-gtk/src/list/finding.rs:396
+#, rust-format
+msgid "Search {}"
+msgstr "Buscar em {}"
+
+#: crates/lectern-gtk/src/list/finding.rs:635
+msgid "No results"
+msgstr "Nenhum resultado"
+
+#: crates/lectern-gtk/src/list/finding.rs:636
+#, rust-format
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{} resultado"
+msgstr[1] "{} resultados"
+
+#: crates/lectern-gtk/src/list/mod.rs:367
+#: crates/lectern-gtk/src/window/mod.rs:974
+msgid "Try Again"
+msgstr "Tentar novamente"
+
+#: crates/lectern-gtk/src/list/place.rs:61
+#: crates/lectern-gtk/src/sections/mod.rs:608
+#: crates/lectern-gtk/src/sections/plan.rs:101
+msgid "Archive"
+msgstr "Arquivo"
 
 #: crates/lectern-gtk/src/list/day.rs:27
 msgctxt "a date in a row of the list, this year"
@@ -717,43 +763,43 @@ msgstr ""
 "Adicione a etiqueta a um artigo em Editar etiquetas, ou pressione T, e o "
 "artigo aparece aqui."
 
-#: crates/lectern-gtk/src/list/row.rs:407
-#: crates/lectern-gtk/src/list/row.rs:580
+#: crates/lectern-gtk/src/list/row.rs:429
+#: crates/lectern-gtk/src/list/row.rs:612
 msgid "Archived"
 msgstr "Arquivado"
 
-#: crates/lectern-gtk/src/list/row.rs:409
-#: crates/lectern-gtk/src/list/row.rs:581
+#: crates/lectern-gtk/src/list/row.rs:431
+#: crates/lectern-gtk/src/list/row.rs:613
 #: crates/lectern-gtk/src/sections/menus.rs:32
 #: crates/lectern-gtk/src/sections/sidebar.rs:510
 msgid "Only in Lectern"
 msgstr "Só no Lectern"
 
-#: crates/lectern-gtk/src/list/row.rs:474
+#: crates/lectern-gtk/src/list/row.rs:498
 msgid "Untitled"
 msgstr "Sem título"
 
-#: crates/lectern-gtk/src/list/row.rs:501
+#: crates/lectern-gtk/src/list/row.rs:525
 msgid "Not downloaded"
 msgstr "Não baixado"
 
-#: crates/lectern-gtk/src/list/row.rs:512
+#: crates/lectern-gtk/src/list/row.rs:536
 msgid "Finished"
 msgstr "Concluído"
 
-#: crates/lectern-gtk/src/list/row.rs:606
+#: crates/lectern-gtk/src/list/row.rs:639
 #, rust-format
 msgctxt "list row, reading time left"
 msgid "{} min left"
 msgstr "mais {} min"
 
-#: crates/lectern-gtk/src/list/row.rs:608
+#: crates/lectern-gtk/src/list/row.rs:641
 #, rust-format
 msgctxt "list row, reading time"
 msgid "{} min"
 msgstr "{} min"
 
-#: crates/lectern-gtk/src/list/row.rs:621
+#: crates/lectern-gtk/src/list/row.rs:654
 #, rust-format
 msgctxt "list row, share read"
 msgid "{}%"
@@ -1103,22 +1149,17 @@ msgstr "Chega em uma versão futura"
 msgid "On Instapaper"
 msgstr "No Instapaper"
 
-#: crates/lectern-gtk/src/sections/mod.rs:607
+#: crates/lectern-gtk/src/sections/mod.rs:606
 #: crates/lectern-gtk/src/sections/plan.rs:92
 msgid "Inbox"
 msgstr "Caixa de entrada"
 
-#: crates/lectern-gtk/src/sections/mod.rs:608
+#: crates/lectern-gtk/src/sections/mod.rs:607
 #: crates/lectern-gtk/src/sections/plan.rs:95
 msgid "Favorites"
 msgstr "Favoritos"
 
-#: crates/lectern-gtk/src/sections/mod.rs:609
-#: crates/lectern-gtk/src/sections/plan.rs:101
-msgid "Archive"
-msgstr "Arquivo"
-
-#: crates/lectern-gtk/src/sections/mod.rs:623
+#: crates/lectern-gtk/src/sections/mod.rs:622
 msgid "Documents"
 msgstr "Documentos"
 
@@ -1278,7 +1319,7 @@ msgstr "Seções"
 msgid "Style"
 msgstr "Estilo"
 
-#: crates/lectern-gtk/src/window/mod.rs:971
+#: crates/lectern-gtk/src/window/mod.rs:970
 msgid "Show"
 msgstr "Mostrar"
 
