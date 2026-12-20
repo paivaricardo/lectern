@@ -1,14 +1,22 @@
 // SPDX-FileCopyrightText: 2026 Ricardo Paiva
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Preferences, with the Instapaper account (TAR-073): connect with an
-//! e-mail and a password (the token goes to the keyring), turn the sync on
-//! and off, sign out (`preferences.md`, "Accounts").
+//! Preferences, with the Instapaper account (TAR-073): connect with a personal
+//! token (it goes to the keyring), turn the sync on and off, disconnect
+//! (`preferences.md`, "Accounts").
 //!
 //! The root is the dialog; the window presents it for Preferences (Ctrl+,)
-//! and for "Connect Instapaper Again", which opens it at Accounts.
+//! and for "Connect Instapaper Again", which opens it at Accounts. The page of
+//! Accounts is its own component ([`accounts`]); the dialog tells it when it
+//! closes, so that an attempt is given up and the token forgotten.
 
-use relm4::{adw, ComponentParts, ComponentSender, SimpleComponent};
+pub mod accounts;
+
+use relm4::adw::prelude::*;
+use relm4::{
+    adw, Component, ComponentController, ComponentParts, ComponentSender, Controller,
+    SimpleComponent,
+};
 
 use crate::actions::catalog::Id;
 use crate::contract::Services;
@@ -24,10 +32,8 @@ pub enum Page {
 /// The dialog.
 pub struct Preferences {
     page: Page,
-    /// What the screen asks and listens with (TAR-073): the account, the
-    /// switch of the sync, the interval.
-    #[expect(dead_code, reason = "the preferences ask the core (TAR-073)")]
-    services: Services,
+    dialog: adw::PreferencesDialog,
+    accounts: Controller<accounts::Accounts>,
 }
 
 /// What it takes to start it.
@@ -47,6 +53,8 @@ pub enum Input {
     /// Try Again was pressed in the toast of a connection that did not go
     /// through (`Notice::with_try_again`).
     TryAgain,
+    /// The dialog closed (the screen's own wiring).
+    Closed,
 }
 
 /// What it says.
@@ -73,11 +81,30 @@ impl SimpleComponent for Preferences {
     fn init(
         init: Self::Init,
         root: Self::Root,
-        _sender: ComponentSender<Self>,
+        sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        let accounts = accounts::Accounts::builder()
+            .launch(accounts::Init {
+                services: init.services,
+            })
+            .forward(sender.output_sender(), |accounts::Output::Connecting| {
+                Output::Connecting
+            });
+        root.set_search_enabled(true);
+        // The width is the default, 640.
+        root.set_content_height(700);
+        root.add(accounts.widget());
+        root.connect_closed({
+            // By the channel: the dialog may outlive the component.
+            let input = sender.input_sender().clone();
+            move |_| {
+                let _ = input.send(Input::Closed);
+            }
+        });
         let model = Self {
             page: Page::General,
-            services: init.services,
+            dialog: root.clone(),
+            accounts,
         };
         let widgets = view_output!();
         ComponentParts { model, widgets }
@@ -87,19 +114,26 @@ impl SimpleComponent for Preferences {
         match message {
             // Connect Instapaper… and Connect Instapaper Again open at Accounts.
             Input::Action(Id::ConnectInstapaper | Id::ConnectInstapaperAgain) => {
-                self.page = Page::Accounts;
-                let _ = sender.output(Output::Present);
+                self.present(Page::Accounts, &sender);
             }
-            Input::Action(_) => {
-                self.page = Page::General;
-                let _ = sender.output(Output::Present);
-            }
-            Input::Show(page) => {
-                self.page = page;
-                let _ = sender.output(Output::Present);
-            }
-            // TAR-073: the same token, once more.
-            Input::TryAgain => {}
+            Input::Action(_) => self.present(Page::General, &sender),
+            Input::Show(page) => self.present(page, &sender),
+            // The same token, once more: the page reads it from its field.
+            Input::TryAgain => self.accounts.emit(accounts::Input::TryAgain),
+            Input::Closed => self.accounts.emit(accounts::Input::DialogClosed),
         }
+    }
+}
+
+impl Preferences {
+    fn present(&mut self, page: Page, sender: &ComponentSender<Self>) {
+        self.page = page;
+        // Only Accounts is built so far (Reading is Stage 4, the rest of
+        // General too): the other two open on the first page there is.
+        if page == Page::Accounts {
+            self.dialog.set_visible_page_name("accounts");
+        }
+        self.accounts.emit(accounts::Input::Presenting);
+        let _ = sender.output(Output::Present);
     }
 }
