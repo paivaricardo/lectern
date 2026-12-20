@@ -43,7 +43,7 @@ env:
   # The Rust of Flathub's rust-stable//26.08 extension, which `make` uses in
   # the GNOME 51 SDK. The Lint job installs this version, and the Clippy and
   # tests job warns when the extension's version differs from it.
-  RUST_VERSION: "1.98.0"
+  RUST_VERSION: "1.100.1"
 
 jobs:
   # The checks of `make lint` that need no GTK: none of them compiles.
