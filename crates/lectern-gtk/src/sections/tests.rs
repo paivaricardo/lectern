@@ -7,6 +7,7 @@
 //! The rules of what the sidebar holds are tested without a display, in
 //! `plan.rs` and `menus.rs`.
 
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Arc;
 
 use lectern_core::facade::events::Articles;
@@ -50,6 +51,18 @@ fn open(fixture: Fixture) -> Pane {
 /// The pane at `area` and `view`, after `setup` said what the core answers.
 fn open_at(fixture: Fixture, area: Area, view: View, setup: impl FnOnce(&Script)) -> Pane {
     launch(fixture, area, view, setup, true)
+}
+
+fn open_undrawn_with(
+    answer: impl Fn(&(usize, Option<TagId>)) -> Result<Sidebar, FacadeError> + Send + Sync + 'static,
+) -> Pane {
+    launch(
+        Fixture::new(),
+        Area::ToRead,
+        INBOX,
+        |script| script.on.sidebar.answer_with(answer),
+        false,
+    )
 }
 
 /// The pane on a window that is never shown. A test that only reads the model,
@@ -258,7 +271,6 @@ fn describe(output: &Output) -> String {
         Output::GaveUp => "gave up".to_owned(),
         Output::ViewChosen { view, name } => format!("view {} {name}", short(*view)),
         Output::Renamed(name) => format!("renamed {name}"),
-        Output::ShowAllTags => "show all tags".to_owned(),
         Output::MenuOpened(view) => format!("menu {}", short(*view)),
         Output::Drop { item, to } => format!("drop {} on {to:?}", item.0),
     }
@@ -501,20 +513,225 @@ fn hundreds_of_tags_are_five_and_show_all_tags() {
     );
 }
 
+/// The core answers with the `total` tags `t1`, `t2`… (the first of them the
+/// most used), as many as it is asked for.
+fn tags_up_to(total: i64) -> impl Fn(&(usize, Option<TagId>)) -> Result<Sidebar, FacadeError> {
+    move |(top, open)| {
+        let all: Vec<_> = (1..=total)
+            .map(|id| tag(id, &format!("t{id}"), 3))
+            .collect();
+        let mut data = sidebar_data(vec![], all[..all.len().min(*top)].to_vec());
+        data.tags_total = all.len();
+        data.open_tag = all
+            .iter()
+            .find(|count| Some(count.tag.id) == *open)
+            .cloned();
+        Ok(data)
+    }
+}
+
+/// The row is pressed, not entered: the mark goes back to the section on screen
+/// at once, and does not wait on the row for the tags to come.
 #[gtk::test]
-fn show_all_tags_opens_the_list_of_tags_and_is_never_the_section_on_screen() {
-    let tags: Vec<_> = (1..=9).map(|id| tag(id, &format!("t{id}"), 3)).collect();
-    let pane = open_at(Fixture::new(), Area::ToRead, INBOX, |script| {
-        let mut data = sidebar_data(vec![], tags[..5].to_vec());
-        data.tags_total = 9;
-        always(script, data);
-    });
+fn the_section_on_screen_is_marked_while_all_the_tags_are_being_read() {
+    let pane = open_undrawn_with(tags_up_to(9));
     pane.loaded();
+    let before = pane.selected_title();
+    assert!(before.is_some());
+    let gate = pane.script.on.sidebar.hold();
 
     pane.click("Show All Tags (9)");
 
-    assert_eq!(pane.said(), ["show all tags"]);
-    assert_eq!(pane.selected_title().as_deref(), Some("Inbox"));
+    assert!(!pane.titles().contains(&"t9".to_owned()), "not read yet");
+    assert_eq!(pane.selected_title(), before);
+    drop(gate);
+}
+
+#[gtk::test]
+fn show_all_tags_opens_the_rest_in_place_and_show_fewer_tags_closes_it() {
+    let pane = open_undrawn_with(tags_up_to(9));
+    pane.loaded();
+    assert_eq!(
+        pane.script.on.sidebar.last_asked().map(|(top, _)| top),
+        Some(TOP_TAGS)
+    );
+
+    pane.click("Show All Tags (9)");
+    wait_until("all the tags", || pane.titles().contains(&"t9".to_owned()));
+    let titles = pane.titles();
+    assert_eq!(
+        &titles[titles.len() - 10..],
+        [
+            "t1",
+            "t2",
+            "t3",
+            "t4",
+            "t5",
+            "t6",
+            "t7",
+            "t8",
+            "t9",
+            "Show Fewer Tags"
+        ]
+    );
+    // Nothing is said to the window, and the section on screen is the same.
+    assert_eq!(pane.said(), Vec::<String>::new());
+    assert_eq!(
+        pane.script.on.sidebar.last_asked().map(|(top, _)| top),
+        Some(usize::MAX)
+    );
+
+    pane.click("Show Fewer Tags");
+    wait_until("five tags", || !pane.titles().contains(&"t9".to_owned()));
+    let titles = pane.titles();
+    assert_eq!(
+        &titles[titles.len() - 6..],
+        ["t1", "t2", "t3", "t4", "t5", "Show All Tags (9)"]
+    );
+    assert_eq!(pane.said(), Vec::<String>::new());
+}
+
+#[gtk::test]
+fn the_keyboard_opens_and_closes_the_tags_from_the_same_row_that_keeps_the_focus() {
+    let pane = open_at(Fixture::new(), Area::ToRead, INBOX, |script| {
+        script.on.sidebar.answer_with(tags_up_to(9));
+    });
+    pane.loaded();
+    let row = pane.row_widget("Show All Tags (9)");
+    row.grab_focus();
+    pane.tester.process_events();
+    // Not painted from here on: see the note above.
+    pane.window.set_visible(false);
+    pane.tester.process_events();
+    let before = pane.said();
+
+    pane.sidebar()
+        .emit_by_name::<()>("activated", &[&pane.index_of("Show All Tags (9)")]);
+    wait_until("all the tags", || pane.titles().contains(&"t9".to_owned()));
+    assert_eq!(
+        pane.row_widget("Show Fewer Tags"),
+        row,
+        "the row is the same widget"
+    );
+    let focus = gtk::prelude::GtkWindowExt::focus(&pane.window).expect("a focus");
+    assert!(
+        focus == row || focus.is_ancestor(&row) || row.is_ancestor(&focus),
+        "the focus stayed on the row"
+    );
+
+    pane.sidebar()
+        .emit_by_name::<()>("activated", &[&pane.index_of("Show Fewer Tags")]);
+    wait_until("five tags", || !pane.titles().contains(&"t9".to_owned()));
+    assert_eq!(pane.row_widget("Show All Tags (9)"), row);
+    assert_eq!(before, Vec::<String>::new());
+    assert_eq!(pane.said(), Vec::<String>::new());
+}
+
+#[gtk::test]
+fn the_rows_above_the_button_are_not_touched_when_the_tags_open_and_close() {
+    let pane = open_undrawn_with(tags_up_to(40));
+    pane.loaded();
+    let rows = find_all_descendants_by_type::<gtk::ListBoxRow>(&pane.sidebar());
+    let first_eight = rows[..8].to_vec();
+
+    pane.click("Show All Tags (40)");
+    wait_until("all the tags", || pane.titles().contains(&"t40".to_owned()));
+    assert_eq!(
+        find_all_descendants_by_type::<gtk::ListBoxRow>(&pane.sidebar())[..8],
+        first_eight,
+        "the three sections, the folders row and the first tags stay"
+    );
+    pane.click("Show Fewer Tags");
+    wait_until("five tags", || !pane.titles().contains(&"t40".to_owned()));
+    assert_eq!(
+        find_all_descendants_by_type::<gtk::ListBoxRow>(&pane.sidebar())[..8],
+        first_eight
+    );
+}
+
+#[gtk::test]
+fn the_tag_on_screen_stays_in_the_list_when_the_rest_closes() {
+    let pane = open_undrawn_with(tags_up_to(9));
+    pane.loaded();
+    pane.click("Show All Tags (9)");
+    wait_until("all the tags", || pane.titles().contains(&"t9".to_owned()));
+    pane.click("t8");
+    let _ = pane.said();
+
+    pane.click("Show Fewer Tags");
+    wait_until("five tags", || !pane.titles().contains(&"t9".to_owned()));
+    let titles = pane.titles();
+    // As in the mockup: the tag on screen is the sixth, before the button.
+    assert_eq!(
+        &titles[titles.len() - 7..],
+        ["t1", "t2", "t3", "t4", "t5", "t8", "Show All Tags (9)"]
+    );
+    assert_eq!(
+        pane.said(),
+        Vec::<String>::new(),
+        "and still the section on screen"
+    );
+}
+
+#[gtk::test]
+fn the_choice_is_kept_through_the_events_and_the_button_goes_with_five_tags_or_fewer() {
+    let total = Arc::new(AtomicI64::new(9));
+    let pane = open_undrawn_with({
+        let total = Arc::clone(&total);
+        move |asked: &(usize, Option<TagId>)| tags_up_to(total.load(Ordering::SeqCst))(asked)
+    });
+    pane.loaded();
+    pane.click("Show All Tags (9)");
+    wait_until("all the tags", || pane.titles().contains(&"t9".to_owned()));
+
+    // A new tag: still all of them, now ten.
+    total.store(10, Ordering::SeqCst);
+    pane.send(Input::Core(Event::Tags));
+    wait_until("ten", || pane.titles().contains(&"t10".to_owned()));
+    assert_eq!(
+        pane.titles().last().map(String::as_str),
+        Some("Show Fewer Tags")
+    );
+
+    // Down to five: nothing to open or close.
+    total.store(5, Ordering::SeqCst);
+    pane.send(Input::Core(Event::Tags));
+    wait_until("five", || !pane.titles().contains(&"t6".to_owned()));
+    assert!(pane
+        .titles()
+        .iter()
+        .all(|title| !title.starts_with("Show ")));
+
+    // Up again: the person had asked for all of them.
+    total.store(8, Ordering::SeqCst);
+    pane.send(Input::Core(Event::Tags));
+    wait_until("eight", || pane.titles().contains(&"t8".to_owned()));
+    assert_eq!(
+        pane.titles().last().map(String::as_str),
+        Some("Show Fewer Tags")
+    );
+}
+
+/// Three hundred tags: what the window does while they open, measured and not
+/// asserted (`cargo test -- --nocapture` shows it).
+#[gtk::test]
+fn three_hundred_tags_open_and_close() {
+    let pane = open_undrawn_with(tags_up_to(300));
+    pane.loaded();
+    let started = std::time::Instant::now();
+    pane.click("Show All Tags (300)");
+    wait_until("all the tags", || {
+        pane.titles().contains(&"t300".to_owned())
+    });
+    let opened = started.elapsed();
+    let started = std::time::Instant::now();
+    pane.click("Show Fewer Tags");
+    wait_until("five tags", || !pane.titles().contains(&"t300".to_owned()));
+    eprintln!(
+        "300 tags: opened in {opened:?}, closed in {:?}",
+        started.elapsed()
+    );
+    assert_eq!(pane.titles().len(), 3 + 1 + 5 + 1);
 }
 
 // --- What a choice says -----------------------------------------------------
@@ -1270,7 +1487,7 @@ fn the_keyboard_reaches_show_all_tags_without_choosing_it() {
     assert_eq!(pane.selected_title().as_deref(), Some("t5"));
 
     press(gdk::Key::Return, gdk::ModifierType::empty());
-    assert_eq!(pane.said(), ["show all tags"]);
+    assert_eq!(pane.said(), Vec::<String>::new());
     assert_eq!(pane.selected_title().as_deref(), Some("t5"));
 }
 

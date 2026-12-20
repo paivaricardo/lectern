@@ -60,6 +60,11 @@ pub struct Sections {
     data: Option<Sidebar>,
     /// An account is connected: what only Lectern has is marked.
     connected: bool,
+    /// "Show All Tags" was pressed: the answers have all the tags. Kept while
+    /// the app is open, not between one opening and the next.
+    all_tags: bool,
+    /// Whether `data` has all the tags: what the question that gave it asked.
+    data_all: bool,
     reads: Reads,
     /// A folder or a tag that `Input::Select` named and the core must still
     /// confirm.
@@ -78,9 +83,9 @@ struct Reads {
     failing: bool,
     /// `Articles::Unknown` is waiting for its second.
     throttled: bool,
-    /// The tag that the question out asked the count of: an answer that does
-    /// not hold the tag on screen is the answer to another question when this
-    /// is not the tag on screen.
+    /// The tag whose count the question out asked: an answer that does not
+    /// hold the tag on screen is the answer to another question when this is
+    /// not the tag on screen.
     tag: Option<crate::contract::TagId>,
 }
 
@@ -156,8 +161,6 @@ pub enum Output {
     /// the phone: only the title of the list changes. `ViewChosen` is for
     /// another section, and takes the selection away.
     Renamed(String),
-    /// "Show All Tags (N)" was pressed.
-    ShowAllTags,
     /// The menu of a row opened: of a folder, of a tag or of another section.
     /// The window tells the folders and the tags which one their actions are
     /// about. Closing the menu says nothing, since it may come before the
@@ -273,6 +276,8 @@ impl SimpleComponent for Sections {
             sidebar,
             data: None,
             connected,
+            all_tags: false,
+            data_all: false,
             reads: Reads::default(),
             pending: None,
         };
@@ -333,7 +338,8 @@ impl SimpleComponent for Sections {
                 }
                 Target::ShowAll => {
                     self.sidebar.select(self.view);
-                    let _ = sender.output(Output::ShowAllTags);
+                    self.all_tags = !self.all_tags;
+                    self.refresh(true, &sender);
                 }
                 Target::NewFolder => {
                     self.sidebar.select(self.view);
@@ -457,7 +463,7 @@ impl Sections {
     fn render(&self) {
         match &self.data {
             Some(data) => self.sidebar.show(
-                &plan::groups(data, self.view, self.connected),
+                &plan::groups(data, self.view, self.connected, self.data_all),
                 self.view,
                 self.connected,
             ),
@@ -527,7 +533,8 @@ impl Sections {
         let ticket = self.reads.latest.ask();
         self.reads.out = Some(ticket);
         self.reads.tag = self.wanted_tag();
-        let answer = self.services.core.sidebar(TOP_TAGS, self.wanted_tag());
+        let top = if self.all_tags { usize::MAX } else { TOP_TAGS };
+        let answer = self.services.core.sidebar(top, self.wanted_tag());
         ask(sender, async move { Input::Sidebar(ticket, answer.await) });
     }
 
@@ -569,6 +576,9 @@ impl Sections {
                     return;
                 }
                 self.data = Some(data);
+                // Only the last question counts (pressing the row asks at once,
+                // and drops the one out), and it asked in the mode of now.
+                self.data_all = self.all_tags;
                 let pending = self.pending.take();
                 match name {
                     Some(name) if pending.is_some() => self.go(target, name, sender),

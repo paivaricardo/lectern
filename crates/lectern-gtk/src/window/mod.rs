@@ -815,8 +815,6 @@ impl Window {
                 self.layouts.name_list(&name);
                 self.list.emit(list::Input::Name(name));
             }
-            // TAR-070 opens the list of tags.
-            sections::Output::ShowAllTags => {}
             sections::Output::MenuOpened(view) => {
                 let (folder, tag) = match view {
                     View::Folder(folder) => (Some(folder), None),

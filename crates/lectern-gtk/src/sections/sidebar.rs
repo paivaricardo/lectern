@@ -267,28 +267,60 @@ impl ToRead {
             if *add != group.add {
                 section.set_property("suffix", group.add.then(new_folder_button));
             }
-            if group
-                .rows
-                .iter()
-                .map(|row| row.target)
-                .eq(targets.iter().copied())
-            {
-                for (at, (row, old)) in group.rows.iter().zip(&old_rows[first..]).enumerate() {
-                    let item = u32::try_from(first + at)
-                        .ok()
-                        .and_then(|at| self.widget.item(at));
-                    if let Some(item) = item {
-                        change(&item, row, old);
-                    }
-                }
-            } else {
-                section.remove_all();
-                for row in &group.rows {
-                    section.append(item_of(row));
-                }
-            }
+            let wanted: Vec<Target> = group.rows.iter().map(|row| row.target).collect();
+            rebuild(
+                &section,
+                &old_rows[first..first + targets.len()],
+                &group.rows,
+                &wanted,
+                targets,
+            );
             first += targets.len();
         }
+    }
+}
+
+/// Brings the rows of `section` from `old` to `rows`: the rows that the two
+/// have at the start and at the end stay (their words and numbers changed in
+/// place), and only what lies between them goes or comes. "Show All Tags" opens
+/// and closes the middle of the tags, so the row that is pressed is the same
+/// widget before and after: the focus is on it still, and the rows above it
+/// are not touched.
+fn rebuild(
+    section: &adw::SidebarSection,
+    old: &[Row],
+    rows: &[Row],
+    wanted: &[Target],
+    was: &[Target],
+) {
+    let shortest = was.len().min(wanted.len());
+    let start = was.iter().zip(wanted).take_while(|(a, b)| a == b).count();
+    let end = was
+        .iter()
+        .rev()
+        .zip(wanted.iter().rev())
+        .take(shortest - start)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let item = |at: usize| u32::try_from(at).ok().and_then(|at| section.item(at));
+    for at in (0..start).chain(was.len() - end..was.len()) {
+        // The same row, at the same place or at the other end of the section.
+        let now = if at < start {
+            at
+        } else {
+            at + wanted.len() - was.len()
+        };
+        if let Some(item) = item(at) {
+            change(&item, &rows[now], &old[at]);
+        }
+    }
+    for at in (start..was.len() - end).rev() {
+        if let Some(item) = item(at) {
+            section.remove(&item);
+        }
+    }
+    for (at, row) in rows.iter().enumerate().take(wanted.len() - end).skip(start) {
+        section.insert(item_of(row), i32::try_from(at).unwrap_or(i32::MAX));
     }
 }
 

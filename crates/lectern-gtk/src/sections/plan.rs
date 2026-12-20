@@ -73,8 +73,10 @@ pub struct Group {
 ///
 /// `view` is the section on screen: its tag stays in the list also when it is
 /// not one of the most used, or when its last article has just left it
-/// (`Sidebar::open_tag` came for it, and only for it).
-pub fn groups(data: &Sidebar, view: View, connected: bool) -> Vec<Group> {
+/// (`Sidebar::open_tag` came for it, and only for it). `all` says that `data`
+/// has all the tags and not the five most used: the row at the end then closes
+/// the rest again.
+pub fn groups(data: &Sidebar, view: View, connected: bool, all: bool) -> Vec<Group> {
     let section = |view, title: String, icon, count| Row {
         target: Target::View(view),
         kind: Kind::Section,
@@ -157,7 +159,11 @@ pub fn groups(data: &Sidebar, view: View, connected: bool) -> Vec<Group> {
         tags.push(Row {
             target: Target::ShowAll,
             kind: Kind::ShowAll,
-            title: gettext("Show All Tags ({})").replace("{}", &data.tags_total.to_string()),
+            title: if all {
+                gettext("Show Fewer Tags")
+            } else {
+                gettext("Show All Tags ({})").replace("{}", &data.tags_total.to_string())
+            },
             icon: None,
             count: 0,
             cloud: false,
@@ -186,7 +192,7 @@ pub fn fixed(view: View) -> Vec<Group> {
         tags_total: 0,
         open_tag: None,
     };
-    let mut groups = groups(&nothing, view, false);
+    let mut groups = groups(&nothing, view, false, false);
     groups.truncate(1);
     groups
 }
@@ -278,7 +284,7 @@ mod tests {
 
     #[test]
     fn the_sections_folders_and_tags_come_in_that_order_with_their_counts() {
-        let groups = groups(&data(), INBOX, true);
+        let groups = groups(&data(), INBOX, true, false);
 
         assert_eq!(
             rows(&groups),
@@ -300,11 +306,11 @@ mod tests {
 
     #[test]
     fn the_crossed_cloud_is_for_a_folder_only_in_lectern_and_only_with_an_account() {
-        let with = groups(&data(), INBOX, true);
+        let with = groups(&data(), INBOX, true, false);
         let clouds: Vec<_> = with[1].rows.iter().map(|row| row.cloud).collect();
         assert_eq!(clouds, [false, true]);
 
-        let without = groups(&data(), INBOX, false);
+        let without = groups(&data(), INBOX, false, false);
         assert!(without[1].rows.iter().all(|row| !row.cloud));
         // The kind still says what it is: the menu has Rename Folder… for it.
         assert_eq!(without[1].rows[1].kind, Kind::Folder { only_here: true });
@@ -313,25 +319,25 @@ mod tests {
     #[test]
     fn show_all_tags_says_how_many_and_only_comes_when_there_are_more_than_five() {
         let mut data = data();
-        assert!(groups(&data, INBOX, true)[2]
+        assert!(groups(&data, INBOX, true, false)[2]
             .rows
             .iter()
             .all(|row| row.target != Target::ShowAll));
 
         // Five tags are all of them: nothing more to show. Six are not.
         data.tags_total = TOP_TAGS;
-        assert!(groups(&data, INBOX, true)[2]
+        assert!(groups(&data, INBOX, true, false)[2]
             .rows
             .iter()
             .all(|row| row.target != Target::ShowAll));
         data.tags_total = TOP_TAGS + 1;
-        assert!(groups(&data, INBOX, true)[2]
+        assert!(groups(&data, INBOX, true, false)[2]
             .rows
             .iter()
             .any(|row| row.target == Target::ShowAll));
 
         data.tags_total = 17;
-        let groups = groups(&data, INBOX, true);
+        let groups = groups(&data, INBOX, true, false);
         let last = groups[2].rows.last().expect("a last row");
         assert_eq!(last.target, Target::ShowAll);
         assert_eq!(last.title, "Show All Tags (17)");
@@ -345,16 +351,16 @@ mod tests {
         data.open_tag = Some(tag_count(30, "obscure", 0));
 
         // Not on screen: it is not there.
-        let other = groups(&data, INBOX, true);
+        let other = groups(&data, INBOX, true, false);
         assert!(rows(&other).iter().all(|(title, _)| *title != "obscure"));
 
         // On screen: after the most used, before "Show All Tags".
-        let open = groups(&data, View::Tag(TagId(30)), true);
+        let open = groups(&data, View::Tag(TagId(30)), true, false);
         let tags: Vec<_> = open[2].rows.iter().map(|row| row.title.as_str()).collect();
         assert_eq!(tags, ["history", "design", "obscure", "Show All Tags (40)"]);
 
         // The answer of a question about another tag does not put it there.
-        let stale = groups(&data, View::Tag(TagId(31)), true);
+        let stale = groups(&data, View::Tag(TagId(31)), true, false);
         assert!(rows(&stale).iter().all(|(title, _)| *title != "obscure"));
     }
 
@@ -363,7 +369,7 @@ mod tests {
         let mut data = data();
         data.open_tag = Some(tag_count(1, "history", 4));
 
-        let groups = groups(&data, View::Tag(TagId(1)), true);
+        let groups = groups(&data, View::Tag(TagId(1)), true, false);
 
         let history = rows(&groups)
             .iter()
@@ -379,7 +385,7 @@ mod tests {
         data.tags_total = 0;
         data.folders.clear();
 
-        let groups = groups(&data, INBOX, true);
+        let groups = groups(&data, INBOX, true, false);
 
         let titles: Vec<_> = groups.iter().map(|group| group.title.as_deref()).collect();
         assert_eq!(titles, [None, Some("Folders")]);
@@ -390,7 +396,7 @@ mod tests {
 
         // The first real folder takes its place, and the "+" comes back.
         data.folders = vec![folder_entry(1, "Work", Residence::Instapaper, 1)];
-        let groups = super::groups(&data, INBOX, true);
+        let groups = super::groups(&data, INBOX, true, false);
         assert!(groups[1].add);
         assert!(groups[1]
             .rows

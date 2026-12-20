@@ -8,9 +8,10 @@
 //! `_build/pictures/sections-*.png`, beside the approved ones in
 //! `design/screenshots/shell/`; git does not keep them.
 
-use relm4::gtk::{self, glib, prelude::*};
+use relm4::adw::{self, prelude::*};
+use relm4::gtk::{self, glib};
 
-use super::tests::{always, folder, sidebar_data, tag};
+use super::tests::{folder, sidebar_data, tag};
 use crate::actions::catalog::Id;
 use crate::contract::{Area, Page, INBOX};
 use crate::testing::display::{start_application, wait_for_frames, wait_until, Look};
@@ -67,7 +68,12 @@ pub(super) fn open_with(area: Area, data: Sidebar) -> ComponentTester<Window> {
     let fixture = Fixture::with_library();
     let (core, script) = fixture.scripted();
     let last = data.folders.last().expect("a folder").folder.title.clone();
-    always(&script, data);
+    // As the core does: as many tags as it is asked for.
+    script.on.sidebar.answer_with(move |(top, _)| {
+        let mut data = data.clone();
+        data.tags.truncate(*top);
+        Ok(data)
+    });
     *script.status.lock().expect("a lock") = Some(Status {
         account: Account::Connected {
             username: None,
@@ -202,4 +208,61 @@ fn the_page_of_each_later_area() {
         }
     }
     Look::Light.apply();
+}
+
+/// The tags of the mockup, the most used first.
+const MOCKUP_TAGS: [(&str, u32); 18] = [
+    ("history", 4),
+    ("design", 3),
+    ("outdoors", 3),
+    ("programming", 3),
+    ("cooking", 2),
+    ("learning", 2),
+    ("rust", 2),
+    ("science", 2),
+    ("typography", 2),
+    ("books", 1),
+    ("culture", 1),
+    ("gnome", 1),
+    ("linux", 1),
+    ("music", 1),
+    ("photography", 1),
+    ("software", 1),
+    ("web", 1),
+    ("writing", 1),
+];
+
+#[gtk::test]
+fn the_section_of_the_tags_open_with_all_of_them() {
+    let mut data = sidebar_data(
+        vec![
+            folder(1, "Long Reads", Residence::Instapaper, 3),
+            folder(2, "Programming", Residence::Instapaper, 3),
+            folder(3, "Cooking", Residence::Instapaper, 2),
+            folder(4, "Someday", Residence::Local, 0),
+        ],
+        (1..)
+            .zip(MOCKUP_TAGS)
+            .map(|(id, (name, items))| tag(id, name, items))
+            .collect(),
+    );
+    (data.inbox, data.favorites, data.archive) = (12, 5, 5);
+    let tester = open_with(Area::ToRead, data);
+    let window = tester.widget().clone();
+    let sidebar: adw::Sidebar =
+        crate::testing::widget_inspection::find_descendant_by_type(&window).expect("the sidebar");
+    let at = (0..)
+        .map_while(|at| sidebar.item(at))
+        .position(|item| {
+            item.title()
+                .is_some_and(|title| title.starts_with("Show All"))
+        })
+        .expect("the row that opens the tags");
+    sidebar.emit_by_name::<()>("activated", &[&u32::try_from(at).expect("small")]);
+    wait_until("all the tags", || {
+        find_all_descendants_by_type::<gtk::Label>(&window)
+            .iter()
+            .any(|label| label.text() == "writing")
+    });
+    photograph(&tester, WIDE, "sections-tags-open");
 }
