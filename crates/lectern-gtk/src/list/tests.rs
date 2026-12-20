@@ -1792,16 +1792,37 @@ fn ms(millis: u64) {
 
 /// An event of a real pointer on the Broadway display, through the fake
 /// browser (`build-aux/broadway-client.py`): `m x y` moves, `p` presses, `r`
-/// releases.
-fn pointer(line: &str) {
+/// releases. It comes back when the window has heard the last of the events, and
+/// not after a time: on a busy machine the fake browser is late.
+fn pointer(shown: &Shown, line: &str) {
     use std::io::Write;
+    let last = if line.lines().last().is_some_and(|at| at.starts_with('r')) {
+        gtk::gdk::EventType::ButtonRelease
+    } else {
+        gtk::gdk::EventType::MotionNotify
+    };
+    let heard = std::rc::Rc::new(std::cell::Cell::new(false));
+    let ear = gtk::EventControllerLegacy::new();
+    ear.set_propagation_phase(gtk::PropagationPhase::Capture);
+    ear.connect_event({
+        let heard = std::rc::Rc::clone(&heard);
+        move |_, event| {
+            if event.event_type() == last {
+                heard.set(true);
+            }
+            gtk::glib::Propagation::Proceed
+        }
+    });
+    shown.window.add_controller(ear.clone());
     let path = std::env::var_os("LECTERN_KEYS_FILE").expect("run the test with `make test`");
     let mut file = std::fs::OpenOptions::new()
         .append(true)
         .open(path)
         .expect("the file of the fake browser");
     writeln!(file, "{line}").expect("a line");
-    ms(150);
+    wait_until("the window to hear the pointer", || heard.get());
+    shown.window.remove_controller(&ear);
+    ms(50);
 }
 
 /// The middle of the row of `title`, in the coordinates of the display.
@@ -1874,7 +1895,7 @@ fn a_pointer_over_the_rows_chooses_nothing_and_the_wheel_under_a_still_pointer_n
 
     for title in ["Article 119", "Article 118", "Article 116"] {
         let (x, y) = middle_of(&shown, title);
-        pointer(&format!("m {x} {y}"));
+        pointer(&shown, &format!("m {x} {y}"));
     }
     let adjustment = shown.tester.model().rows.scroll.vadjustment();
     for _ in 0..3 {
@@ -1892,10 +1913,10 @@ fn a_click_chooses_the_row_under_the_pointer_and_opens_it_once() {
     shown.outputs();
     let (x, y) = middle_of(&shown, "Article 118");
 
-    pointer(&format!("m {x} {y}"));
+    pointer(&shown, &format!("m {x} {y}"));
     // Pressed and released in one go: the fake browser does not answer the
     // grab that GTK asks for on a press, and a press that waits is cancelled.
-    pointer(&format!("p {x} {y}\nr {x} {y}"));
+    pointer(&shown, &format!("p {x} {y}\nr {x} {y}"));
 
     assert_eq!(selected_title(&shown).as_deref(), Some("Article 118"));
     let outputs = shown.outputs();
