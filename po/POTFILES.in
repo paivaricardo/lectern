@@ -20,6 +20,9 @@ crates/lectern-gtk/src/folders/mod.rs
 crates/lectern-gtk/src/modals/about.rs
 crates/lectern-gtk/src/date.rs
 crates/lectern-gtk/src/list/mod.rs
+crates/lectern-gtk/src/list/day.rs
+crates/lectern-gtk/src/list/empty.rs
+crates/lectern-gtk/src/list/row.rs
 crates/lectern-gtk/src/list/search.rs
 crates/lectern-gtk/src/preferences/mod.rs
 crates/lectern-gtk/src/preferences/accounts/mod.rs

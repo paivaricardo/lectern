@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 23:39-0300\n"
+"POT-Creation-Date: 2026-12-19 23:44-0300\n"
 "PO-Revision-Date: 2026-12-10 22:33-0300\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
@@ -221,6 +221,8 @@ msgid "On an archived article, Move to Inbox"
 msgstr ""
 
 #: crates/lectern-gtk/src/actions/catalog.rs:267
+#: crates/lectern-gtk/src/list/row.rs:411
+#: crates/lectern-gtk/src/list/row.rs:579
 msgid "Favorite"
 msgstr ""
 
@@ -578,11 +580,11 @@ msgstr "Basado en Cauldron de"
 msgid "Unknown date"
 msgstr "Fecha desconocida"
 
-#: crates/lectern-gtk/src/date.rs:16
+#: crates/lectern-gtk/src/date.rs:16 crates/lectern-gtk/src/list/day.rs:41
 msgid "Today"
 msgstr "Hoy"
 
-#: crates/lectern-gtk/src/date.rs:17
+#: crates/lectern-gtk/src/date.rs:17 crates/lectern-gtk/src/list/day.rs:47
 msgid "Yesterday"
 msgstr "Ayer"
 
@@ -599,6 +601,133 @@ msgid "{} week ago"
 msgid_plural "{} weeks ago"
 msgstr[0] "Hace {} semana"
 msgstr[1] "Hace {} semanas"
+
+#: crates/lectern-gtk/src/list/mod.rs:360
+#: crates/lectern-gtk/src/window/mod.rs:709
+msgid "Try Again"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/mod.rs:562
+#, rust-format
+msgid "{} article"
+msgid_plural "{} articles"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/lectern-gtk/src/list/day.rs:27
+msgctxt "a date in a row of the list, this year"
+msgid "%b %-d"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/day.rs:28
+msgctxt "a date in a row of the list, another year"
+msgid "%b %-d, %Y"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:107
+msgid "Nothing to Read Yet"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:108
+msgid "Save articles from the web to read them here, even offline."
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:112
+msgid "All Caught Up"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:114
+msgid ""
+"Every article in Inbox has been read or put away. The next one you save "
+"appears here."
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:119
+msgid "No Favorites Yet"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:121
+msgid ""
+"Mark an article with the star, or press L, and it appears here, wherever it "
+"is kept."
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:126
+msgid "The Archive Is Empty"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:128
+msgid ""
+"Archive an article when you are done with it, and it is kept here, out of "
+"the way."
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:136
+msgid "Move articles here from their menu, or drag them onto the folder."
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:140
+msgid "It is only in Lectern, so articles on Instapaper cannot go in."
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:145
+#, rust-format
+msgid "{} Is Empty"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:151
+#, rust-format
+msgid "No Articles Tagged “{}”"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/empty.rs:153
+msgid ""
+"Add the tag to an article with Edit Tags, or press T, and the article "
+"appears here."
+msgstr ""
+
+#: crates/lectern-gtk/src/list/row.rs:407
+#: crates/lectern-gtk/src/list/row.rs:580
+msgid "Archived"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/row.rs:409
+#: crates/lectern-gtk/src/list/row.rs:581
+#: crates/lectern-gtk/src/sections/menus.rs:32
+#: crates/lectern-gtk/src/sections/sidebar.rs:478
+#, fuzzy
+msgid "Only in Lectern"
+msgstr "Lectern"
+
+#: crates/lectern-gtk/src/list/row.rs:474
+msgid "Untitled"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/row.rs:501
+msgid "Not downloaded"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/row.rs:512
+msgid "Finished"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/row.rs:606
+#, rust-format
+msgctxt "list row, reading time left"
+msgid "{} min left"
+msgstr ""
+
+#: crates/lectern-gtk/src/list/row.rs:608
+#, fuzzy, rust-format
+msgctxt "list row, reading time"
+msgid "{} min"
+msgstr "Hace {} semana"
+
+#: crates/lectern-gtk/src/list/row.rs:621
+#, rust-format
+msgctxt "list row, share read"
+msgid "{}%"
+msgstr ""
 
 #: crates/lectern-gtk/src/preferences/accounts/mod.rs:190
 msgid "Accounts"
@@ -855,12 +984,6 @@ msgstr ""
 msgid "Coming in a Later Version"
 msgstr ""
 
-#: crates/lectern-gtk/src/sections/menus.rs:32
-#: crates/lectern-gtk/src/sections/sidebar.rs:478
-#, fuzzy
-msgid "Only in Lectern"
-msgstr "Lectern"
-
 #: crates/lectern-gtk/src/sections/menus.rs:34
 msgid "On Instapaper"
 msgstr ""
@@ -1029,8 +1152,4 @@ msgstr ""
 
 #: crates/lectern-gtk/src/window/mod.rs:705
 msgid "Show"
-msgstr ""
-
-#: crates/lectern-gtk/src/window/mod.rs:709
-msgid "Try Again"
 msgstr ""
