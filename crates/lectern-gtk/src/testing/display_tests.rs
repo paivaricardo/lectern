@@ -13,8 +13,8 @@ use adw::prelude::*;
 use relm4::{adw, gtk};
 
 use super::display::{
-    close_all_windows, press, press_to, resize, run_for, start_application, wait_for_frames,
-    wait_until, with_animations, CloseWindows,
+    close_all_windows, press, press_to, resize, run_for, settle_for, start_application,
+    wait_for_frames, wait_until, with_animations, CloseWindows,
 };
 
 fn window_with(child: &impl IsA<gtk::Widget>) -> adw::ApplicationWindow {
@@ -178,6 +178,29 @@ fn a_key_waits_for_a_window_to_have_the_keyboard_before_it_is_typed() {
         0x61,
         gtk::gdk::ModifierType::empty(),
     );
+}
+
+/// A timer that runs all the time, until this goes out of scope.
+struct Ticking(Option<gtk::glib::SourceId>);
+
+impl Drop for Ticking {
+    fn drop(&mut self) {
+        if let Some(source) = self.0.take() {
+            source.remove();
+        }
+    }
+}
+
+#[gtk::test]
+#[should_panic(expected = "the main loop is never quiet")]
+fn a_loop_that_a_timer_keeps_awake_stops_the_test_and_says_so() {
+    start_application();
+    let _ticking = Ticking(Some(gtk::glib::timeout_add_local(
+        Duration::from_millis(2),
+        || gtk::glib::ControlFlow::Continue,
+    )));
+
+    settle_for(Duration::from_millis(500));
 }
 
 /// What a test saw of a toast of a dialog: how many times it was dismissed.

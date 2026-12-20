@@ -55,6 +55,11 @@ impl Drop for Shown {
 fn open(fixture: Fixture, view: View) -> Shown {
     start_application();
     Look::Light.apply();
+    open_started(fixture, view)
+}
+
+/// [`open`], with the application started and its look applied already.
+fn open_started(fixture: Fixture, view: View) -> Shown {
     let (core, script) = fixture.scripted();
     let (toasts, notices) = Notices::collect();
     let born = std::time::Instant::now();
@@ -2435,9 +2440,12 @@ fn a_library_of_twenty_thousand_opens_scrolls_and_reloads_without_holding_the_sc
     let fixture = Fixture::with_articles(20_000);
 
     // Opening: from the launch of the list, with its window, to the first rows
-    // on screen.
+    // on screen. The watch begins after the application started: its timer
+    // leaves the loop never quiet, which is what `settle` waits for.
+    start_application();
+    Look::Light.apply();
     let stalls = Stalls::watch();
-    let shown = open(fixture, INBOX);
+    let shown = open_started(fixture, INBOX);
     let started = shown.born;
     wait_until("the first rows", || !shown.titles().is_empty());
     let opened = started.elapsed();
