@@ -5,6 +5,7 @@
 //! the keys reach the screen of the actions, the toasts reach the window, and
 //! Ctrl+Z takes back, in order, what was done in three different places.
 
+use lectern_core::facade::events::Articles;
 use lectern_core::facade::notice::{Change, Notice as SyncNotice, Reason};
 use lectern_core::facade::row::Row;
 use lectern_core::facade::undo::{UndoOutcome, Undone};
@@ -667,4 +668,113 @@ fn at_most_three_notices_of_the_sync_wait_for_an_undo() {
         assert_eq!(*text, words::notice(&notice), "{change:?}");
     }
     assert_eq!(told[3], None);
+}
+
+/// What of the archive reaches the list after the Undo has been answered.
+#[derive(Debug, Clone, Copy)]
+enum Late {
+    /// The core's event that the article left the section.
+    TheDeparture,
+    /// The window's own reading of where the article is, which says that it
+    /// left.
+    TheReading,
+}
+
+/// The toast comes with the answer of the archive, and the list hears of the
+/// departure by its own stream, so an Undo can be answered before the list
+/// knows that the article left. The article that the Undo brings back is the
+/// one in front of the person, whichever of the news comes first (TAR-080).
+#[gtk::test]
+fn an_article_that_an_undo_brings_back_is_selected_when_the_departure_comes_after_the_undo() {
+    undo_before_the_news(Late::TheDeparture);
+}
+
+#[gtk::test]
+fn an_article_that_an_undo_brings_back_is_selected_when_the_reading_comes_after_the_undo() {
+    undo_before_the_news(Late::TheReading);
+}
+
+fn undo_before_the_news(late: Late) {
+    {
+        let fixture = Fixture::with_articles(3);
+        let (core, script) = fixture.scripted();
+        let world = std::sync::Arc::clone(&script);
+        script.on.move_to.answer_with(move |(item, to)| {
+            let mut rows = world.world.lock().expect("a lock");
+            let row = rows
+                .iter_mut()
+                .find(|row| row.item.id == *item)
+                .expect("an article of the library");
+            row.item.archived = *to == Destination::Archive;
+            drop(rows);
+            Ok(Some(world.entry(UndoKind::Move(*to))))
+        });
+        *script.undone_item.lock().expect("a lock") = Some(ItemId(3));
+        let shell = open_on(core, fixture);
+        shell.model().list.emit(list::Input::Select(ItemId(3)));
+        wait_until("the article", || {
+            shell.process_events();
+            in_the_reader(&shell) == Some(ItemId(3))
+        });
+        settle();
+
+        // Nothing of the archive reaches the list until the test says so.
+        let reading = script.on.item.hold();
+        let news = script.on.rows.hold();
+        shell.send_input(Msg::Action(Id::Archive));
+        wait_until("the toast", || {
+            shell.process_events();
+            toast_says(&shell).as_deref() == Some("Article archived")
+        });
+        let gone = script
+            .world
+            .lock()
+            .expect("a lock")
+            .iter()
+            .find(|row| row.item.id == ItemId(3))
+            .cloned()
+            .expect("the article");
+        assert!(gone.item.archived, "{late:?}");
+        let changed = Event::Articles(Articles::Changed {
+            items: vec![ItemId(3)],
+        });
+        if matches!(late, Late::TheDeparture) {
+            shell.model().list.emit(list::Input::Core(changed.clone()));
+            wait_until("the list to ask for the article", || {
+                shell.process_events();
+                news.arrived() == 1
+            });
+        }
+        assert_eq!(selected(&shell), Some(ItemId(3)), "{late:?}");
+
+        // The Undo is answered first: the article is in the inbox again.
+        for row in script.world.lock().expect("a lock").iter_mut() {
+            row.item.archived = false;
+        }
+        shell.send_input(Msg::Undo(None));
+        wait_until("the toast to go", || {
+            shell.process_events();
+            toast_says(&shell).is_none()
+        });
+        settle();
+
+        // Then the news of the archive, and then the news of the Undo.
+        reading.open();
+        match late {
+            Late::TheDeparture => assert!(news.answer(vec![gone]), "{late:?}"),
+            Late::TheReading => assert!(reading.answer(gone), "{late:?}"),
+        }
+        shell.process_events();
+        settle();
+        news.open();
+        shell.model().list.emit(list::Input::Core(changed));
+        settle();
+
+        assert_eq!(selected(&shell), Some(ItemId(3)), "{late:?}: in the list");
+        assert_eq!(
+            in_the_reader(&shell),
+            Some(ItemId(3)),
+            "{late:?}: in the reader"
+        );
+    }
 }

@@ -902,6 +902,80 @@ fn an_article_that_the_window_says_left_gives_the_choice_to_the_next_row_at_once
     );
 }
 
+/// An article that an undo brought back is told to have left by news that is
+/// older than the undo (TAR-080): the list moves on, as it does for any
+/// article that left, and asks the core where the article is.
+fn brought_back_and_told_to_have_left() -> Shown {
+    let shown = open_articles(5);
+    shown.tester.send_input(Input::Select(ItemId(3)));
+    wait_until("the article", || shown.selected() == Some(ItemId(3)));
+    shown.outputs();
+    shown.tester.send_input(Input::Left(ItemId(3)));
+    wait_until("the next", || shown.selected() == Some(ItemId(2)));
+    shown
+}
+
+#[gtk::test]
+fn an_article_that_an_undo_brought_back_and_was_told_to_have_left_is_chosen_again_at_once() {
+    let shown = brought_back_and_told_to_have_left();
+
+    wait_until("the article back", || shown.selected() == Some(ItemId(3)));
+    assert_eq!(selected_title(&shown).as_deref(), Some("Article 3"));
+}
+
+#[gtk::test]
+fn a_person_who_chooses_another_row_after_the_departure_of_an_undone_article_is_not_pulled_back() {
+    let shown = open_articles(5);
+    shown.tester.send_input(Input::Select(ItemId(3)));
+    wait_until("the article", || shown.selected() == Some(ItemId(3)));
+    let gate = shown.script.on.item.hold();
+    shown.tester.send_input(Input::Left(ItemId(3)));
+    wait_until("the question", || gate.waiting() == 1);
+
+    // The person chooses a row while the core is still thinking.
+    shown.tester.model().rows.choose(0);
+    shown.tester.process_events();
+    assert!(shown.tester.model().wanted.is_none());
+    let row = shown
+        .script
+        .world
+        .lock()
+        .expect("a lock")
+        .iter()
+        .find(|row| row.item.id == ItemId(3))
+        .expect("a row")
+        .clone();
+    gate.answer(row);
+    shown.changed(&[3]);
+
+    crate::testing::display::run_for(std::time::Duration::from_millis(300));
+    assert_eq!(selected_title(&shown).as_deref(), Some("Article 5"));
+}
+
+#[gtk::test]
+fn an_undone_article_that_is_told_to_have_left_and_is_not_of_the_section_leaves_no_wish_behind() {
+    let shown = open_articles(5);
+    shown.tester.send_input(Input::Select(ItemId(3)));
+    wait_until("the article", || shown.selected() == Some(ItemId(3)));
+    // The core says that it is in the Archive.
+    shown.change_world(|world| {
+        world
+            .iter_mut()
+            .find(|row| row.item.id == ItemId(3))
+            .expect("a row")
+            .item
+            .archived = true;
+    });
+    shown.tester.send_input(Input::Left(ItemId(3)));
+    wait_until("the next", || shown.selected() == Some(ItemId(2)));
+    wait_until("the answer", || shown.tester.model().wanted.is_none());
+
+    shown.changed(&[3]);
+    crate::testing::display::run_for(std::time::Duration::from_millis(300));
+
+    assert_eq!(selected_title(&shown).as_deref(), Some("Article 2"));
+}
+
 #[gtk::test]
 fn what_the_core_says_right_after_a_choice_does_not_take_the_choice_back() {
     let shown = open_articles(5);
