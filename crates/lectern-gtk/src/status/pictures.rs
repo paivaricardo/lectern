@@ -36,8 +36,6 @@ fn connected(last: i64) -> CoreStatus {
 }
 
 fn states() -> Vec<(&'static str, CoreStatus)> {
-    let mut syncing = connected(30 * 60);
-    syncing.activity = Activity::Receiving { read: 3, total: 10 };
     let mut offline = connected(120);
     offline.network = Network::Offline;
     let mut stopped = connected(300);
@@ -51,7 +49,6 @@ fn states() -> Vec<(&'static str, CoreStatus)> {
     }
     vec![
         ("status-in-sync", connected(120)),
-        ("status-syncing", syncing),
         ("status-offline", offline),
         ("status-token", stopped),
         ("status-paused", paused),
@@ -60,9 +57,24 @@ fn states() -> Vec<(&'static str, CoreStatus)> {
 }
 
 #[gtk::test]
-fn the_six_rows_in_pictures() {
+fn the_five_still_rows_in_pictures() {
+    photograph(states());
+}
+
+/// The row that turns. Its spinner never stops, and the headless display then
+/// holds a frame for seconds, up to two minutes, so it is taken by hand:
+/// `make test TEST_ARGS='-p lectern-gtk with_a_spinner -- --ignored'`.
+#[gtk::test]
+#[ignore = "a spinner on the headless display takes minutes: by hand"]
+fn the_row_with_a_spinner_in_pictures() {
+    let mut syncing = connected(30 * 60);
+    syncing.activity = Activity::Receiving { read: 3, total: 10 };
+    photograph(vec![("status-syncing", syncing)]);
+}
+
+fn photograph(states: Vec<(&'static str, CoreStatus)>) {
     start_application();
-    for (name, status) in states() {
+    for (name, status) in states {
         let fixture = Fixture::with_library();
         let (core, script) = fixture.scripted();
         *script.status.lock().expect("a lock") = Some(status);

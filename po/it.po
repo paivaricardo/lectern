@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 21:52-0300\n"
+"POT-Creation-Date: 2026-12-19 22:21-0300\n"
 "PO-Revision-Date: 2026-12-10 22:33-0300\n"
 "Last-Translator: Alessio Biancalana <alessio@dottorblaster.it>\n"
 "Language-Team: Italian\n"
@@ -343,16 +343,23 @@ msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Esci"
 
-#: crates/lectern-gtk/src/article/renderer.rs:336
+#: crates/lectern-gtk/src/article/bridge.rs:546
+msgid "The text could not be shown."
+msgstr ""
+
+#: crates/lectern-gtk/src/article/bridge.rs:620
 msgid "This article has no readable content"
 msgstr ""
 
-#: crates/lectern-gtk/src/article/renderer.rs:507
-msgid "Load Image"
+#: crates/lectern-gtk/src/article/renderer.rs:487
+msgid "Image"
 msgstr ""
 
-#: crates/lectern-gtk/src/article/renderer.rs:518
-msgid "Loading…"
+#. / What a picture that is a link is called for a screen reader: its text, and
+#. / that it is a link.
+#: crates/lectern-gtk/src/article/renderer.rs:632
+#, rust-format
+msgid "{}, link"
 msgstr ""
 
 #: crates/lectern-gtk/src/core/words.rs:23

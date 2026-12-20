@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 21:52-0300\n"
+"POT-Creation-Date: 2026-12-19 22:21-0300\n"
 "PO-Revision-Date: 2026-12-11 00:37-0300\n"
 "Last-Translator: Ricardo Paiva\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -345,17 +345,24 @@ msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Sair"
 
-#: crates/lectern-gtk/src/article/renderer.rs:336
+#: crates/lectern-gtk/src/article/bridge.rs:546
+msgid "The text could not be shown."
+msgstr "Não foi possível mostrar o texto."
+
+#: crates/lectern-gtk/src/article/bridge.rs:620
 msgid "This article has no readable content"
 msgstr "Este artigo não tem conteúdo legível"
 
-#: crates/lectern-gtk/src/article/renderer.rs:507
-msgid "Load Image"
-msgstr "Carregar imagem"
+#: crates/lectern-gtk/src/article/renderer.rs:487
+msgid "Image"
+msgstr "Imagem"
 
-#: crates/lectern-gtk/src/article/renderer.rs:518
-msgid "Loading…"
-msgstr "Carregando…"
+#. / What a picture that is a link is called for a screen reader: its text, and
+#. / that it is a link.
+#: crates/lectern-gtk/src/article/renderer.rs:632
+#, rust-format
+msgid "{}, link"
+msgstr "{}, link"
 
 #: crates/lectern-gtk/src/core/words.rs:23
 msgid "Lectern could not use its folders. Check the disk and the permissions."
@@ -786,6 +793,9 @@ msgstr "Mostrar"
 #: crates/lectern-gtk/src/window/mod.rs:709
 msgid "Try Again"
 msgstr "Tentar novamente"
+
+#~ msgid "Loading…"
+#~ msgstr "Carregando…"
 
 #~ msgid "That is not ready yet."
 #~ msgstr "Isso ainda não está pronto."
