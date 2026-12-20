@@ -17,6 +17,7 @@
 //! `make test TEST_ARGS='-p lectern-gtk mockup_pictures -- --ignored'`.
 
 mod preferences;
+mod store;
 
 use std::path::PathBuf;
 use std::sync::Arc;

@@ -10,33 +10,34 @@ SPDX-License-Identifier: CC0-1.0
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <name>Lectern</name>
-  <summary>Read your saved Instapaper articles</summary>
+  <summary>Read and organize your saved articles</summary>
   <description>
-    <p>Lectern is a reading app for GNOME. For now it is a native client for Instapaper, the online service that saves web articles to read later.</p>
+    <p>Lectern is a reading app for GNOME. It keeps your saved articles in one library on your computer, so that you can read them offline, without an account and without distractions.</p>
     <ul>
-      <li>Browse the articles saved in your Instapaper account</li>
-      <li>Read them in a clean, native article view</li>
-      <li>Save new links and archive what you have read</li>
-      <li>Search your articles and filter them by tag</li>
+      <li>Save articles and read them offline</li>
+      <li>Keep them in folders, tags and favorites, and search them</li>
+      <li>Undo what you did by mistake, and do everything from the keyboard</li>
+      <li>Light and dark styles, for wide and narrow windows</li>
+      <li>Optional sync with Instapaper, by a personal token</li>
     </ul>
-    <p>An Instapaper account is required.</p>
+    <p>An Instapaper account is optional.</p>
   </description>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/main_view.png</image>
-      <caption>Main window</caption>
+      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/inbox.png</image>
+      <caption>Your library with an article open</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/dark_mode.png</image>
-      <caption>Dark mode</caption>
+      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/dark.png</image>
+      <caption>The same window in the dark style</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/filtered_view.png</image>
-      <caption>Filtered view</caption>
+      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/search.png</image>
+      <caption>Search across your saved articles</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/add_bookmark.png</image>
-      <caption>Add bookmarks directly from the app</caption>
+      <image>https://raw.githubusercontent.com/paivaricardo/lectern/main/data/resources/screenshots/narrow.png</image>
+      <caption>The narrow window, with the list and the article</caption>
     </screenshot>
   </screenshots>
   <url type="homepage">https://github.com/paivaricardo/lectern</url>

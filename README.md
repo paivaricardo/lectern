@@ -7,15 +7,24 @@ SPDX-License-Identifier: X11 AND Apache-2.0 AND GPL-3.0-or-later
 
 # Lectern
 
-Lectern is a reading app for GNOME, written in Rust with GTK 4 and libadwaita. This branch is in the middle of a rewrite: the old window, a client of the v1 API of [Instapaper](https://www.instapaper.com/), is gone, and the app opens on an empty page and its menu until the new screens arrive.
+Lectern is a reading app for GNOME, written in Rust with GTK 4 and libadwaita. It keeps your saved articles in one library on your computer as clean Markdown, so that you can read them offline and without distractions.
+
+![Lectern with the library and an article open](data/resources/screenshots/inbox.png)
 
 Lectern is based on [Cauldron](https://github.com/dottorblaster/cauldron) by Alessio Biancalana.
 
 ## Features
 
-- **GNOME-Friendly UI**: The application's user interface is designed to blend in with the GNOME desktop environment, providing a native and intuitive experience.
-- **Responsive Design**: Lectern's layout adapts to different screen sizes and resolutions, ensuring a great experience on a variety of devices.
-- **Dark Mode**: Full support for both light and dark themes that adapt to your system preferences.
+- **A library that is whole without an account**: save articles and keep them on your computer.
+- **Instapaper, if you want it**: connect with a personal token and your articles sync both ways. The sync can be turned off, and the library stays yours.
+- **Read offline**: the text and the images of an article are kept, so it opens with no network.
+- **Folders, tags, favorites and search**: find an article again, or move it to the archive when you are done.
+- **Undo**: take back what you did by mistake.
+- **The keyboard**: every action can be done from the keyboard.
+- **Light and dark, wide and narrow**: it follows your system style and adapts from a large window to a phone-sized one.
+- **English and Brazilian Portuguese**.
+
+Not there yet: Discover, My Documents, Books, annotations and the new reader with its typography.
 
 ## Installation
 
@@ -23,9 +32,10 @@ Lectern is not on Flathub yet. Build and install it as a Flatpak from this repos
 
 ## Getting Started
 
-- Build and install the Lectern Flatpak.
-- Launch the application from your GNOME application menu.
-- The window opens on the empty page "No Article Open", with the menu.
+1. Build and install the Lectern Flatpak, and launch it from your GNOME application menu.
+2. Without an account: press the plus button (Save an Article, Ctrl+N) to save an article from its address. It appears in the Inbox and opens in the reader.
+3. With Instapaper: open the main menu, then Preferences, then Accounts, and paste your personal token. The row Get a Token opens Instapaper’s page for it; the token is shown only once, so copy it right away. Your articles are fetched into the library, and the sync can be turned off there at any time.
+4. Use the sidebar to move between Inbox, Favorites, Archive, folders and tags, and the search button to look for an article.
 
 ## Building the project
 

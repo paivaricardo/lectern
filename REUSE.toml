@@ -56,6 +56,18 @@ path = [
 SPDX-FileCopyrightText = "2026 Alessio Biancalana <alessio@dottorblaster.it>"
 SPDX-License-Identifier = "Apache-2.0 AND GPL-3.0-or-later"
 
+# The pictures of Lectern's own window, made from the made-up library of the
+# mockup (TAR-078).
+[[annotations]]
+path = [
+  "data/resources/screenshots/inbox.png",
+  "data/resources/screenshots/dark.png",
+  "data/resources/screenshots/search.png",
+  "data/resources/screenshots/narrow.png",
+]
+SPDX-FileCopyrightText = "2026 Ricardo Paiva"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
 # Translations: msgmerge and translation editors manage their headers. The
 # copyright line already there (Cauldron's community) is kept alongside these.
 [[annotations]]

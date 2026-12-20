@@ -84,6 +84,12 @@ pub fn pictures_dir() -> PathBuf {
 /// The widget must be on screen and laid out: wait for it with
 /// `wait_for_frames` first, or use [`photograph`], which does.
 pub fn save(widget: &impl IsA<gtk::Widget>, name: &str) -> Picture {
+    save_scaled(widget, name, 1.0, &pictures_dir())
+}
+
+/// Like [`save`], into `dir`, with the snapshot scaled by `scale` before it is
+/// rendered, so that the text is drawn sharp at that size and not stretched.
+pub fn save_scaled(widget: &impl IsA<gtk::Widget>, name: &str, scale: f32, dir: &Path) -> Picture {
     require_headless();
     let widget = widget.upcast_ref::<gtk::Widget>();
     let (width, height) = (widget.width(), widget.height());
@@ -94,6 +100,7 @@ pub fn save(widget: &impl IsA<gtk::Widget>, name: &str) -> Picture {
 
     let paintable = gtk::WidgetPaintable::new(Some(widget));
     let snapshot = gtk::Snapshot::new();
+    snapshot.scale(scale, scale);
     paintable.snapshot(&snapshot, f64::from(width), f64::from(height));
     let node = snapshot
         .to_node()
@@ -104,8 +111,7 @@ pub fn save(widget: &impl IsA<gtk::Widget>, name: &str) -> Picture {
         .unwrap_or_else(|| panic!("{name}: the widget is not on a window with a renderer"));
     let texture = renderer.render_texture(&node, None);
 
-    let dir = pictures_dir();
-    std::fs::create_dir_all(&dir).expect("the folder of the pictures is made");
+    std::fs::create_dir_all(dir).expect("the folder of the pictures is made");
     let path = dir.join(format!("{name}.png"));
     texture
         .save_to_png(&path)

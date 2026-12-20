@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lectern\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 06:51-0300\n"
+"POT-Creation-Date: 2026-12-20 07:01-0300\n"
 "PO-Revision-Date: 2026-12-10 22:33-0300\n"
 "Last-Translator: Alessio Biancalana <alessio@dottorblaster.it>\n"
 "Language-Team: Italian\n"
@@ -63,50 +63,55 @@ msgid "The section that was open: inbox, favorites, archive, folder:N or tag:N"
 msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:13
-msgid "Read your saved Instapaper articles"
+msgid "Read and organize your saved articles"
 msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:15
 msgid ""
-"Lectern is a reading app for GNOME. For now it is a native client for "
-"Instapaper, the online service that saves web articles to read later."
+"Lectern is a reading app for GNOME. It keeps your saved articles in one "
+"library on your computer, so that you can read them offline, without an "
+"account and without distractions."
 msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:17
-msgid "Browse the articles saved in your Instapaper account"
+msgid "Save articles and read them offline"
 msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:18
-msgid "Read them in a clean, native article view"
+msgid "Keep them in folders, tags and favorites, and search them"
 msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:19
-msgid "Save new links and archive what you have read"
+msgid "Undo what you did by mistake, and do everything from the keyboard"
 msgstr ""
 
 #: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:20
-msgid "Search your articles and filter them by tag"
+msgid "Light and dark styles, for wide and narrow windows"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:22
-msgid "An Instapaper account is required."
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:21
+msgid "Optional sync with Instapaper, by a personal token"
 msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:27
-msgid "Main window"
-msgstr "Finestra principale"
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:23
+msgid "An Instapaper account is optional."
+msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:31
-msgid "Dark mode"
-msgstr "Modalità scura"
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:28
+msgid "Your library with an article open"
+msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:35
-msgid "Filtered view"
-msgstr "Vista filtrata"
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:32
+msgid "The same window in the dark style"
+msgstr ""
 
-#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:39
-msgid "Add bookmarks directly from the app"
-msgstr "Aggiungi segnalibri direttamente dall'app"
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:36
+msgid "Search across your saved articles"
+msgstr ""
+
+#: data/io.github.paivaricardo.Lectern.metainfo.xml.in.in:40
+msgid "The narrow window, with the list and the article"
+msgstr ""
 
 #: crates/lectern-gtk/src/actions/catalog.rs:87
 #: crates/lectern-gtk/src/app.rs:196
@@ -1534,3 +1539,15 @@ msgstr ""
 #, fuzzy
 msgid "Dark Style"
 msgstr "Modalità scura"
+
+#~ msgid "Main window"
+#~ msgstr "Finestra principale"
+
+#~ msgid "Dark mode"
+#~ msgstr "Modalità scura"
+
+#~ msgid "Filtered view"
+#~ msgstr "Vista filtrata"
+
+#~ msgid "Add bookmarks directly from the app"
+#~ msgstr "Aggiungi segnalibri direttamente dall'app"
