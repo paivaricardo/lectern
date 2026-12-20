@@ -475,13 +475,11 @@ fn preferences_open_through_every_passage_stays_open_and_the_focus_returns_when_
         shell.process_events();
         window.visible_dialog().is_none()
     });
-    wait_for_frames(&window, 1);
-    shell.process_events();
-    assert!(
-        focus_of(&window).is_ok(),
-        "after it closes: {:?}",
-        focus_of(&window)
-    );
+    // The window waits for the frames of a passage before it gives the focus.
+    wait_until("the focus after it closes", || {
+        shell.process_events();
+        focus_of(&window).is_ok()
+    });
 }
 
 #[gtk::test]
