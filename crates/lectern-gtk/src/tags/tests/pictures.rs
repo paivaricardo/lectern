@@ -109,11 +109,7 @@ fn the_rename_dialog_in_pictures() {
 }
 
 /// Rename while it works: its spinner turns for as long as the answer is held.
-/// The headless display holds a frame for seconds when a spinner is on screen,
-/// so it is taken by hand: `make test TEST_ARGS='-p lectern-gtk
-/// the_rename_dialog_that_works -- --ignored'`.
 #[gtk::test]
-#[ignore = "a spinner on the headless display takes minutes: by hand"]
 fn the_rename_dialog_that_works_in_pictures() {
     for shot in SHOTS {
         let rig = build_at(true, shot.name == "narrow");

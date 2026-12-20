@@ -251,20 +251,29 @@ pub fn settle() {
 
 /// [`settle`], with the patience that the caller chooses.
 pub(super) fn settle_for(patience: Duration) {
+    assert!(
+        settle_at_most(patience),
+        "the main loop is never quiet: is there a spinner, or a timer that runs all the time?"
+    );
+}
+
+/// [`settle`] for where a spinner may be on screen: runs the main loop until
+/// nothing is waiting or `limit` has passed, and says whether it went quiet.
+pub fn settle_at_most(limit: Duration) -> bool {
     let context = gtk::glib::MainContext::default();
-    let end = Instant::now() + patience;
+    let end = Instant::now() + limit;
     let mut quiet_since = Instant::now();
     while quiet_since.elapsed() < Duration::from_millis(30) {
-        assert!(
-            Instant::now() < end,
-            "the main loop is never quiet: is there a spinner, or a timer that runs all the time?"
-        );
+        if Instant::now() >= end {
+            return false;
+        }
         if context.iteration(false) {
             quiet_since = Instant::now();
         } else {
             std::thread::sleep(Duration::from_millis(2));
         }
     }
+    true
 }
 
 /// Runs the main loop for `duration`: for an animation, which needs time and
@@ -451,6 +460,7 @@ impl Look {
             Self::Dark => adw::ColorScheme::ForceDark,
         };
         adw::StyleManager::default().set_color_scheme(scheme);
-        settle();
+        // A spinner may be on screen, in a picture of it.
+        settle_at_most(Duration::from_millis(250));
     }
 }

@@ -105,12 +105,8 @@ fn the_states_of_the_account_in_pictures() {
     photograph(&rig, "saved-articles");
 }
 
-/// The two states with a spinner on screen. It never stops, and the headless
-/// display then holds a frame for seconds, up to two minutes: more than a wait
-/// has patience for. So these are taken by hand, before a review:
-/// `make test TEST_ARGS='-p lectern-gtk with_a_spinner -- --ignored'`.
+/// The two states with a spinner on screen.
 #[gtk::test]
-#[ignore = "a spinner on the headless display takes minutes: by hand"]
 fn the_states_with_a_spinner_in_pictures() {
     // Connecting: the field filled, the answer held.
     let rig = rig();

@@ -61,11 +61,8 @@ fn the_five_still_rows_in_pictures() {
     photograph(states());
 }
 
-/// The row that turns. Its spinner never stops, and the headless display then
-/// holds a frame for seconds, up to two minutes, so it is taken by hand:
-/// `make test TEST_ARGS='-p lectern-gtk with_a_spinner -- --ignored'`.
+/// The row that turns.
 #[gtk::test]
-#[ignore = "a spinner on the headless display takes minutes: by hand"]
 fn the_row_with_a_spinner_in_pictures() {
     let mut syncing = connected(30 * 60);
     syncing.activity = Activity::Receiving { read: 3, total: 10 };
