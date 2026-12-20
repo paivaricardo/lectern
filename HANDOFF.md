@@ -6,19 +6,19 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # HANDOFF
 
 The living record of the project, updated by the manager at the end of each cycle. Last
-update: 2026-12-20, 05:00. Whoever continues starts at the checkpoint below, then reads
+update: 2026-12-20, 07:30. Whoever continues starts at the checkpoint below, then reads
 [OPERACAO.md](OPERACAO.md) (how the work is run), [AGENTS.md](AGENTS.md) (the rules),
 [DESIGN.md](DESIGN.md) (the quality bar) and the hub of the planning vault that `AGENTS.md`
 names (the plan, in Portuguese).
 
-## Checkpoint of 2026-12-20, 05:00
+## Checkpoint of 2026-12-20, 07:30
 
-**The core is whole and the eleven screens are integrated.** On the
-night of 2026-12-19 the owner asked for more fronts at once and went to sleep: what the design
-does not say is decided by the manager, the way that is easiest to undo, and told in the
-morning.
+**The core is whole, the eleven screens are integrated, and the whole app was checked against
+the approved design.** On the night of 2026-12-19 the owner asked for more fronts at once and
+went to sleep: what the design does not say is decided by the manager, the way that is easiest
+to undo, and told in the morning.
 
-`stage-3` is green: 1808 tests in the core, 1509 in the interface, 6 doctests; `make build`
+`stage-3` is green: 1809 tests in the core, 1584 in the interface, 6 doctests; `make build`
 too. `main` is untouched (`ff095d9`), and nothing was pushed.
 
 | Front | State | Branch |
@@ -30,13 +30,13 @@ too. `main` is untouched (`ff095d9`), and nothing was pushed.
 | TAR-083 to 086, the four proofs of Stage 4 | Integrated, only reports and tools | |
 | TAR-069 actions and Undo (critical) | Integrated, with the join that its reviewer rehearsed | |
 | TAR-076 the article page | Integrated | |
-| TAR-077 the app against the design, in three parts | Going on, each with its executor (Sonnet); one reviewer (Opus) at the end: A the pictures, B a whole tour over the false Instapaper, C the keyboard, the names and the Portuguese | `tar-077-a-pictures`, `tar-077-b-tour`, `tar-077-c-keyboard` |
+| TAR-077 the app against the design, in three parts | Integrated; `plans/TAR-077.md` | |
+| TAR-078 the pictures of the store page, and the README | With its executor (Sonnet); the manager looks at the pictures before they are committed | `tar-078-screenshots` |
 
 Each branch has its worktree in `~/amb_code/worktrees/lectern/` and its plan in
 `plans/TAR-NNN.md`; what the manager decided for each is in the note of the task, in the
 vault. If the session falls, the conversations of the agents are lost: a new executor goes on
-from the last commit and the plan, and a new reviewer (Opus) reads the front whole. The brief
-of TAR-077 is its note in the vault, with the table "Decided on the way" in the plans.
+from the last commit and the plan, and a new reviewer (Opus) reads the front whole.
 
 **After each merge:** the strings of the plan ("Strings") into `po/`, with `POTFILES.in`;
 `make lint test build`; the note closed.
@@ -49,7 +49,11 @@ of TAR-077 is its note in the vault, with the table "Decided on the way" in the 
 - **Before any install of the new version:** sign out in the old Lectern Devel and in
   Cauldron. It deletes their `tokens.json`, which holds the token in clear text. Then revoke
   their access at Instapaper. Both belong to TAR-079.
-- TAR-079, the owner's test; TAR-080, Stage 3 to `main`, with the OK of that session.
+- TAR-079, the owner's test: the script, in short parts, is in its note. TAR-080, Stage 3 to
+  `main`, with the OK of that session. Measured on 2026-12-20: the whole history would bring
+  105 MB of old images; one commit, 2 MB; one commit for each task (the first parents of
+  `stage-3` after `7032f2e`, about 85, each with its own tree), 2.8 MB. The manager recommends
+  the last.
 
 ## Overview
 
@@ -65,7 +69,7 @@ tags, files and searches articles, online or not, in the approved design.
 | ----- | ------- | ----- |
 | 1 | Foundation: identity, license, SDK, CI, lints | Done, on `main` |
 | 2 | Design: mockups, specs, icons | Done and approved, on `main` as one commit |
-| 3 | The core and the screens of To Read (47 tasks) | 43 done |
+| 3 | The core and the screens of To Read (47 tasks) | 44 done |
 | 4 | The safe reader in WebKitGTK, typography, the dictionary (31 tasks) | The plan and the four proofs done; starts after TAR-080 |
 | 5 to 9 | Discover, annotations, My Documents, Books, Qt | Arcs only, no tasks |
 
@@ -73,12 +77,9 @@ tags, files and searches articles, online or not, in the approved design.
 
 ## Next steps, in order
 
-1. The open fronts of the checkpoint, each with its review.
-2. TAR-077, every screen against the design, in three parts at once (the pictures, a whole
-   tour over the false Instapaper, the keyboard with the names and the Portuguese), and
-   TAR-078, the new screenshots.
-3. TAR-079, the owner's test, then TAR-080.
-4. Stage 4, from `main`: wave 1 is TAR-087, 088 and 090; the order is in the hub.
+1. TAR-078, the new screenshots and the README.
+2. TAR-079, the owner's test, then TAR-080.
+3. Stage 4, from `main`: wave 1 is TAR-087, 088 and 090; the order is in the hub.
 
 ## Decisions, and why
 
@@ -143,6 +144,10 @@ Accepted limits and work for later, none of which loses data:
   directly, or the end of the session, loses the last second of reading. Two moves of a folder
   in the same instant go one step. A folder was dragged to only by simulated signals, never
   with a real pointer.
+- **The list.** A sync that brings 200 articles with all the 20,000 rows held stops the window
+  for 109 ms in a debug build; the cause and the correction are in `plans/TAR-077-b.md`. The
+  row shows the address of the site and not its name: Instapaper does not send it, and the
+  library does not keep the one that the local extraction reads.
 - **Reader, until Stage 4.** A write of the progress that failed is tried again with another
   position or when the article opens again, not at the close of the app; if the process ends
   without closing the window, the scroll of the last second is lost.
