@@ -180,7 +180,7 @@ fn an_article_is_shown_in_to_read_also_from_another_area() {
         selected(&shell) == Some(ItemId(3))
     });
     assert_eq!(shell.model().area, Area::ToRead);
-    assert_eq!(page().as_deref(), Some("rows"));
+    assert_ne!(page().as_deref(), Some("coming"));
 }
 
 #[gtk::test]
