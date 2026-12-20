@@ -5,3 +5,95 @@
 
 /* The styles of the reader screen: only its own classes, named for the screen
    (.reader-...). Nothing in here may reach the widgets of another screen. */
+
+/* The page of the reading is the view's color at every width (`shell.md`, "Pane
+   colors by width"), header and bars with it. */
+.reader {
+  background-color: var(--view-bg-color);
+  color: var(--view-fg-color);
+}
+
+/* The quiet page of nothing open: a faint icon and dimmed words, so that it
+   never competes with the list. */
+.reader-quiet {
+  color: alpha(@window_fg_color, 0.55);
+}
+.reader-quiet .icon {
+  opacity: 0.55;
+}
+
+/* The head of the article, in the sheet above the text. The type is the
+   mockup's, in the sizes of the text it sits over: the bridge draws no
+   reading typography, and the title is 2.2 times its text. */
+.reader-head {
+  padding-top: 40px;
+}
+.reader-source {
+  margin-bottom: 14px;
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+}
+.reader-source:hover {
+  background: none;
+}
+.reader-site {
+  font-size: 13px;
+  font-weight: 700;
+  color: @accent_color;
+}
+.reader-tile {
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 6px;
+  color: white;
+  font-size: 14px;
+  font-weight: 800;
+}
+.reader-tile-0 { background: @blue_4; }
+.reader-tile-1 { background: @green_5; }
+.reader-tile-2 { background: @orange_5; }
+.reader-tile-3 { background: @red_4; }
+.reader-tile-4 { background: @purple_3; }
+.reader-tile-5 { background: @brown_3; }
+.reader-tile-6 { background: @yellow_5; color: @dark_5; }
+.reader-tile-7 { background: @dark_2; }
+.reader-title {
+  font-family: serif;
+  font-size: 2.2rem;
+  font-weight: 650;
+  line-height: 1.1;
+}
+.reader-dek {
+  font-family: serif;
+  font-size: 1.15rem;
+  font-style: italic;
+  line-height: 1.42;
+  margin-top: 12px;
+  opacity: 0.7;
+}
+.reader-byline {
+  margin-top: 26px;
+  margin-bottom: 22px;
+}
+.reader-chip {
+  min-height: 20px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.reader-rule {
+  margin-bottom: 14px;
+}
+
+/* What follows the text of a page that looked paywalled. */
+.reader-tail {
+  margin-bottom: 24px;
+}
+
+/* The band that offers the place another device got to: quiet, on top of the
+   text. */
+.reader-banner {
+  padding: 3px 6px 3px 18px;
+  background-color: alpha(@window_fg_color, 0.06);
+  font-size: 0.92rem;
+}

@@ -959,6 +959,7 @@ impl Window {
             // Who takes the article is for `folders` to say, and the sidebar
             // to show.
             list::Output::Dragging(item) => self.folders.emit(folders::Input::Dragging(item)),
+            list::Output::Empty(empty) => self.reader.emit(reader::Input::ListEmpty(empty)),
             list::Output::Found { item, view } => self.go_to(Errand {
                 view,
                 select: Some(item),
@@ -1194,6 +1195,8 @@ mod dialog_key_tests;
 mod errand_tests;
 #[cfg(test)]
 mod key_tests;
+#[cfg(test)]
+mod page_tests;
 #[cfg(test)]
 mod passage_tests;
 #[cfg(test)]

@@ -742,3 +742,24 @@ fn the_arrangements_are_freed_when_the_window_lets_go_of_them() {
         "the multi-layout view stays alive"
     );
 }
+
+#[gtk::test]
+fn the_quiet_page_does_not_send_the_person_to_an_empty_list() {
+    let shell = open();
+    let window = window_of(&shell);
+    let hint = "Choose an article from the list to start reading.".to_owned();
+    let hints = |wanted: bool, what: &str| {
+        wait_until(what, || {
+            shell.process_events();
+            toast_labels(&window).contains(&hint) == wanted
+        });
+    };
+    // The library of this window has no article, and its own list says so.
+    hints(false, "the list to say that it is empty");
+
+    shell.send_input(Msg::List(list::Output::Empty(false)));
+    hints(true, "the hint");
+
+    shell.send_input(Msg::List(list::Output::Empty(true)));
+    hints(false, "the hint to go");
+}

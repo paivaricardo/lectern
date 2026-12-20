@@ -803,7 +803,11 @@ fn the_last_row_that_leaves_gives_the_choice_to_the_one_before_and_the_only_row_
     assert!(
         matches!(
             outputs.as_slice(),
-            [Output::Selected(Some(_)), Output::Selected(None)]
+            [
+                Output::Selected(Some(_)),
+                Output::Selected(None),
+                Output::Empty(true)
+            ]
         ),
         "{outputs:?}"
     );
@@ -2648,4 +2652,41 @@ fn the_list_in_pictures() {
         shown.wait_for_empty();
         photograph_all(&shown, name);
     }
+}
+
+#[gtk::test]
+fn a_list_with_nothing_to_choose_says_so_once_and_takes_it_back() {
+    let shown = open_articles(1);
+    let said = |shown: &Shown| {
+        shown
+            .outputs()
+            .into_iter()
+            .filter_map(|output| match output {
+                Output::Empty(empty) => Some(empty),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(said(&shown).is_empty(), "there is one");
+
+    let kept = shown.script.world.lock().expect("a lock").clone();
+    shown.change_world(Vec::clear);
+    shown.removed(&[1]);
+    shown.wait_for_empty();
+    assert_eq!(said(&shown), [true]);
+
+    // An article comes back (an Undo, the phone): it is said once more.
+    shown.change_world(|world| *world = kept);
+    shown.say(Event::Reload);
+    let mut again = Vec::new();
+    wait_until("the list to take it back", || {
+        again.extend(said(&shown));
+        !again.is_empty()
+    });
+    assert_eq!(again, [false]);
+
+    shown.tester.send_input(Input::Area(Area::Books));
+    assert_eq!(said(&shown), [true], "nothing to choose there");
+    shown.tester.send_input(Input::Area(Area::Documents));
+    assert!(said(&shown).is_empty(), "and nothing is said twice");
 }

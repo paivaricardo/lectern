@@ -108,6 +108,8 @@ pub struct List {
     failure: Option<String>,
     connected: bool,
     shown_empty: Option<Empty>,
+    /// What `Output::Empty` said last, if it said anything.
+    told_empty: Option<bool>,
     /// A page failed: none is asked for by itself until Try Again, a load that
     /// works or a key of the person (End, J). It never outlives the line that
     /// offers Try Again (`failure`).
@@ -284,6 +286,9 @@ pub enum Output {
     /// An article is being dragged (the sidebar dims the folders that cannot
     /// take it), or the drag ended or was cancelled: `None`, always.
     Dragging(Option<ItemId>),
+    /// There is nothing to choose from any more, or there is again: the quiet
+    /// page of the reader then says less, or more.
+    Empty(bool),
 }
 
 impl List {
@@ -462,6 +467,7 @@ impl SimpleComponent for List {
             failure: None,
             connected,
             shown_empty: None,
+            told_empty: None,
             stopped: false,
             focus_wanted: None,
             wake: Wake::default(),
@@ -473,7 +479,7 @@ impl SimpleComponent for List {
         model.rows.set_label(&model.name);
         model.tell_scope();
         model.arrange_header();
-        model.sync_pages();
+        model.sync_pages(&sender);
         ComponentParts { model, widgets }
     }
 
@@ -595,7 +601,7 @@ impl SimpleComponent for List {
             }
         }
         self.finding.mirror(self.rows.context());
-        self.sync_pages();
+        self.sync_pages(&sender);
         self.keep_focus_promise();
         self.arm_the_minute(&sender);
     }
@@ -1167,9 +1173,24 @@ impl List {
         }
     }
 
+    /// Says when there is nothing to choose from, and when there is again. While
+    /// the rows of another section come, what was said stays.
+    fn tell_if_empty(&mut self, sender: &ComponentSender<Self>) {
+        let no_list = self.area != Area::ToRead;
+        let settled = no_list || (self.loaded && !self.listing.is_loading());
+        let empty = no_list || self.listing.held().is_empty();
+        // The choice goes first: it may still be the article that left.
+        let chosen = !no_list && empty && self.reported.is_some();
+        if settled && !chosen && empty != self.told_empty.unwrap_or_default() {
+            self.told_empty = Some(empty);
+            let _ = sender.output(Output::Empty(empty));
+        }
+    }
+
     /// What the pane shows: the rows, the empty state of the section when it
     /// has none, or the page of an area that has no list yet.
-    fn sync_pages(&mut self) {
+    fn sync_pages(&mut self, sender: &ComponentSender<Self>) {
+        self.tell_if_empty(sender);
         // Only To Read has a list to search for now.
         self.search_button.set_sensitive(self.area == Area::ToRead);
         // Save an Article is To Read's only (`shell.md`, the panes).

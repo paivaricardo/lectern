@@ -651,7 +651,7 @@ impl List {
         );
         if keyboard {
             // The page has to show before it can take the keyboard.
-            self.sync_pages();
+            self.sync_pages(sender);
             let _ = self.finding.rows.give_focus();
         }
         // A page of articles that all left since is not the end of the
@@ -1181,7 +1181,7 @@ impl List {
         // goes back with the page to the row where it was, and not, with a row
         // that is gone, to a button of the header.
         self.finding.found = None;
-        self.sync_pages();
+        self.sync_pages(sender);
         self.finding.clear();
         let Some(told) = told else { return };
         if !tell {

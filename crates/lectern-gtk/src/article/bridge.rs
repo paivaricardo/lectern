@@ -87,6 +87,12 @@ fn timing() -> Timing {
     WAITS.with(Cell::get)
 }
 
+/// The waits of the progress, for the tests of the screens that hold the bridge.
+#[cfg(test)]
+pub(crate) fn set_timing(quiet: Duration, end: Duration) {
+    WAITS.with(|waits| waits.set(Timing { quiet, end }));
+}
+
 /// The scrolled text.
 pub struct Bridge {
     root: gtk::ScrolledWindow,
@@ -177,6 +183,10 @@ pub enum Input {
     },
     /// Nothing is open.
     Clear,
+    /// The article on show goes to another place, as if it had opened there:
+    /// another device read further. It is no move of the person, so it is not
+    /// said back, and while the text is still built it waits for the end.
+    Go(f64),
     // What follows is the bridge's own wiring: nobody outside sends it.
     /// What the core says.
     Core(Event),
@@ -194,6 +204,8 @@ pub enum Input {
     Resized,
     /// Space or Page Down, pressed with the end of the text in view.
     Finish,
+    /// The pane is on screen again.
+    Mapped,
     /// A wait is over.
     Tick(Wait),
 }
@@ -220,6 +232,8 @@ impl std::fmt::Debug for Input {
                 document.markdown.len()
             ),
             Self::Clear => f.write_str("Clear"),
+            Self::Go(place) => write!(f, "Go({place})"),
+            Self::Mapped => f.write_str("Mapped"),
             Self::Core(_) => f.write_str("Core"),
             Self::Parsed(_, blocks) => {
                 write!(f, "Parsed({} blocks)", blocks.as_ref().map_or(0, Vec::len))
@@ -380,6 +394,12 @@ impl SimpleComponent for Bridge {
             let output = sender.output_sender().clone();
             move |_| say(&shared, &adjustment, &output)
         });
+        root.connect_map({
+            let input = sender.input_sender().clone();
+            move |_| {
+                let _ = input.send(Input::Mapped);
+            }
+        });
 
         let model = Self {
             root: root.clone(),
@@ -404,6 +424,8 @@ impl SimpleComponent for Bridge {
                 place,
             } => self.show(item, *document, place, &sender),
             Input::Clear => self.clear(&sender),
+            Input::Go(place) => self.go(place),
+            Input::Mapped => self.mapped(&sender),
             Input::Core(event) => self.on_event(&event, &sender),
             Input::Parsed(ticket, blocks) => self.parsed(ticket, blocks, &sender),
             Input::Build(ticket) => self.build(ticket, &sender),
@@ -669,6 +691,44 @@ impl Bridge {
 
     // --- Where the view is ---
 
+    /// Where the text starts in what is scrolled, and its height. The screen may
+    /// have put something above the text and below it (the head of the article):
+    /// that is not text, and the places are counted without it.
+    fn text(&self) -> (f64, f64) {
+        self.root
+            .child()
+            .and_downcast::<gtk::Viewport>()
+            .and_then(|viewport| viewport.child())
+            .and_then(|sheet| self.clamp.compute_bounds(&sheet))
+            .map_or((0.0, self.adjustment.upper()), |bounds| {
+                (f64::from(bounds.y()), f64::from(bounds.height()))
+            })
+    }
+
+    /// Goes to `place`, as an article that opens there does.
+    fn go(&mut self, place: f64) {
+        let Some(session) = self.session.as_mut() else {
+            return;
+        };
+        session.place = fraction(Some(place));
+        session.moved = false;
+        session.anchor = None;
+        if place >= 1.0 {
+            self.shared.borrow_mut().tracker.finished_before();
+        }
+        self.restore();
+        self.settle();
+    }
+
+    /// The five seconds with the end in view are of a text on screen: they begin
+    /// again when the pane comes back.
+    fn mapped(&mut self, sender: &ComponentSender<Self>) {
+        self.waits.end_since = None;
+        if self.session.as_ref().is_some_and(|session| session.built) {
+            self.watch_end(false, sender);
+        }
+    }
+
     /// Notes where the view is by the text.
     fn hold(&mut self) {
         let anchor = self.anchor();
@@ -706,14 +766,15 @@ impl Bridge {
         let Some(session) = self.session.as_ref().filter(|session| session.built) else {
             return;
         };
+        let (above, text) = self.text();
         let to = match &session.anchor {
             Some(anchor) => self
                 .top_of(&anchor.block)
-                .map(|(top, height)| top + anchor.into * height),
+                .map(|(top, height)| above + top + anchor.into * height),
             None => session
                 .place
                 .filter(|_| !session.moved)
-                .map(|place| place * self.adjustment.upper()),
+                .map(|place| above + place * text),
         };
         let Some(to) = to else {
             return;
@@ -738,7 +799,8 @@ impl Bridge {
     /// pixels down is the one asked, so that the gap between two blocks is
     /// not an answer.
     fn anchor(&self) -> Option<Anchor> {
-        let value = self.adjustment.value();
+        // The blocks are found by the coordinates of the text.
+        let value = self.adjustment.value() - self.text().0;
         let x = f64::from(self.clamp.width()) / 2.0;
         for down in (0..=120).step_by(6) {
             let Some(hit) = self
@@ -864,6 +926,10 @@ impl Bridge {
             }
             Wait::End => {
                 self.waits.end_armed = false;
+                if !self.root.is_mapped() {
+                    // Nobody is looking: `Mapped` begins the count again.
+                    return;
+                }
                 let Some(since) = self.waits.end_since else {
                     return;
                 };

@@ -1825,3 +1825,40 @@ fn the_bridge_from_right_to_left_in_two_pictures() {
         picture::photograph(&bench.window, shot, look, "bridge-rtl");
     }
 }
+
+#[gtk::test]
+fn the_five_seconds_do_not_run_while_the_page_is_not_on_screen() {
+    set_timing(10, 400);
+    let bench = bench();
+    bench.show("One line.", None);
+
+    // Back to the list, in the narrow window, before the five seconds.
+    bench.tester.widget().set_visible(false);
+    run_for(Duration::from_millis(700));
+    assert!(bench.outputs().is_empty(), "nobody read it");
+
+    bench.tester.widget().set_visible(true);
+    wait_until("the five seconds, from the start", || {
+        bench.outputs().iter().any(
+            |output| matches!(output, Output::Position { seen, .. } if (*seen - 1.0).abs() < 1e-9),
+        )
+    });
+}
+
+#[gtk::test]
+fn the_place_of_another_device_is_gone_to_and_not_said_back() {
+    set_timing(10, 60_000);
+    let bench = bench();
+    let long = (0..100)
+        .map(|n| format!("Paragraph {n}. {}", "Some words. ".repeat(20)))
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    bench.show(&long, None);
+
+    bench.tester.send_input(Input::Go(0.5));
+    run_for(Duration::from_millis(100));
+
+    let adjustment = bench.adjustment();
+    assert!((adjustment.value() / adjustment.upper() - 0.5).abs() < 0.001);
+    assert!(bench.outputs().is_empty(), "it is no move of the person");
+}
