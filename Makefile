@@ -15,6 +15,7 @@
 #   make fmt                        format the code
 #   make cargo ARGS='tree'          run any cargo command inside the SDK
 #   make po                         regenerate po/lectern.pot and merge the translations
+#   make package                    build the release Flatpak and run its tests; installs nothing
 #   make install [MANIFEST=file]    build and install the Flatpak (user installation)
 #   make run [MANIFEST=file]        install, then launch the app
 #
@@ -26,7 +27,7 @@
 ifneq ($(abspath $(dir $(lastword $(MAKEFILE_LIST)))),$(CURDIR))
 $(error Run make from the repository root, or use make -C <root>)
 endif
-.PHONY: help dirs build test lint fmt cargo po install run
+.PHONY: help dirs build test lint fmt cargo po package install run
 
 # --- Settings (override on the command line) ---------------------------------
 
@@ -149,6 +150,14 @@ cargo: $(CONFIG_RS)
 po: $(CONFIG_RS)
 	$(Q)$(MESON) compile -C $(BUILD_DIR)/meson lectern-pot
 	$(Q)$(MESON) compile -C $(BUILD_DIR)/meson lectern-update-po
+
+# The release package, as the CI builds it: the only build here with the full
+# optimization, which once took 55 GB for one small function. The cap, in KB of
+# address space for each process, makes such a build fail instead of the machine.
+PACKAGE_CAP ?= 15000000
+package:
+	$(Q)ulimit -v $(PACKAGE_CAP) && flatpak run $(BUILDER) --force-clean --disable-rofiles-fuse \
+		--state-dir=$(BUILD_DIR)/flatpak-builder $(BUILD_DIR)/flatpak build-aux/io.github.paivaricardo.Lectern.json
 
 # Inside the org.flatpak.Builder sandbox, rofiles-fuse fails to mount
 # ("fusermount: file descriptor 4 is not a socket"), so the build works on

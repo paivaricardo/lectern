@@ -99,7 +99,8 @@ machine or change the system. An OK is valid for that action alone.
 
 ## 7. Cycles
 
-At the end of each cycle, update `HANDOFF.md`, the living record of the project, and send the
+At the end of each cycle, run `make package`: `make build` and `make test` compile without the
+full optimization, and only the release package shows what it does (LIC-012). Then update `HANDOFF.md`, the living record of the project, and send the
 owner a summary: what was integrated, what is in progress, the verdicts of the reviewers, and
 what needs the owner.
 

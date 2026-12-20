@@ -67,6 +67,7 @@ make lint                       rustfmt, clippy, cargo deny, cargo machete and r
 make fmt                        format the code
 make cargo ARGS='tree'          run any cargo command inside the SDK
 make po                         regenerate po/lectern.pot and merge the translations
+make package                    build the release Flatpak with its tests, under a memory cap; installs nothing
 make install [MANIFEST=file]    build and install the Flatpak (needs Ricardo's OK)
 make run [MANIFEST=file]        install, then launch the app (needs Ricardo's OK)
 ```
