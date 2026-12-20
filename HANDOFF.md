@@ -43,9 +43,8 @@ from the last commit and the plan, and a new reviewer (Opus) reads the front who
 
 **Waits for the owner**, and stops nothing:
 
-- **The install of the new version** has the owner's OK of 2026-12-20, for after this: sign
-  out in the old Lectern Devel and in Cauldron, which deletes their `tokens.json`, with the
-  token in clear text, and revoke their access at Instapaper. Both belong to TAR-079.
+- **The new version is installed** since 2026-12-20, 09:17, as Lectern Devel, with the owner's
+  OK and after the sign out of the old apps. Another install needs another OK.
 - TAR-079, the owner's test: the script, in short parts, is in its note. TAR-080, Stage 3 to
   `main`, with the OK of that session. Measured on 2026-12-20: the whole history would bring
   107 MB, nearly all old images; one commit, 3.9 MB; one commit for each step (the first
@@ -70,7 +69,7 @@ tags, files and searches articles, online or not, in the approved design.
 | 4 | The safe reader in WebKitGTK, typography, the dictionary (31 tasks) | The plan and the four proofs done; starts after TAR-080 |
 | 5 to 9 | Discover, annotations, My Documents, Books, Qt | Arcs only, no tasks |
 
-**The app opens the new window** since 2026-12-20. Nothing was installed yet.
+**The app opens the new window** since 2026-12-20. Installed on 2026-12-20, for the owner's test.
 
 ## Next steps, in order
 
@@ -191,6 +190,10 @@ Traps of this repository:
 - Do not capture logs in a test without a second subscriber (LIC-007).
 - Do not call `settle()` in a test with a spinner or a short timer on: the loop is never quiet
   (LIC-011). Use `wait_until`, `run_for` or `settle_at_most`.
+- After `make install`, look at the date of the translations, `flatpak info
+  io.github.paivaricardo.Lectern.Devel.Locale`: they come from the remote of their first install,
+  and stay old if the app moved to another. `flatpak install --user --reinstall` with the remote
+  of the app corrects it; done on 2026-12-20. The app without Devel still has the old one.
 - Do not upgrade `rusqlite` to 0.44 before `rusqlite_migration` accepts it.
 
 Tried, and it did not work:
