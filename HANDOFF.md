@@ -6,12 +6,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # HANDOFF
 
 The living record of the project, updated by the manager at the end of each cycle. Last
-update: 2026-12-19, 23:30. Whoever continues starts at the checkpoint below, then reads
+update: 2026-12-20, 00:50. Whoever continues starts at the checkpoint below, then reads
 [OPERACAO.md](OPERACAO.md) (how the work is run), [AGENTS.md](AGENTS.md) (the rules),
 [DESIGN.md](DESIGN.md) (the quality bar) and the hub of the planning vault that `AGENTS.md`
 names (the plan, in Portuguese).
 
-## Checkpoint of 2026-12-19, 23:30
+## Checkpoint of 2026-12-20, 00:50
 
 **The core is whole and every front of it is integrated.** The screens are being written in
 parallel: on the night of 2026-12-19 the owner asked for more fronts at once, so the screens
@@ -19,7 +19,7 @@ of cycles 6 and 7 of the board (DEC-067) began before those of cycle 5 were all 
 owner sleeps: what the design does not say is decided by the manager, the way that is easiest
 to undo, and told in the morning.
 
-`stage-3` is green: 1808 tests in the core, 528 in the interface, 6 doctests; `make build`
+`stage-3` is green: 1808 tests in the core, 810 in the interface, 6 doctests; `make build`
 too. `main` is untouched (`ff095d9`), and nothing was pushed.
 
 | Front | State | Branch |
@@ -28,27 +28,25 @@ too. `main` is untouched (`ff095d9`), and nothing was pushed.
 | TAR-064 the contract of the screens | Integrated, and corrected as the screens ask | `stage-3` |
 | TAR-073 account, 074 state of the sync, 075 provisional reader | Integrated | |
 | TAR-083 to 086, the four proofs of Stage 4 | Integrated, only reports and tools | |
-| TAR-067 the list | Corrected, second look of the reviewer | `tar-067-article-list` |
-| TAR-066 the sections | Corrected, second look of the reviewer | `tar-066-sections` |
-| TAR-065 the window | In the corrections of the first review | `tar-065-window` |
-| TAR-068 search | Being written, cut from the branch of the list | `tar-068-search` |
-| TAR-069 actions and Undo (critical) | Being written | `tar-069-item-actions` |
-| TAR-070 tags, 071 folders, 072 save, 076 article page | Being written | `tar-070-tags`, `tar-071-folders`, `tar-072-save-article`, `tar-076-article-page` |
+| TAR-065 the window, 066 the sections, 067 the list | Integrated | |
+| TAR-072 save an article | Corrected, second look of the reviewer | `tar-072-save-article` |
+| TAR-068 search | Written, first review | `tar-068-search` |
+| TAR-069 actions and Undo (critical) | Written, first review; its author joins it with the window | `tar-069-item-actions` |
+| TAR-070 tags, 071 folders, 076 article page | Being written | `tar-070-tags`, `tar-071-folders`, `tar-076-article-page` |
 
 Each branch has its worktree in `~/amb_code/worktrees/lectern/` and its plan in
 `plans/TAR-NNN.md`; what the manager decided for each is in the note of the task, in the
 vault. If the session falls, the conversations of the agents are lost: a new executor goes on
 from the last commit and the plan, and a new reviewer (Opus) reads the front whole.
 
-**The order of the merges:** the list and the sections, then the window, then search and
-actions, then the others. After each: the strings of the plan ("Strings") into `po/`, with
+**The order of the merges:** save and search, then actions, then the others. After each: the strings of the plan ("Strings") into `po/`, with
 `POTFILES.in`; `make lint test build`; the note closed; the `target/` deleted.
 
 **Waits for the owner**, and stops nothing:
 
 - **The files of the old interface** (`app.rs`, `modals/`, `persistence/`, `date.rs`, the old
-  article page and `article_view/native_style.css`) go out by a commit once the window is in:
-  the question was asked on 2026-12-19, at night.
+  article page and `article_view/native_style.css`) can go out by a commit, as the new window
+  is in and `main.rs` opens it: the question was asked on 2026-12-19, at night.
 - **Before any install of the new version:** sign out in the old Lectern Devel and in
   Cauldron. It deletes their `tokens.json`, which holds the token in clear text. Then revoke
   their access at Instapaper. Both belong to TAR-079.
@@ -68,15 +66,15 @@ tags, files and searches articles, online or not, in the approved design.
 | ----- | ------- | ----- |
 | 1 | Foundation: identity, license, SDK, CI, lints | Done, on `main` |
 | 2 | Design: mockups, specs, icons | Done and approved, on `main` as one commit |
-| 3 | The core and the screens of To Read (47 tasks) | 34 done |
+| 3 | The core and the screens of To Read (47 tasks) | 37 done |
 | 4 | The safe reader in WebKitGTK, typography, the dictionary (31 tasks) | The plan and the four proofs done; starts after TAR-080 |
 | 5 to 9 | Discover, annotations, My Documents, Books, Qt | Arcs only, no tasks |
 
-**The app that `main.rs` opens is still Cauldron's window** until TAR-065 is merged.
+**The app opens the new window** since 2026-12-20. Nothing was installed yet.
 
 ## Next steps, in order
 
-1. The nine fronts of the checkpoint, each with its review.
+1. The open fronts of the checkpoint, each with its review.
 2. TAR-077, every screen against the design, and TAR-078, the new screenshots.
 3. TAR-079, the owner's test, then TAR-080.
 4. Stage 4, from `main`: wave 1 is TAR-087, 088 and 090; the order is in the hub.
