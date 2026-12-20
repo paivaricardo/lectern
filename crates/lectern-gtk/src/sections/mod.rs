@@ -319,8 +319,9 @@ impl SimpleComponent for Sections {
                         self.choose(view, &sender);
                     }
                 }
-                // They are not sections: the selection goes back to the one on
-                // screen, and the activation that follows does what they say.
+                // They are not sections: the selection goes back at once to the
+                // one on screen, and the activation that follows does what they
+                // say.
                 Target::ShowAll | Target::NewFolder => self.sidebar.select(self.view),
             },
             Input::Activated(target) => match target {
@@ -337,12 +338,10 @@ impl SimpleComponent for Sections {
                     let _ = sender.output(Output::Entered);
                 }
                 Target::ShowAll => {
-                    self.sidebar.select(self.view);
                     self.all_tags = !self.all_tags;
                     self.refresh(true, &sender);
                 }
                 Target::NewFolder => {
-                    self.sidebar.select(self.view);
                     // The window answers it: this screen only has the row.
                     let _ = self
                         .sidebar
